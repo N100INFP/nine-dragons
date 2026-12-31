@@ -269,6 +269,10 @@ class Game(BaseGame):
         self.event = None
         self.round = 0
         self.log = []
+        self.rolls = 0
+        self.throw = 50  # 주사위를 던진 세기. 보이는 모습만 바꾸고 눈에는 영향이 없다
+        self.shows = []  # 화면이 움직임으로 보여 줄 최근 일
+        self.show_id = 0
         self.gains = None  # 마지막 주사위로 얻은 것
         self._reset_turn()
         self.say(f"@{self.first}부터 자리를 잡아요.")
@@ -277,6 +281,11 @@ class Game(BaseGame):
     def say(self, text):
         self.log.append(text)
         del self.log[:-60]
+
+    def show(self, kind, **data):
+        self.show_id += 1
+        self.shows.append({"id": self.show_id, "kind": kind, **data})
+        del self.shows[:-12]
 
     def _reset_turn(self):
         self.played = False
@@ -707,12 +716,15 @@ class Game(BaseGame):
     # 주사위
     def do_roll(self, seat, data):
         self._mine(seat, "roll")
+        power = data.get("power")
+        self.throw = power if type(power) is int and 0 <= power <= 100 else 50
         self._roll(self.rng.randint(1, 6), self.rng.randint(1, 6))
 
     def _roll(self, red, white):
         seat = self.actor
         self.stage = "main"
         self.dice = [red, white]
+        self.rolls += 1
         self.gains = None
         total = red + white
         if self.town:
@@ -794,6 +806,7 @@ class Game(BaseGame):
         for k, n in cards.items():
             self.gain(seat, k, n)
         del p["need"][seat]
+        self.show("take", to=seat, cards=cards)
         self.say(f"@{seat}님이 골라 받았어요: {self.words(cards)}")
 
     def do_discard(self, seat, data):
@@ -806,11 +819,13 @@ class Game(BaseGame):
         n = p["need"].pop(seat)
         if p["to"] is None:
             self.pay(seat, cards)
+            self.show("drop", seat=seat, n=n)
             self.say(f"@{seat}님이 {n}장을 버렸어요.")
         else:
             for k, c in cards.items():
                 self.hand[seat][k] -= c
                 self.hand[p["to"]][k] += c
+            self.show("steal", to=p["to"], target=seat, n=n)
             self.say(f"@{seat}님이 @{p['to']}님에게 {n}장을 주었어요.")
 
     # 도깨비와 이무기
@@ -848,6 +863,7 @@ class Game(BaseGame):
             self.hand[target][k] -= 1
             self.hand[seat][k] += 1
         if n:
+            self.show("steal", to=seat, target=target, n=n)
             self.say(f"@{seat}님이 @{target}님의 카드 {n}장을 가져갔어요.")
 
     # 거래
@@ -864,6 +880,7 @@ class Game(BaseGame):
             raise Illegal("은행에 그 카드가 없어요.")
         self.pay(seat, {give: r})
         self.gain(seat, get, 1)
+        self.show("bank", seat=seat, give={give: r}, get={get: 1})
         self.say(f"@{seat}님이 은행에서 {KO[give]} {r}장을 {KO[get]} 1장으로 바꿨어요.")
 
     def _terms(self, seat, data):
@@ -930,6 +947,7 @@ class Game(BaseGame):
             self.hand[target][k] -= n
             self.hand[seat][k] += n
         self.offer = None
+        self.show("trade", seat=seat, target=target, give=give, get=get)
         self.say(f"@{seat}님과 @{target}님이 바꿨어요: {self.words(give)} ↔ {self.words(get)}")
 
     def do_withdraw(self, seat, data):
@@ -972,6 +990,7 @@ class Game(BaseGame):
             self.played = True
 
     def _used(self, seat, card):
+        self.show("card", seat=seat, card=card)
         self.say(f"@{seat}님이 '{(PLAN_KO if self.town else SCROLL_KO)[card]}' 카드를 썼어요.")
 
     def _card_jangseung(self, seat, data):
@@ -998,6 +1017,7 @@ class Game(BaseGame):
         self._used(seat, "harvest")
         for k, n in cards.items():
             self.gain(seat, k, n)
+        self.show("take", to=seat, cards=cards)
 
     def _collect(self, seat, kind, most):
         got = 0
@@ -1007,6 +1027,8 @@ class Game(BaseGame):
                 self.hand[s][kind] -= n
                 self.hand[seat][kind] += n
                 got += n
+                if n:
+                    self.show("trade", seat=s, target=seat, give={kind: n}, get={})
         self.say(f"@{seat}님이 {KO[kind]} {got}장을 모았어요.")
 
     def _card_corner(self, seat, data):
@@ -1086,6 +1108,7 @@ class Game(BaseGame):
             raise Illegal(f"{KO[kind]} 칸 옆에 내 건물이 없어요.")
         self._used(seat, card)
         n = self.gain(seat, kind, 2 * len(tiles))
+        self.show("take", to=seat, cards={kind: n})
         self.say(f"@{seat}님: {KO[kind]} {n}")
 
     def _card_canal(self, seat, data):
@@ -1124,6 +1147,7 @@ class Game(BaseGame):
     def _card_fortune(self, seat, data):
         a, b = self._int(data, "red", range(1, 7)), self._int(data, "white", range(1, 7))
         self._used(seat, "fortune")
+        self.throw = 50
         self._roll(a, b)
 
     def _draws(self, track, red):
@@ -1265,6 +1289,7 @@ class Game(BaseGame):
         self.raids += 1
         foes = sum(h["city"] for h in self.house.values())
         power = [self.power(s) for s in range(self.n)]
+        self.show("raid", foes=foes, power=sum(power), held=sum(power) >= foes)
         self.say(f"도적떼 침입! 도적 {foes}, 장수 {sum(power)}.")
         if sum(power) >= foes:
             top = [s for s in range(self.n) if power[s] == max(power)]
@@ -1426,7 +1451,7 @@ class Game(BaseGame):
             "route_owner": self.route_owner, "army_owner": self.army_owner, "crown": self.crown,
             "turn": self.turn, "actor": self.actor, "partner": self.partner, "stage": self.stage,
             "setup_at": self.setup_at, "pending": pend, "waiting": self.waiting(), "played": self.played,
-            "dice": self.dice, "event": self.event, "gains": self.gains, "round": self.round,
+            "dice": self.dice, "rolls": self.rolls, "power": self.throw, "shows": self.shows, "event": self.event, "gains": self.gains, "round": self.round,
             "discount": self.discount, "free_up": self.free_up,
             "offer": self.offer, "log": self.log[-25:], "over": self.over, "me": me,
         }
