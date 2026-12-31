@@ -1,8 +1,5 @@
 // 달빛 찻집의 움직임. 결과는 이미 서버가 정한 뒤이고, 여기서는 보여 주기만 한다.
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-export const still = () => calm.matches;
-export const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+import { burst, buzz, pop as bump, sfx, wait } from "/static/fx.js";
 
 export function createMotion(layer, icon, h) {
   let dead = false;
@@ -20,10 +17,6 @@ export function createMotion(layer, icon, h) {
     try { await node.animate(frames, { fill: "both", ...opts }).finished; } catch {}
     node.remove();
   }
-  function bump(e) {
-    e?.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)" }, { transform: "scale(1)" }], { duration: 260 });
-  }
-
   // 재료 하나가 포물선을 그리며 날아간다. 도착하면 land를 부른다.
   function toss(good, from, to, delay, land) {
     if (!from || !to) return;
@@ -35,14 +28,14 @@ export function createMotion(layer, icon, h) {
       { transform: at(from.x, from.y - 14, 1.3, 0), opacity: 1, offset: 0.15, easing: "ease-out" },
       { transform: at(mid, Math.max(20, lift), 1.15, 160), offset: 0.55, easing: "ease-in" },
       { transform: at(to.x, to.y, 0.7, 340), opacity: 1 },
-    ], { duration: 620, delay }).then(land);
+    ], { duration: 480, delay }).then(land);
   }
   function tossAll(goods, from, to, delay = 0) {
     goods.forEach((g, k) => {
       const end = to(g);
-      toss(g, from(g), rect(end), delay + k * 110, () => bump(end));
+      toss(g, from(g), rect(end), delay + k * 75, () => { bump(end); sfx("coin"); });
     });
-    return delay + goods.length * 110 + 560;
+    return delay + goods.length * 75 + 420;
   }
 
   // 카드가 떠올라 가운데에서 잠깐 보인 뒤 주인에게 간다.
@@ -53,11 +46,12 @@ export function createMotion(layer, icon, h) {
     box.style.width = `${from.w}px`;
     const cx = innerWidth / 2, cy = innerHeight * 0.4, big = Math.min(2.1, (innerWidth * 0.5) / from.w);
     const at = (x, y, s, r = 0) => `translate(${x - from.w / 2}px, ${y - from.h / 2}px) scale(${s}) rotate(${r}deg)`;
-    const duration = steam ? 1250 : 800;
+    const duration = steam ? 1000 : 650;
+    later(delay, () => sfx(steam ? "whoosh" : "card"));
     play(box, [
       { transform: at(from.x, from.y, 1), easing: "cubic-bezier(.2,.8,.3,1)" },
       { transform: at(cx, cy, steam ? big : 1.25, -3), offset: 0.32 },
-      { transform: at(cx, cy - 6, steam ? big : 1.25, 2), offset: 0.68, easing: "ease-in" },
+      { transform: at(cx, cy - 6, steam ? big : 1.25, 2), offset: 0.68, opacity: 1, easing: "ease-in" },
       { transform: at(to.x, to.y, 0.25), opacity: 0.6 },
     ], { duration, delay });
     return delay + duration;
@@ -74,6 +68,7 @@ export function createMotion(layer, icon, h) {
     return delay + ms;
   }
   function moonrise(delay) {
+    later(delay, () => sfx("start"));
     const m = h("div", "t-moonrise", icon("moon"));
     play(m, [
       { opacity: 0, transform: "translateY(45vh)" },
@@ -83,16 +78,7 @@ export function createMotion(layer, icon, h) {
     ], { duration: 1700, delay });
     return banner("low", 1700, delay, h("b", "", "보름달이 떴어요"), h("small", "", "이번 라운드에 메뉴를 열면 달빛 선물"));
   }
-  function lanterns(delay) {
-    for (let k = 0; k < 16; k++) {
-      const l = h("i", "t-lantern"), x = Math.random() * 100, drift = Math.random() * 80 - 40;
-      l.style.left = `${x}%`;
-      play(l, [
-        { opacity: 0, transform: "translate(0, 0)" }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.75 },
-        { opacity: 0, transform: `translate(${drift}px, -105vh)` },
-      ], { duration: 3600 + Math.random() * 1800, delay: delay + Math.random() * 1400 });
-    }
-  }
+  const later = (ms, act) => setTimeout(() => { if (!dead) act(); }, ms);
 
   /* 차 우리기: 움직이는 눈금을 눌러 멈춘 뒤 따른다. 맛은 기분일 뿐 규칙에는 영향이 없다. */
   function brew(name, pour) {
@@ -125,7 +111,9 @@ export function createMotion(layer, icon, h) {
       box.classList.add("pouring");
       if (good) box.classList.add("perfect");
       buzz(good ? [20, 40, 30] : 20);
-      await wait(950);
+      sfx("whoosh");
+      if (good) { sfx("good"); burst(cup, { colors: ["#ffd98a", "#fbf3e4", "#4f8f4a"], spread: 130 }); }
+      await wait(850);
       if (dead) return;
       await pour();
       close();
@@ -134,7 +122,7 @@ export function createMotion(layer, icon, h) {
   }
 
   return {
-    rect, tossAll, lift, banner, moonrise, lanterns, brew, bump,
+    rect, tossAll, lift, banner, moonrise, brew, later,
     destroy() { dead = true; layer.replaceChildren(); },
   };
 }

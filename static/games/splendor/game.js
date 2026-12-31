@@ -1,6 +1,7 @@
 // 달빛 찻집 화면. 상태가 올 때마다 전체를 다시 그린다.
 import { button } from "/static/ui.js";
-import { buzz, createMotion, still } from "./motion.js";
+import { buzz, calm, pop, sfx } from "/static/fx.js";
+import { createMotion } from "./motion.js";
 
 const GOODS = ["leaf", "yuja", "honey", "jujube", "flower"];
 const ALL = [...GOODS, "moon"];
@@ -51,7 +52,7 @@ async function send(move) {
 // 메뉴를 열 때는 차를 우려 따르는 동작을 거친다. 움직임을 줄인 기기에서는 바로 연다.
 function openMenu(c) {
   const go = () => send({ type: "open", card: c.id });
-  if (still()) { go(); return; }
+  if (calm()) { go(); return; }
   detail = null;
   redraw();
   motion.brew(c.name, go);
@@ -65,7 +66,7 @@ function canPick(v, g) {
 }
 // 고른 재료를 다시 누르면 하나 더 담고, 더 담을 수 없으면 뺀다.
 function tap(v, g) {
-  if (canPick(v, g)) { picked.push(g); popped = g; buzz(8); }
+  if (canPick(v, g)) { picked.push(g); popped = g; buzz(8); sfx("pick"); }
   else if (picked.includes(g)) picked = picked.filter((x) => x !== g);
   redraw();
   popped = null;
@@ -276,9 +277,10 @@ function animate(stage, old, before, v, ctx) {
         { steam: e.type === "open", delay: t + (paid.length ? 250 : 0) });
       t = moon(Math.max(t, done - 150));
       const mark = have(v.players[e.seat].menus.at(-1)?.good);
-      if (e.type === "open" && mark) setTimeout(() => motion?.bump(mark), done);
+      if (e.type === "open" && mark) motion.later(done, () => pop(mark));
     }
     if (e.type === "guest") {
+      motion.later(t, () => sfx("good"));
       t = motion.banner("guest", 1500, t, h("b", "", `${e.name} 손님이 왔어요`),
         h("small", "", `${ctx.names[e.seat]} 찻집에 +3점`));
       if (e.seat === ctx.seat) buzz([15, 60, 15]);
@@ -292,21 +294,15 @@ function animate(stage, old, before, v, ctx) {
     ], { duration: 380, delay: 350, fill: "backwards", easing: "ease-out" });
   });
   v.players.forEach((p, s) => {
-    if (p.points > before.points[s]) motion.bump(find(`[data-seat="${s}"] strong`));
+    if (p.points > before.points[s]) pop(find(`[data-seat="${s}"] strong`));
   });
-  if (v.over && !before.over) {
-    t = motion.banner("win", 2200, t, h("b", "", `${v.winners.map((s) => ctx.names[s]).join(", ")} 승리!`),
-      h("small", "", "오늘 밤 가장 붐빈 찻집"));
-    motion.lanterns(t - 2200);
-    if (v.winners.includes(ctx.seat)) buzz([30, 60, 30, 60, 80]);
-    return t;
-  }
+  if (v.over) return t;  // 이긴 사람을 축하하는 연출은 공통 화면이 맡는다
   if (v.fullMoon && v.round > before.round) t = motion.moonrise(t);
   if (v.turn === ctx.seat && before.turn !== ctx.seat) {
     find(".t-dock .t-player")?.animate(
       [{ boxShadow: "0 0 0 0 #ffd98a" }, { boxShadow: "0 0 0 14px #ffd98a00" }],
       { duration: 700, iterations: 2, delay: t });
-    buzz(35);
+    motion.later(t, () => { sfx("turn"); buzz(35); });
   }
   return t;
 }
@@ -320,7 +316,7 @@ export function mount(root, api) {
   return {
     update(view, room) {
       const old = { cards: new Map(), decks: new Map() };
-      if (before && !still()) {
+      if (before && !calm()) {
         const keep = (map, key, e) => map.set(key, { node: e.cloneNode(true), at: motion.rect(e) });
         stage.querySelectorAll("[data-card]").forEach((e) => keep(old.cards, e.dataset.card, e));
         stage.querySelectorAll("[data-deck]").forEach((e) => keep(old.decks, Number(e.dataset.deck), e));
@@ -332,13 +328,13 @@ export function mount(root, api) {
       render(stage, view, ctx);
       // 남이 찜해 둔 메뉴는 열기 전까지 모르므로, 방금 연 메뉴에서 찾는다.
       const known = new Map(view.players.flatMap((p) => p.menus).map((c) => [c.id, c]));
-      const news = before && !still() && !document.hidden;
+      const news = before && !calm() && !document.hidden;
       const time = news ? animate(stage, old, { ...before, known }, view, ctx) : 0;
       before = {
-        n: view.log.at(-1)?.n ?? -1, round: view.round, turn: view.turn, over: view.over,
+        n: view.log.at(-1)?.n ?? -1, round: view.round, turn: view.turn,
         points: view.players.map((p) => p.points),
       };
-      return Math.min(time, 1500);
+      return Math.min(time, 2500);
     },
     destroy() { mine.destroy(); if (motion === mine) motion = null; },
   };
