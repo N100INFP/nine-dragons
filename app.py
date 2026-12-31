@@ -19,7 +19,7 @@ import store
 from games.base import Illegal
 
 MAX_ROOMS = 200
-BOT_NAMES = ["두부", "만두", "호두", "감자", "보리", "콩떡", "참깨", "누룽지"]
+BOT_NAMES = ["구름", "만두", "호두", "감자", "보리", "콩떡", "참깨", "누룽지"]
 BOT_PACE = 1.0  # 테스트에서는 0으로 두어 NPC가 바로 움직이게 한다
 IDLE_SECONDS = 2 * 60 * 60
 
@@ -270,6 +270,8 @@ def find_room(code):
         try:
             for member in room.members.values():
                 member["sids"] = set()
+                if member["bot"] and member["name"] not in BOT_NAMES:
+                    member["name"] = BOT_NAMES[0]  # 이제 쓰지 않는 이름으로 맡겨 둔 NPC
             room.bot_job = None
             for token in room.members:  # 그사이 바뀐 코드로도 그릴 수 있는지 본다
                 room.view(token)
