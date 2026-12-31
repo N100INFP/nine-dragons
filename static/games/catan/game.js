@@ -278,11 +278,6 @@ export function mount(root, api) {
       const guardPower = v.seats.reduce((n, p) => n + p.power, 0);
       status.append(el("p", "raid", icon("raid"), `도적떼까지 ${7 - v.raid}번 · 도적 ${v.raiders} : 장수 ${guardPower}`));
     }
-    if (room.seat !== null && !v.over) for (const s of v.waiting) {
-      if (s !== room.seat && !room.players[s].online) {
-        status.append(button(`${nameOf(s)}님 대신 넘기기`, "plain small", () => api.act({ type: "nudge", target: s })));
-      }
-    }
   }
 
   /* 펼치는 판 */

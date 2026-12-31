@@ -242,6 +242,24 @@ class Game(BaseGame):
             else:
                 self.round += 1
 
+    def bot(self, seat, level, rng, waited):
+        from ._splendor_bot import choose
+        return choose(self, seat, level, rng)
+
+    def bot_delay(self):
+        """방금 한 일의 연출(game.js의 animate)이 끝나고 1초쯤 뒤에 움직인다."""
+        if not self.log:
+            return 1.6
+        last = self.log[-1]
+        shown = 0.7
+        if last["type"] == "guest":
+            shown, last = 1.5, self.log[-2]
+        if last["type"] in ("open", "keep"):
+            shown += 1.0
+        if self.full_moon() and self.turn == self.first and not self.returning:
+            shown += 1.7
+        return min(shown, 2.5) + 1
+
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
 

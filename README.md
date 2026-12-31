@@ -4,6 +4,7 @@
 
 - `app.py` 방, 자리, 재접속 / `static/app.js` 목록과 대기실 화면
 - `games/` 게임별 규칙 / `static/games/` 게임별 화면
+- 장기와 체스가 함께 쓰는 부분: `games/_duel.py`, `static/games/_duel/` (판 화면, 수 읽기). NPC 세기 비교: `python tests/js/match.py janggi 5 4`
 - 새 게임 만들기: [docs/ADDING_A_GAME.md](docs/ADDING_A_GAME.md)
 
 ## 실행
