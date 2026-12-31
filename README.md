@@ -19,7 +19,7 @@ python app.py            # http://localhost:10000
 - Build: `pip install -r requirements.txt`
 - Start: `gunicorn -w 1 --threads 100 --bind 0.0.0.0:$PORT app:app`
 
-방은 서버 메모리에만 있어서 프로세스는 꼭 하나(`-w 1`)여야 하고, 서버가 다시 켜지면 방이 사라집니다.
+프로세스는 꼭 하나(`-w 1`)여야 합니다. 환경 변수 `REDIS_URL`에 Render Key Value 주소를 넣으면 서버가 다시 켜져도 하던 판이 24시간 동안 이어집니다. 없으면 방은 메모리에만 있습니다.
 
 ## 테스트
 
