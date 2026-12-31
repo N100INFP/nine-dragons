@@ -275,3 +275,27 @@ def test_browser_bots_ask_one_person():
     task = last(b)["think"]  # 맡은 사람이 나가면 다음 사람이 이어받는다
     ask(b, "bot_act", task["key"], 2, {"type": "count"})
     assert room.game.n == 3
+
+
+class Shelf(dict):
+    """store.db 대신 쓰는 가짜 저장소."""
+
+    def set(self, key, value, ex):
+        self[key] = value
+
+
+def test_room_survives_a_restart(monkeypatch):
+    monkeypatch.setattr(server.store, "db", Shelf())
+    a = join("a", game="nine_dragons")
+    code = last(a)["code"]
+    b = join("b", code)
+    turn = last(b)["game"]["turn"]
+    ask([a, b][turn], "act", {"n": 5})
+    server.rooms.clear(), server.sessions.clear()  # 서버가 다시 켜졌다
+    a = join("a", code)
+    v = last(a)
+    assert v["seat"] == 0 and v["game"]["pending"]["color"] == "white"
+    assert [p["online"] for p in v["players"]] == [True, False]
+    server.rooms.clear()
+    server.store.db[f"room:{code}"] = b"broken"
+    assert join("a", code).get_received()[0]["name"] == "refused"
