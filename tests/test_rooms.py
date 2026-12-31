@@ -1,0 +1,146 @@
+import json
+
+import pytest
+
+import app as server
+import games
+from games.base import BaseGame, Illegal
+
+
+class Toy(BaseGame):
+    """3~4명(큰 판은 5명)이 비밀 숫자를 하나씩 갖는 시험용 게임."""
+
+    title, summary = "시험", "시험"
+    min_players, max_players = 3, 4
+    options = [
+        {"id": "big", "label": "큰 판", "type": "bool", "default": False},
+        {"id": "goal", "label": "목표", "type": "choice", "default": 5,
+         "choices": [{"value": 5, "label": "5"}, {"value": 9, "label": "9"}]},
+    ]
+
+    @classmethod
+    def player_range(cls, options):
+        return 3, 5 if options["big"] else 4
+
+    def setup(self):
+        self.secret = [f"secret{i}" for i in range(self.players)]
+
+    def act(self, seat, action):
+        self.secret[seat] = "changed"
+        if action.get("type") == "end":
+            self.over, self.winners = True, [0, 2]
+        elif action.get("type") == "crash":
+            raise RuntimeError
+        else:
+            raise Illegal("안 돼요")
+
+    def view(self, seat):
+        return {"mine": None if seat is None else self.secret[seat]}
+
+
+@pytest.fixture(autouse=True)
+def toy(monkeypatch):
+    monkeypatch.setitem(games.GAMES, "toy", Toy)
+    server.rooms.clear()
+    server.sessions.clear()
+
+
+def join(letter, code="", game="toy"):
+    c = server.socketio.test_client(server.app)
+    c.emit("enter", {"name": letter, "token": letter * 16, "code": code, "game": game})
+    return c
+
+
+def last(c):
+    return [m["args"][0] for m in c.get_received() if m["name"] == "state"][-1]
+
+
+def ask(c, *args):
+    return c.emit(*args, callback=True)
+
+
+def table(n):
+    first = join("a")
+    code = last(first)["code"]
+    return code, [first] + [join(x, code) for x in "bcdefg"[: n - 1]]
+
+
+def test_lobby_options_and_start():
+    code, cs = table(5)
+    a, b, c, d, e = cs
+    v = last(e)
+    assert v["phase"] == "lobby" and v["seat"] is None and v["watchers"] == ["e"]
+    assert ask(e, "start")  # 관전자는 시작할 수 없다
+    ask(a, "option", "goal", 7), ask(a, "option", "big", 1), ask(a, "option", "goal", 9)
+    assert last(b)["options"] == {"big": False, "goal": 9}
+    ask(a, "option", "big", True), ask(e, "sit")
+    assert last(e)["seat"] == 4
+    ask(a, "option", "big", False)
+    assert last(e)["seat"] is None and len(last(a)["players"]) == 4
+    ask(b, "start")
+    views = [last(x) for x in cs]
+    assert [v["game"]["mine"] for v in views] == ["secret0", "secret1", "secret2", "secret3", None]
+    assert "a" * 16 not in json.dumps(views)  # 토큰은 새지 않는다
+
+
+def test_failed_actions_change_nothing():
+    _, (a, b, c) = table(3)
+    ask(a, "start")
+    assert ask(a, "act", {"type": "x"}) == "안 돼요"
+    assert ask(a, "act", {"type": "crash"}) and ask(a, "act", "문자") and ask(a, "act")
+    ask(b, "sit")
+    assert last(a)["game"]["mine"] == "secret0"
+
+
+def test_shared_win_and_rematch():
+    _, cs = table(3)
+    ask(cs[0], "start")
+    ask(cs[1], "act", {"type": "end"})
+    v = last(cs[0])
+    assert v["phase"] == "over" and v["winners"] == [0, 2]
+    assert [p["wins"] for p in v["players"]] == [1, 0, 1]
+    ask(cs[0], "again"), ask(cs[1], "again")
+    assert last(cs[0])["phase"] == "over"
+    ask(cs[2], "again")
+    v = last(cs[0])
+    assert v["phase"] == "playing" and v["serial"] == 2
+
+
+def test_seat_survives_disconnect_and_leave():
+    code, (a, b, c) = table(3)
+    ask(a, "start")
+    a.disconnect(), b.emit("leave")
+    v = last(c)
+    assert v["phase"] == "playing" and [p["online"] for p in v["players"]] == [False, False, True]
+    assert last(join("a", code))["game"]["mine"] == "secret0"
+    assert ask(c, "vacate", 0)  # 접속 중인 사람은 뺄 수 없다
+    w = join("w", code)
+    ask(w, "takeover", 1)
+    v = last(w)
+    assert v["seat"] == 1 and v["phase"] == "playing" and v["game"]["mine"] == "secret1"
+    assert last(join("b", code))["seat"] is None
+    c.disconnect()
+    ask(w, "vacate", 2)
+    v = last(w)
+    assert v["phase"] == "lobby" and len(v["players"]) == 2
+
+
+def test_two_player_game_starts_by_itself_and_can_be_swapped():
+    a = join("a", game="nine_dragons")
+    code = last(a)["code"]
+    b = join("b", code)
+    assert last(b)["phase"] == "playing"
+    assert ask(a, "choose", "toy")
+    ask(b, "lobby"), ask(a, "choose", "toy")
+    v = last(b)
+    assert v["phase"] == "lobby" and v["game_id"] == "toy" and v["range"] == [3, 4]
+
+
+def test_unknown_room_and_unready_game():
+    assert join("d", "0000").get_received()[0]["name"] == "refused"
+    assert join("d", game="없는 게임").get_received()[0]["name"] == "refused"
+
+
+def test_home_lists_every_planned_game():
+    html = server.app.test_client().get("/").get_data(as_text=True)
+    assert all(f'"id": "{id}"' in html for id in games.PLANNED)
