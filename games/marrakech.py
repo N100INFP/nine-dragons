@@ -205,6 +205,21 @@ class Game(BaseGame):
         best = max((totals[s], self.coins[s]) for s in alive)  # 비기면 금화가 많은 쪽
         self.winners = [s for s in alive if (totals[s], self.coins[s]) == best]
 
+    def bot(self, seat, level, rng, waited):
+        from ._marrakech_npc import think
+        return think(self, seat, level, rng)
+
+    def bot_delay(self):
+        """game.js의 연출 시간(rollTime, LAY)보다 조금 길게."""
+        if not self.events:
+            return 2.4  # 시작 화면이 지나가도록
+        e = self.events[-1]
+        if e["type"] == "lay":
+            return 1.9
+        turns = sum(p[3] for p in e["path"])
+        pay = 1.0 + 0.09 * min(len(e["cells"]), 12) if e["to"] is not None else 0
+        return 0.4 + 0.8 + 0.006 * e["power"] + 0.5 + 0.3 * e["steps"] + 0.35 * turns + pay + 0.9
+
     def view(self, seat):
         """감출 것은 둘이 할 때의 양탄자 순서뿐이다. 다음 한 장의 색만 보인다."""
         choices = []
