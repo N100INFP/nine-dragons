@@ -208,7 +208,7 @@ export function mount(root, api) {
           el("span", "z-chips", ...I.LANDS.filter((x) => !on || landOk && v.partners.includes(x) && !p.partners.includes(x)).map((x) => chip(ICON[x], landOk && v.partners.includes(x) && !p.partners.includes(x), () => go({ type: "assoc", task: "partner", land: x }))))),
         task("uni", "대학", "연구 표시나 평판을 얻어요",
           el("span", "z-chips", ...["study", "fame", "hand", ...(v.sea ? ["sea"] : [])].filter((x) => !on || uniOk && v.unis.includes(x) && !p.unis.includes(x)).map((x) => chip(`${I.UNIS[x].name}: ${I.UNIS[x].text}`, uniOk && v.unis.includes(x) && !p.unis.includes(x), () => go({ type: "assoc", task: "uni", uni: x }))))),
-        el("div", "z-task", el("b", "z-pow", "💝"), el("div", "", el("strong", "", "기부"), el("small", "", `강화한 협회에서 일을 하나 한 뒤, 돈 ${v.donate}로 보전 1`),
+        el("div", "z-task", el("b", "z-pow", "💝"), el("div", "", el("strong", "", "기부"), el("small", "", `강화한 협회에서 일을 하나 한 뒤 보전 1을 얻어요`),
           on && up && chip(`돈 ${v.donate} 기부하기`, v.cur?.did.length && !v.cur.did.includes("donate") && p.money >= v.donate, () => go({ type: "assoc", task: "donate" }))))));
     const no = block("project");
     const list = [...v.base, ...v.projects];
