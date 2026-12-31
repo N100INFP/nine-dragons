@@ -43,6 +43,10 @@ class Game(BaseGame):
         self.loser = None
         self.reason = None  # "set" | "empty"
 
+    def __setstate__(self, state):
+        # NPC가 생기기 전에 맡겨 둔 판도 이어지게 한다.
+        self.__dict__.update({"habits": [[0, 0] for _ in range(state["players"])], **state})
+
     def targets(self):
         """지금 차례인 사람이 카드를 내밀 수 있는 자리들."""
         if self.over or self.phase == "respond":

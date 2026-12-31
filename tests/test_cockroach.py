@@ -1,4 +1,5 @@
 import copy
+import pickle
 import random
 
 import pytest
@@ -146,3 +147,11 @@ def test_bot_refuses_impossible_claim():
     offer(g, 0, 1, 5, 3)
     answers = [g.bot(1, 5, random.Random(i), 0)["truth"] for i in range(50)]
     assert answers.count(False) > 45
+
+
+def test_saved_game_from_before_bots_still_works():
+    g = new(3)
+    del g.habits
+    old = pickle.loads(pickle.dumps(g))
+    old.act(old.turn, old.bot(old.turn, 5, random.Random(1), 0))
+    assert old.view(0)["habits"] == [[0, 0]] * 3
