@@ -1,3 +1,4 @@
+import copy
 import random
 
 import pytest
@@ -125,3 +126,26 @@ def test_full_games(n):
         rounds.append(g.round)
         assert g.winners
     assert max(rounds) < 60
+
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_bots_finish_and_never_peek(level):
+    from games._splendor_bot import choose
+    rng = random.Random(level)
+    g = Game(3, {}, rng)
+    while not g.over:
+        # 남이 찜한 메뉴와 더미 순서가 달라져도 같은 수를 두어야 한다
+        seat, other = g.turn, copy.deepcopy(g)
+        for deck in other.decks:
+            deck.reverse()
+        for s, shop in enumerate(other.shops):
+            if s != seat:
+                shop["kept"] = [c[:-1] + "0" for c in shop["kept"]]
+        state = rng.getstate()
+        move = choose(g, seat, level, rng)
+        after = rng.getstate()
+        rng.setstate(state)
+        assert choose(other, seat, level, rng) == move
+        rng.setstate(after)
+        g.act(seat, move)
+        assert g.round < 150
