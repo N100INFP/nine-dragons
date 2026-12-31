@@ -1,5 +1,6 @@
 """고을 잇기 규칙. 타일을 이어 고을 지도를 만들고 일꾼을 세워 점수를 얻는다."""
 from . import _carcassonne_board as land
+from ._carcassonne_bot import choose
 from .base import BaseGame, Illegal
 
 MEN = 7
@@ -119,6 +120,15 @@ class Game(BaseGame):
                             key=lambda e: (order.index(e["what"]), e["points"]))
         best = max(self.total(s) for s in range(self.players))
         self.winners = [s for s in range(self.players) if self.total(s) == best]
+
+    def bot(self, seat, level, rng, waited):
+        return choose(self, seat, level, rng)
+
+    def bot_delay(self):
+        """화면이 타일과 일꾼을 놓고 점수를 보여 주는 시간보다 1초쯤 길게."""
+        if not self.last:
+            return 2.2
+        return 2.2 + min(2.4, 1.1 * len(self.last["scored"]))
 
     def view(self, seat):
         """타일 더미의 순서와 내용만 숨긴다. 나머지는 모두에게 보이는 정보다."""
