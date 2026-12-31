@@ -138,7 +138,11 @@ export function mount(root, api) {
       return b;
     }));
     const stops = view.choices.find((c) => c.way === way).stops;
-    stops.forEach(({ cell, rent }, i) => mark(cell, `stop${rent ? " cost" : ""}`, el("b", "", i + 1), rent > 0 && el("span", "", `-${rent}`)));
+    stops.forEach(({ cell, rent }, i) => {
+      if (i && same(stops[i - 1].cell, cell)) return;  // 모서리 샛길은 같은 칸으로 돌아온다
+      const steps = stops[i + 1] && same(stops[i + 1].cell, cell) ? `${i + 1}·${i + 2}` : i + 1;
+      mark(cell, "stop", el("b", "", steps), rent > 0 && el("span", "", `-${rent}`));
+    });
     panel.append(ways, gauge(async (power) => {
       busy = true;
       const ok = await api.act({ type: "roll", way, power });
