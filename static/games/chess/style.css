@@ -1,0 +1,7 @@
+@import "/static/games/_duel/style.css";
+.game-chess .chip.side0 { background: #f7f0dd; }
+.game-chess .chip.side1 { background: #26211f; }
+.game-chess .marks .from { background: #f0c94a66; }
+.game-chess .marks .to { background: #f0c94aa0; }
+.game-chess .marks .picked { background: #4fb58a99; }
+.game-chess .tray > svg { width: 18px; height: 18px; margin-left: 1px; background: #b98f62; border-radius: 4px; }
