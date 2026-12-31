@@ -170,7 +170,7 @@ export function mount(root, api) {
   function market(ids, title, note) {
     return el("section", "market", el("h4", "", title, el("small", "", note)),
       el("div", "row", ...ids.map((id, i) => dogCard(id, true, {
-        cls: `${v.prices[id] && mine() ? " can" : ""}${mode?.card === id ? " on" : ""}`,
+        cls: `${v.prices[id] && mine() && !(v.cards[id].toy && me().yard.filter((d) => v.cards[d.id].toy).length >= 3) ? " can" : ""}${mode?.card === id ? " on" : ""}`,
         onclick: () => openSheet(detail(id)),
         foot: el("span", "cost", ...treatsOf(v.cards[id].cost), !i && !v.cards[id].toy && v.deck > 0 && el("em", "", "곧 떠나요")),
       }))));
