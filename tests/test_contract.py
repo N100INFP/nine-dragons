@@ -34,3 +34,27 @@ def test_contract(id):
             for seat in range(players):
                 with pytest.raises(Illegal):
                     copy.deepcopy(g).act(seat, junk)
+
+
+@pytest.mark.parametrize("level", [1, 5])
+@pytest.mark.parametrize("id", [i for i, g in games.GAMES.items() if g.has_bots()])
+def test_bots_can_finish_a_game(id, level):
+    """NPC끼리 한 판을 끝낼 수 있는지 본다. 브라우저에서 생각하는 게임은 파일만 확인한다."""
+    cls = games.GAMES[id]
+    if cls.bot_in_browser:
+        assert (STATIC / id / "ai.js").is_file()
+        return
+    options, rng = {o["id"]: o["default"] for o in cls.options}, random.Random(level)
+    g = cls(cls.player_range(options)[0], options, rng)
+    for _ in range(5000):
+        if g.over:
+            return
+        assert g.bot_delay() >= 0
+        for seat in g.bot_waiting():
+            action = copy.deepcopy(g).bot(seat, level, rng, 60)
+            if isinstance(action, dict):
+                g.act(seat, action)
+                break
+        else:
+            raise AssertionError("아무 NPC도 움직이지 않음")
+    raise AssertionError("판이 끝나지 않음")

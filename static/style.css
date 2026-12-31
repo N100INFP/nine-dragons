@@ -94,3 +94,8 @@ dialog[open] { animation: rise .22s ease-out; }
 @keyframes stamp { from { transform: scale(2.2); opacity: 0; } }
 @keyframes splash { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.seats .bot { border: 1px solid var(--line); }
+.seats .bot select { width: auto; flex: none; padding: 6px 8px; font-size: 14px; min-height: 40px; }
+.absent { flex-wrap: wrap; }
+.absent span { flex: 1 1 150px; }
+.absent.soft { border-left-color: var(--line); }

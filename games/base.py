@@ -44,3 +44,37 @@ class BaseGame:
     def view(self, seat):
         """seat가 봐도 되는 정보만 담은 JSON용 dict. 관전자는 seat=None."""
         raise NotImplementedError
+
+    # ── NPC ──────────────────────────────────────────
+    # 자세한 약속은 docs/ADDING_A_GAME.md의 "NPC" 참고.
+
+    # True면 서버 대신 사람의 브라우저가 static/games/<id>/ai.js로 수를 고른다.
+    bot_in_browser = False
+
+    @classmethod
+    def has_bots(cls):
+        return cls.bot_in_browser or cls.bot is not BaseGame.bot
+
+    def waiting(self):
+        """지금 움직여야 하는 자리들. 차례가 self.turn 하나로 정해지지 않는 게임은 재정의한다."""
+        turn = getattr(self, "turn", None)
+        return [] if self.over or turn is None else [turn]
+
+    def bot_waiting(self):
+        """NPC라면 지금 bot을 불러야 하는 자리들. 거래 제안에 답하기처럼 기다리지 않는 일도 있으면 재정의한다."""
+        return self.waiting()
+
+    def bot(self, seat, level, rng, waited):
+        """level(1~5)의 NPC가 할 action을 돌려준다. 할 일이 없으면 None.
+
+        숫자를 돌려주면 그만큼(초) 지나도록 아무 일이 없을 때 다시 부른다.
+        waited는 판의 상태가 마지막으로 바뀐 뒤 지난 시간(초)이다.
+
+        게임의 복사본에서 불리므로 self를 바꿔도 되지만, 판단에는 그 자리의
+        사람이 알 수 있는 것만 쓴다. 남의 손패나 덱을 들여다보지 않는다.
+        """
+        return None
+
+    def bot_delay(self):
+        """NPC가 움직이기 전에 두는 틈(초). 방금 일어난 일의 연출보다 길어야 한다."""
+        return 1.6
