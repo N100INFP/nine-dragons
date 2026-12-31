@@ -1,4 +1,5 @@
 import { el, button } from "/static/ui.js";
+import { fly, shake, pop, sfx, buzz, calm } from "/static/fx.js";
 
 const NAMES = ["바퀴벌레", "박쥐", "파리", "두꺼비", "쥐", "전갈", "거미", "노린재"];
 const said = (k) => (NAMES[k] === "전갈" ? "전갈이에요" : `${NAMES[k]}예요`);
@@ -15,6 +16,7 @@ export const rules = `<ul>
   <li>받은 사람은 <b>진짜인지 거짓말인지 맞혀요.</b> 맞히면 내민 사람이, 틀리면 받은 사람이 그 카드를 자기 앞에 펼쳐 놓아요.</li>
   <li>맞히는 대신 카드를 <b>몰래 보고 다른 사람에게 넘길 수도</b> 있어요. 이때 이름을 바꿔 말해도 돼요. 이미 본 사람에게는 줄 수 없고, 마지막 사람은 꼭 맞혀야 해요.</li>
   <li>카드를 가져간 사람이 다음 차례예요.</li>
+  <li>카드를 내밀 때 움직이는 막대를 보고 단추를 누르면, 멈춘 곳에 따라 살살, 툭, 세게 나가요. 승패와는 상관없는 기 싸움이에요.</li>
   <li><b>같은 종류 4장</b>이 앞에 모이거나, 내 차례에 낼 카드가 없으면 져요. 진 사람은 한 명, 나머지는 모두 이겨요.</li>
   <li>둘이 할 때는 10장을 빼고 시작하고, 넘기기는 없고, <b>5장</b>이 모이면 져요.</li>
 </ul>`;
@@ -44,7 +46,7 @@ function peelable(k) {
   const b = button("", "peel", null), card = flipper(k, false);
   b.append(card, el("small", "", "꾹 눌러 엿보기"));
   b.setAttribute("aria-label", `내가 본 카드: ${NAMES[k]}`);
-  const show = (on) => () => card.classList.toggle("up", on);
+  const show = (on) => () => { if (card.classList.contains("up") !== on) { card.classList.toggle("up", on); sfx("card"); } };
   b.onpointerdown = show(true);
   b.onpointerup = b.onpointerleave = b.onpointercancel = b.onblur = b.onkeyup = show(false);
   b.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") show(true)(); };
@@ -52,11 +54,7 @@ function peelable(k) {
   return b;
 }
 
-// 소리와 진동
-const fx = () => {};
-
 const FORCES = ["살살", "툭", "세게"];
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function mount(root, api) {
   const board = el("ul", "board"), arena = el("section", "arena"), panel = el("section", "panel");
@@ -129,34 +127,19 @@ export function mount(root, api) {
     return new Promise((go) => setTimeout(() => { if (mine === scene) go(); }, ms));
   };
   const rowOf = (i) => board.children[i];
-  // node를 from 자리에서 to 자리로 날린다. 둘 다 화면 위의 요소다.
-  function fly(node, from, to, { ms = 500, spin = 0, land = false } = {}) {
-    if (calm.matches) return Promise.resolve();
-    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-    const ghost = el("div", "ghost", node);
-    root.append(ghost);
-    const w = ghost.offsetWidth, h = ghost.offsetHeight;
-    const at = (r, scale, turn) => `translate(${r.left + r.width / 2 - w / 2}px, ${r.top + r.height / 2 - h / 2}px) rotate(${turn}deg) scale(${scale})`;
-    const small = (r) => Math.min(1, r.width / w, r.height / h);
-    const move = ghost.animate(
-      [{ transform: at(a, small(a), 0) }, { transform: at(b, small(b), spin) }],
-      { duration: ms, easing: land ? "cubic-bezier(.5,0,.9,.6)" : "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
-    return move.finished.catch(() => {}).then(() => ghost.remove());
-  }
-  const shake = (node, px, ms = 350) => calm.matches || node.animate(
-    [0, -1, 1, -.7, .7, -.3, 0].map((x) => ({ transform: `translate(${x * px}px, ${Math.abs(x) * px / 2}px)` })), { duration: ms });
-
   // 카드가 내민 사람에게서 가운데로 미끄러져 온다. 세기에 따라 빠르기와 울림이 다르다.
   async function playOffer(step) {
     const card = arena.querySelector(".peel, .card"), line = arena.querySelector(".now");
-    const ms = [900, 550, 260][step.force];
-    card.style.visibility = "hidden";
+    const { force } = step;
     line.style.visibility = "hidden";
-    fx("slide", step.force);
-    await Promise.race([fly(back(), rowOf(step.from), card, { ms, spin: [0, 360, 720][step.force] }), wait(ms + 100)]);
-    card.style.visibility = "";
-    fx("tap", step.force);
-    if (step.force) shake(step.force === 2 ? root : arena, step.force === 2 ? 9 : 3);
+    sfx(force ? "whoosh" : "card");
+    await Promise.race([
+      fly(back(), rowOf(step.from).querySelector(".who"), card.querySelector(".card") ?? card,
+        { ms: [850, 550, 300][force], arc: [10, 40, 90][force], spin: [0, 360, 720][force], hide: card, scope: root }),
+      wait(950)]);
+    sfx(["card", "place", "slam"][force], .8);
+    if (force === 2) buzz(40);
+    if (force) shake(force === 2 ? root : card, force === 2 ? .6 : .2);
     line.style.visibility = "";
     line.classList.add("say");
   }
@@ -166,31 +149,35 @@ export function mount(root, api) {
     const card = flipper(last.kind, false), stamp = el("div", `stamp ${last.truth ? "" : "lie"}`, last.truth ? "진짜!" : "거짓말!");
     const holder = el("div", "holder", card, stamp), result = verdict(last, false);
     arena.replaceChildren(el("div", "stage", holder, result), el("p", "status", `${nameOf(last.by)}: “${last.truth ? "진짜!" : "거짓말!"}”`));
-    panel.replaceChildren();
-    fx("tap", 2);
+    // 자리는 남겨 두어 화면이 위아래로 튀지 않게 한다.
+    panel.querySelectorAll(".answers, .soft").forEach((x) => (x.style.visibility = "hidden"));
+    sfx("slam");
+    buzz(30);
     await wait(450);
-    fx("drum");
+    sfx("drum", .65);
     card.classList.add("tense");
     await wait(950);
     card.classList.remove("tense");
     stamp.remove();
     card.classList.add("up");
+    sfx("flip");
     await wait(380);
     result.replaceWith(verdict(last));
-    fx(last.right ? "right" : "wrong");
-    if (!last.right) shake(arena, 7);
+    sfx(last.right ? "good" : "bad");
+    if (!last.right) shake(arena, .4);
+    if (last.taker === room.seat) buzz([40, 60, 40]);
     await wait(850);
     const cell = rowOf(last.taker).querySelectorAll(".pile span")[last.kind];
+    sfx("whoosh");
+    await Promise.race([fly(card.querySelector(".front .card"), card, cell, { ms: 450, hide: card, scope: root }), wait(600)]);
     card.style.visibility = "hidden";
-    fx("slide", 1);
-    await Promise.race([fly(face(last.kind), card, cell, { ms: 450, land: true }), wait(550)]);
-    fx("tap", 1);
+    sfx("place");
   }
   const REVEAL = 3200;
 
   // 진 사람 화면만이 아니라 모두의 화면에 모인 벌레가 기어 나온다.
   function swarm(kind) {
-    if (calm.matches) return;
+    if (calm()) return;
     const box = el("div", "swarm");
     for (let i = 0; i < 14; i++) {
       const b = bug(kind), y = Math.random() * innerHeight, right = i % 2, size = 34 + Math.random() * 40;
@@ -223,6 +210,7 @@ export function mount(root, api) {
   }
   function choose(key, value) {
     pick[key] = value;
+    sfx("pick");
     drawPanel();
     panel.querySelector(`[data-key="${key}${value}"]`)?.focus({ preventScroll: true });
   }
@@ -294,21 +282,20 @@ export function mount(root, api) {
       kinds = view.kinds;
       busy = false;
       scene++;
+      if (before?.phase === "respond" && view.phase === "relay") sfx("flip");
 
       const settle = async () => {
         drawBoard();
         drawArena();
         drawPanel();
-        if (revealed) rowOf(view.last.taker).querySelectorAll(".pile span")[view.last.kind].classList.add("landed");
+        if (revealed) pop(rowOf(view.last.taker).querySelectorAll(".pile span")[view.last.kind], 1.9);
         if (revealed && view.over) swarm(view.last.kind);
-        if (!before) root.classList.add("dealt");
-        else root.classList.remove("dealt");
         if (offered) await playOffer(step);
-        if (before && !view.over && view.turn === room.seat && before.turn !== view.turn) fx("turn");
+        if (before && !view.over && view.turn === room.seat && before.turn !== view.turn) { sfx("turn"); buzz(20); };
       };
       if (revealed) playReveal(view.last).then(settle);
       else settle();
-      return (revealed ? REVEAL : 0) + (offered ? 1000 : 0);
+      return (revealed ? REVEAL : 0) + (offered ? 1000 : 0) + (revealed && view.over ? 1500 : 0);
     },
     destroy() { scene++; },
   };
