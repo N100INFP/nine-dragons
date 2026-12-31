@@ -16,7 +16,6 @@
 .game-cockroach .stage { display: flex; align-items: center; justify-content: center; gap: 18px; max-width: 100%; }
 .game-cockroach .card { flex: none; width: 92px; height: 126px; padding: 8px; border-radius: 11px; background: var(--bone); color: var(--ink); display: grid; align-content: space-between; box-shadow: 0 4px 0 #bdb29a; font-size: 14px; text-align: center; }
 .game-cockroach .card.back { place-content: center; background: var(--wine); color: #f3c9c3; box-shadow: 0 4px 0 #4d1a26, inset 0 0 0 5px var(--wine), inset 0 0 0 7px #b4616f; font-size: 44px; font-weight: 700; }
-.game-cockroach .peeked { display: grid; gap: 9px; justify-items: center; font-size: 13px; color: var(--soft); }
 .game-cockroach .trail { list-style: none; padding: 0; display: grid; gap: 6px; text-align: left; font-size: 14px; color: var(--soft); min-width: 0; overflow-wrap: anywhere; }
 .game-cockroach q { quotes: "“" "”"; }
 .game-cockroach .trail .now { color: var(--text); font-size: 16px; }
@@ -25,8 +24,6 @@
 .game-cockroach .result b { font-size: 22px; }
 .game-cockroach .right { color: #a5dc7a; }
 .game-cockroach .wrong { color: #ffa08a; }
-.game-cockroach .reveal .card { animation: flip .35s ease-out; }
-@keyframes flip { from { transform: rotateY(90deg); } }
 .game-cockroach .status { font-size: 18px; font-weight: 700; }
 .game-cockroach .panel { display: grid; gap: 10px; }
 .game-cockroach .panel:empty { display: none; }
@@ -43,3 +40,40 @@
 .game-cockroach .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; }
 .game-cockroach .people button { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-cockroach .go { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 0 0 6px var(--felt); }
+
+/* 연출 */
+.game-cockroach .ghost { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; will-change: transform; }
+.game-cockroach .flipper { position: relative; width: 92px; height: 126px; transform-style: preserve-3d; transition: transform .38s cubic-bezier(.3,1.4,.5,1); }
+.game-cockroach .flipper.up { transform: rotateY(180deg); }
+.game-cockroach .side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.game-cockroach .side.front { transform: rotateY(180deg); }
+.game-cockroach .holder { position: relative; flex: none; perspective: 700px; }
+.game-cockroach .flipper.tense { animation: tense .16s linear infinite; }
+@keyframes tense { 0%, 100% { transform: rotate(-1.8deg) scale(1.05); } 50% { transform: rotate(1.8deg) scale(1.08); } }
+.game-cockroach .stamp { position: absolute; left: 50%; top: 50%; padding: 4px 12px; border: 4px solid var(--gold); border-radius: 8px; background: var(--deep); color: var(--gold); font-size: 25px; font-weight: 800; white-space: nowrap; transform: translate(-50%, -50%) rotate(-10deg); animation: stamp .22s ease-in; }
+.game-cockroach .stamp.lie { border-color: var(--red); color: #ffa08a; }
+@keyframes stamp { from { transform: translate(-50%, -50%) rotate(12deg) scale(3); opacity: 0; } }
+.game-cockroach .result .hush { opacity: .5; }
+.game-cockroach .result p.hush { visibility: hidden; }
+.game-cockroach .peel { flex: none; background: none; padding: 0; perspective: 700px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-cockroach .peel small { display: block; margin-top: 9px; font-size: 13px; color: var(--soft); }
+.game-cockroach .say { animation: say .3s cubic-bezier(.3,1.7,.5,1); transform-origin: left center; }
+@keyframes say { from { transform: scale(.4); opacity: 0; } }
+.game-cockroach .landed { animation: landed .5s cubic-bezier(.3,1.7,.5,1); }
+@keyframes landed { from { transform: scale(2.1); } }
+.game-cockroach .danger { animation: danger 1.6s ease-in-out infinite; }
+.game-cockroach .danger.landed { animation: landed .5s cubic-bezier(.3,1.7,.5,1), danger 1.6s ease-in-out .5s infinite; }
+@keyframes danger { 50% { box-shadow: 0 0 0 2px var(--red), 0 0 12px 3px var(--red); } }
+.game-cockroach.dealt .kind { animation: deal .4s ease-out backwards; }
+@keyframes deal { from { transform: translateY(-46vh) rotate(-25deg); opacity: 0; } }
+.game-cockroach.dealt .kind:nth-child(2n) { animation-delay: .09s; }
+.game-cockroach.dealt .kind:nth-child(3n) { animation-delay: .18s; }
+.game-cockroach.dealt .kind:nth-child(4n) { animation-delay: .27s; }
+.game-cockroach .kind { transition: transform .12s; }
+.game-cockroach .kind.picked { transform: translateY(-4px); }
+.game-cockroach .kind:active:not(:disabled) { transform: scale(.95); }
+.game-cockroach .gauge { position: relative; display: block; height: 12px; margin-top: 8px; border-radius: 6px; background: linear-gradient(90deg, #7fae3c 0 33.3%, #fff3c4 33.3% 66.6%, #d8402f 66.6%); box-shadow: 0 0 0 2px #2a1c00; }
+.game-cockroach .gauge i { position: absolute; top: -4px; left: calc(50% - 4px); width: 8px; height: 20px; border-radius: 4px; background: #2a1c00; animation: gauge 1.1s ease-in-out infinite alternate; }
+@keyframes gauge { from { left: 0; } to { left: calc(100% - 8px); } }
+.game-cockroach .swarm { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
+.game-cockroach .swarm .bug { position: absolute; left: 0; top: 0; }

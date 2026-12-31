@@ -33,7 +33,7 @@ class Game(BaseGame):
         self.table = [[0] * len(KINDS) for _ in range(self.players)]
         self.phase = "offer"
         self.card = None  # 지금 돌고 있는 카드의 종류
-        self.trail = []  # {"from", "to", "claim"}
+        self.trail = []  # {"from", "to", "claim", "force"}
         self.seen = set()
         self.last = None  # 직전에 뒤집힌 카드
         self.count = 0  # 뒤집힌 횟수
@@ -66,12 +66,15 @@ class Game(BaseGame):
             raise Illegal("그 사람에게는 줄 수 없어요.")
         if type(claim) is not int or claim not in range(len(KINDS)):
             raise Illegal("무엇이라고 말할지 골라 주세요.")
+        force = action.get("force", 1)  # 0 살살, 1 툭, 2 세게. 모두에게 보이는 연출일 뿐이다
+        if type(force) is not int or force not in (0, 1, 2):
+            raise Illegal("알 수 없는 세기예요.")
         if self.phase == "offer":
             if type(kind) is not int or kind not in self.hands[seat]:
                 raise Illegal("손에 없는 카드예요.")
             self.hands[seat].remove(kind)
             self.card, self.trail, self.seen = kind, [], {seat}
-        self.trail.append({"from": seat, "to": to, "claim": claim})
+        self.trail.append({"from": seat, "to": to, "claim": claim, "force": force})
         self.turn, self.phase = to, "respond"
 
     def peek(self, seat, action):

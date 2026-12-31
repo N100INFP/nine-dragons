@@ -99,3 +99,12 @@ def test_random_games_always_finish():
             total = sum(map(len, g.hands)) + sum(map(sum, g.table)) + (g.card is not None)
             assert total == (54 if g.players == 2 else 64)
         assert len(g.winners) == g.players - 1
+
+
+def test_force_is_shown_to_everyone():
+    g = new(3, [[3, 1], [1], [1]])
+    for bad in (3, -1, True, "2", None):
+        with pytest.raises(Illegal):
+            g.act(0, {"type": "offer", "to": 1, "claim": 3, "kind": 3, "force": bad})
+    g.act(0, {"type": "offer", "to": 1, "claim": 3, "kind": 3, "force": 2})
+    assert g.view(None)["trail"][0]["force"] == 2
