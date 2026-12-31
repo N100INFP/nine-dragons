@@ -1,0 +1,1433 @@
+"""다도해 개척기: 섬에 길과 마을을 짓고 물건을 바꾸며 겨루는 2~6인 게임의 규칙.
+
+확장은 옵션으로 켠다.
+  sea  : 뱃길 (배, 바깥 섬, 보물섬, 이무기)
+  town : 고을과 장수 (물품, 고을 발전, 장수, 도적떼, 계책)
+다섯 명부터는 섬이 넓어지고, 차례마다 맞은편 사람도 짓기를 한다.
+
+좌표: 육각 칸의 중심은 (2q+r, 3r), 꼭짓점은 그 둘레의 정수점이다.
+화면에서는 x에 √3/2, y에 1/2을 곱해 그린다.
+"""
+from .base import BaseGame, Illegal
+
+RES = ("bamboo", "clay", "cotton", "rice", "stone")
+GOODS = ("silk", "brass", "paper")
+GOOD_OF = {"cotton": "silk", "stone": "brass", "bamboo": "paper"}
+KO = {
+    "bamboo": "대나무", "clay": "흙", "cotton": "목화", "rice": "쌀", "stone": "돌",
+    "silk": "비단", "brass": "놋쇠", "paper": "한지",
+}
+TRACKS = {"market": "silk", "office": "brass", "school": "paper"}
+TRACK_KO = {"market": "장터", "office": "관아", "school": "서당"}
+
+COST = {
+    "road": {"bamboo": 1, "clay": 1},
+    "ship": {"bamboo": 1, "cotton": 1},
+    "village": {"bamboo": 1, "clay": 1, "cotton": 1, "rice": 1},
+    "city": {"rice": 2, "stone": 3},
+    "scroll": {"cotton": 1, "rice": 1, "stone": 1},
+    "wall": {"clay": 2},
+    "guard": {"cotton": 1, "stone": 1},
+    "promote": {"cotton": 1, "stone": 1},
+    "wake": {"rice": 1},
+}
+LIMIT = {"road": 15, "ship": 15, "village": 5, "city": 4, "wall": 3}
+BUILD_KO = {"road": "길", "ship": "배", "village": "마을", "city": "고을"}
+
+# 기본판의 두루마리
+SCROLL_KO = {"jangseung": "장승", "paths": "길닦기", "harvest": "풍년", "corner": "매점", "feast": "마을 잔치"}
+SCROLLS = {"jangseung": 14, "paths": 2, "harvest": 2, "corner": 2, "feast": 5}
+SCROLLS_WIDE = {"jangseung": 20, "paths": 3, "harvest": 3, "corner": 3, "feast": 5}
+
+# '고을과 장수'의 계책
+PLAN_KO = {
+    "ferry": "나루터", "levy": "사재기", "tribute": "공물", "broker": "큰손",
+    "muster": "출정", "spy": "암행", "goblinfire": "도깨비불", "banquet": "환갑잔치", "sabotage": "훼방",
+    "canal": "물길", "quarry": "채석", "paths": "길닦기", "together": "두레", "rampart": "성돌",
+    "tiler": "기와 장인", "drill": "훈련", "fortune": "윷점", "stele": "비석",
+}
+PLANS = {
+    "market": {"ferry": 4, "levy": 5, "tribute": 4, "broker": 4},
+    "office": {"muster": 3, "spy": 4, "goblinfire": 3, "banquet": 3, "sabotage": 3, "stele": 1},
+    "school": {"canal": 2, "quarry": 2, "paths": 2, "together": 2, "rampart": 2, "tiler": 2, "drill": 3,
+               "fortune": 2, "stele": 1},
+}
+HAND_PLANS = 4
+RAID_STEPS = 7
+
+CORNERS = ((0, -2), (1, -1), (1, 1), (0, 2), (-1, 1), (-1, -1))
+NEAR = ((2, 0), (1, 3), (-1, 3), (-2, 0), (-1, -3), (1, -3))
+
+# M은 본섬(늘 19칸, 넓은 섬은 30칸), 다른 글자는 바깥 섬, 점은 바다. 홀수 줄은 반 칸 오른쪽으로 밀린다.
+# 판마다 하나를 골라 좌우, 위아래로 뒤집어 쓴다.
+MAPS = {
+    (False, False): [
+        ["MMMM", "MMMM", ".MMMM", ".MMMM", "..MMM"],
+        ["..MM", ".MMM", ".MMMM", "MMMM", ".MMMM", "..MM"],
+    ],
+    (True, False): [
+        ["..MMMM", ".MMMMM", ".MMMMMM", "MMMMMM", ".MMMMM", "..MMMM"],
+        ["MMMM", "MMMMM", ".MMMMM", ".MMMMM", "..MMMMM", "..MMMM", "...MM"],
+    ],
+    (False, True): [
+        ["AAA.BBB", "A.....B", "...MM..", "..MMM..", "..MMMM.", ".MMMM..", "..MMMM.", "..MM...", "C.....D", "CC...DD"],
+        ["AAA.BBB", ".....BB", ".MMMM..", ".MMMM..", "..MMMM.", "..MMMM.", "...MMM.", "CC.....", "C...DDD"],
+    ],
+    (True, True): [
+        ["AAA..BBB", "A.....BB", "..MMMM..", ".MMMMM..", ".MMMMMM.", "MMMMMM..", ".MMMMM..", "..MMMM..",
+         "CC.....D", "CCC..DDD"],
+        ["AAA..BBB", ".....BBB", ".MMMM...", ".MMMMM..", "..MMMMM.", "..MMMMM.", "...MMMMM", "...MMMM.",
+         "....MM..", "CCC...DD", "CC....DD"],
+    ],
+}
+
+
+def spread(counts):
+    return [k for k, n in counts.items() for _ in range(n)]
+
+
+class Board:
+    """변하지 않는 지도: 칸, 꼭짓점, 변, 항구."""
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __init__(self, rng, wide, sea):
+        self.sea = sea
+        fx, fy = rng.choice((1, -1)), rng.choice((1, -1))
+        cells = {
+            (fx * (2 * x + y % 2), fy * 3 * y): ch
+            for y, row in enumerate(rng.choice(MAPS[wide, sea])) for x, ch in enumerate(row) if ch != "." or sea
+        }
+        self.tiles = [{"x": x, "y": y, "zone": ch} for (x, y), ch in cells.items()]
+        self.at = {(t["x"], t["y"]): i for i, t in enumerate(self.tiles)}
+        self._terrain(rng, wide)
+        self._graph()
+        self.harbors = self._harbors(rng, wide)
+
+    def _around(self, i):
+        t = self.tiles[i]
+        return [self.at[p] for dx, dy in NEAR if (p := (t["x"] + dx, t["y"] + dy)) in self.at]
+
+    def _terrain(self, rng, wide):
+        main = [i for i, t in enumerate(self.tiles) if t["zone"] == "M"]
+        outer = [i for i, t in enumerate(self.tiles) if t["zone"] not in "M."]
+        if wide:
+            kinds = spread({"bamboo": 6, "cotton": 6, "rice": 6, "clay": 5, "stone": 5, "mud": 2})
+            nums = [2, 2, 12, 12] + [n for n in (3, 4, 5, 6, 8, 9, 10, 11) for _ in range(3)]
+            far = spread({"gold": 3, "bamboo": 3, "clay": 3, "cotton": 3, "rice": 3, "stone": 3})
+            far_nums = [2, 12, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11]
+        else:
+            kinds = spread({"bamboo": 4, "cotton": 4, "rice": 4, "clay": 3, "stone": 3, "mud": 1})
+            nums = [2, 12] + [n for n in (3, 4, 5, 6, 8, 9, 10, 11) for _ in range(2)]
+            far = spread({"gold": 2, "bamboo": 2, "clay": 3, "cotton": 2, "rice": 2, "stone": 3})
+            far_nums = [2, 12, 3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11]
+        rng.shuffle(kinds)
+        rng.shuffle(far)
+        for i, t in enumerate(self.tiles):
+            t["num"] = None
+            t["kind"] = "sea"
+        for i, k in zip(main, kinds):
+            self.tiles[i]["kind"] = k
+        for i, k in zip(outer, far):
+            self.tiles[i]["kind"] = k
+        # 많이 나오는 6과 8은 서로 붙지 않고, 보물섬에도 놓이지 않게 한다.
+        for _ in range(5000):
+            rng.shuffle(nums)
+            rng.shuffle(far_nums)
+            for i, n in zip([i for i in main if self.tiles[i]["kind"] != "mud"], nums):
+                self.tiles[i]["num"] = n
+            for i, n in zip(outer, far_nums):
+                self.tiles[i]["num"] = n
+            hot = [i for i, t in enumerate(self.tiles) if t["num"] in (6, 8)]
+            if all(self.tiles[i]["kind"] != "gold" for i in hot) and not any(
+                self.tiles[j]["num"] in (6, 8) for i in hot for j in self._around(i)
+            ):
+                break
+
+    def _graph(self):
+        self.verts, self.vat = [], {}
+        self.vtiles, self.edges, self.eat, self.etiles = [], [], {}, []
+        for i, t in enumerate(self.tiles):
+            ids = []
+            for dx, dy in CORNERS:
+                p = (t["x"] + dx, t["y"] + dy)
+                if p not in self.vat:
+                    self.vat[p] = len(self.verts)
+                    self.verts.append(p)
+                    self.vtiles.append([])
+                ids.append(self.vat[p])
+                self.vtiles[self.vat[p]].append(i)
+            t["v"] = ids
+            t["e"] = []
+            for k in range(6):
+                pair = tuple(sorted((ids[k], ids[(k + 1) % 6])))
+                if pair not in self.eat:
+                    self.eat[pair] = len(self.edges)
+                    self.edges.append(pair)
+                    self.etiles.append([])
+                e = self.eat[pair]
+                self.etiles[e].append(i)
+                t["e"].append(e)
+        self.vedges = [[] for _ in self.verts]
+        for e, (a, b) in enumerate(self.edges):
+            self.vedges[a].append(e)
+            self.vedges[b].append(e)
+        land = [t["kind"] != "sea" for t in self.tiles]
+        self.vland = [any(land[i] for i in ts) for ts in self.vtiles]
+        self.eland = [any(land[i] for i in ts) for ts in self.etiles]
+        self.esea = [self.sea and (len(ts) < 2 or not all(land[i] for i in ts)) for ts in self.etiles]
+        self.zone = [
+            next((self.tiles[i]["zone"] for i in ts if self.tiles[i]["zone"] != "."), None) for ts in self.vtiles
+        ]
+
+    def _harbors(self, rng, wide):
+        """본섬 바닷가를 한 바퀴 돌며 고르게 항구를 놓는다."""
+        coast = {
+            e for e, ts in enumerate(self.etiles)
+            if sum(self.tiles[i]["kind"] != "sea" for i in ts) == 1
+            and any(self.tiles[i]["zone"] == "M" for i in ts)
+        }
+        ring = [min(coast)]
+        v = self.edges[ring[0]][1]
+        while True:
+            e = next((e for e in self.vedges[v] if e in coast and e != ring[-1]), None)
+            if e is None or e == ring[0]:
+                break
+            ring.append(e)
+            v = sum(self.edges[e]) - v
+        kinds = list(RES) + (["any"] * 5 + ["cotton"] if wide else ["any"] * 4)
+        rng.shuffle(kinds)
+        start = rng.randrange(len(ring))
+        return [
+            {"e": ring[(start + k * len(ring) // len(kinds)) % len(ring)], "kind": kind}
+            for k, kind in enumerate(kinds)
+        ]
+
+
+class Game(BaseGame):
+    title = "다도해 개척기"
+    based_on = "카탄"
+    summary = "섬에 길과 마을을 짓고, 물건을 바꾸며 먼저 점수를 채워요."
+    min_players = 2
+    max_players = 6
+    options = [
+        {"id": "sea", "label": "뱃길 확장 (배와 바깥 섬)", "type": "bool", "default": False},
+        {"id": "town", "label": "고을과 장수 확장 (발전과 도적떼)", "type": "bool", "default": False},
+        {"id": "goal", "label": "목표 점수", "type": "choice", "default": 0,
+         "choices": [{"value": 0, "label": "알아서"}] + [{"value": n, "label": f"{n}점"} for n in range(7, 19)]},
+    ]
+
+    def setup(self):
+        players = self.n = self.players
+        self.sea, self.town = self.options["sea"], self.options["town"]
+        self.goal = self.options["goal"] or 10 + 3 * self.sea + 3 * self.town
+        self.wide = players > 4
+        self.board = Board(self.rng, self.wide, self.sea)
+        self.bank = {r: 24 if self.wide else 19 for r in RES}
+        self.bank.update({g: (18 if self.wide else 12) if self.town else 0 for g in GOODS})
+        self.hand = [dict.fromkeys(RES + GOODS, 0) for _ in range(players)]
+        self.road = {}  # 변 -> (사람, "road"|"ship")
+        self.house = {}  # 꼭짓점 -> {"seat", "city", "wall", "crown"}
+        self.guards = {}  # 꼭짓점 -> {"seat", "level", "on", "fresh", "up"}
+        mud = [i for i, t in enumerate(self.board.tiles) if t["kind"] == "mud"]
+        self.robber = mud[0]
+        self.pirate = None
+        if self.sea:
+            free = [i for i, t in enumerate(self.board.tiles)
+                    if t["kind"] == "sea" and all(self.board.tiles[j]["kind"] == "sea" for j in self.board._around(i))]
+            self.pirate = self.rng.choice(free or [i for i, t in enumerate(self.board.tiles) if t["kind"] == "sea"])
+        # 두루마리 / 계책
+        self.deck = spread(SCROLLS_WIDE if self.wide else SCROLLS)
+        self.rng.shuffle(self.deck)
+        self.plan_decks = {t: spread(c) for t, c in PLANS.items()}
+        for d in self.plan_decks.values():
+            self.rng.shuffle(d)
+        self.cards = [[] for _ in range(players)]
+        self.fresh = [[] for _ in range(players)]
+        self.army = [0] * players
+        self.stele = [0] * players
+        self.hero = [0] * players
+        self.isles = [set() for _ in range(players)]
+        self.level = [dict.fromkeys(TRACKS, 0) for _ in range(players)]
+        self.crown = dict.fromkeys(TRACKS)  # 명소 주인
+        self.raid = 0
+        self.raids = 0
+        self.route_owner = self.army_owner = None
+        self.routes = [0] * players
+        # 차례
+        self.first = self.rng.randrange(players)
+        order = [(self.first + i) % players for i in range(players)]
+        self.queue = order + order[::-1]
+        self.setup_at = None
+        self.turn = self.actor = self.queue[0]
+        self.partner = False
+        self.stage = "setup"  # setup -> roll -> main
+        self.pending = []
+        self.offer = None
+        self.dice = None
+        self.event = None
+        self.round = 0
+        self.log = []
+        self.gains = None  # 마지막 주사위로 얻은 것
+        self._reset_turn()
+        self.say(f"@{self.first}부터 자리를 잡아요.")
+
+    # ── 도움 ──────────────────────────────────────────────
+    def say(self, text):
+        self.log.append(text)
+        del self.log[:-60]
+
+    def _reset_turn(self):
+        self.played = False
+        self.ship_moved = False
+        self.new_ships = set()
+        self.ferry = set()
+        self.discount = 0
+        self.free_up = 0
+        self.offer = None
+        self.offers = 0
+
+    def count(self, seat):
+        return sum(self.hand[seat].values())
+
+    def gain(self, seat, kind, n):
+        n = min(n, self.bank[kind])
+        self.bank[kind] -= n
+        self.hand[seat][kind] += n
+        return n
+
+    def pay(self, seat, cost):
+        for k, n in cost.items():
+            self.hand[seat][k] -= n
+            self.bank[k] += n
+
+    def has(self, seat, cost):
+        return all(self.hand[seat][k] >= n for k, n in cost.items())
+
+    def pieces(self, seat, kind):
+        if kind in ("road", "ship"):
+            return sum(v == (seat, kind) for v in self.road.values())
+        if kind == "wall":
+            return sum(h["seat"] == seat and h["wall"] for h in self.house.values())
+        return sum(h["seat"] == seat and h["city"] == (kind == "city") for h in self.house.values())
+
+    def cities(self, seat):
+        return [v for v, h in self.house.items() if h["seat"] == seat and h["city"]]
+
+    def power(self, seat):
+        return sum(g["level"] for g in self.guards.values() if g["seat"] == seat and g["on"])
+
+    def foe(self, seat, v):
+        """남의 건물이나 장수가 길목을 막고 있는가."""
+        return any(p and p["seat"] != seat for p in (self.house.get(v), self.guards.get(v)))
+
+    def score(self, seat, secret=True):
+        s = sum(2 if h["city"] else 1 for h in self.house.values() if h["seat"] == seat)
+        s += 2 * (self.route_owner == seat) + 2 * (self.army_owner == seat)
+        s += 2 * sum(v == seat for v in self.crown.values())
+        s += 2 * len(self.isles[seat]) + self.hero[seat] + self.stele[seat]
+        if secret:
+            s += (self.cards[seat] + self.fresh[seat]).count("feast")
+        return s
+
+    def waiting(self):
+        """지금 움직여야 하는 자리들."""
+        if self.over:
+            return []
+        if self.pending:
+            p = self.pending[0]
+            return sorted(p["need"]) if "need" in p else [p["seat"]]
+        return [self.actor]
+
+    # ── 놓을 수 있는 곳 ───────────────────────────────────
+    def joins(self, seat, e, kind, without=None):
+        """이 변이 내 길(배)과 이어지는가. 길과 배는 내 건물에서만 갈아탄다."""
+        for v in self.board.edges[e]:
+            h = self.house.get(v)
+            if h and h["seat"] == seat:
+                return True
+            if self.foe(seat, v):
+                continue
+            if any(o != e and o != without and self.road.get(o) == (seat, kind) for o in self.board.vedges[v]):
+                return True
+        return False
+
+    def edge_ok(self, seat, e, kind, without=None):
+        b = self.board
+        if e in self.road and e != without:
+            return False
+        if e == without:
+            return False
+        if not (b.eland if kind == "road" else b.esea)[e]:
+            return False
+        if kind == "ship" and self.pirate in b.etiles[e]:
+            return False
+        if self.stage == "setup":
+            return self.setup_at in b.edges[e]
+        return self.joins(seat, e, kind, without)
+
+    def edge_spots(self, seat, kind, without=None):
+        if (kind == "ship" and not self.sea) or (without is None and self.pieces(seat, kind) >= LIMIT[kind]):
+            return []
+        return [e for e in range(len(self.board.edges)) if self.edge_ok(seat, e, kind, without)]
+
+    def village_spots(self, seat):
+        b, out = self.board, []
+        if self.pieces(seat, "village") >= LIMIT["village"]:
+            return out
+        for v in range(len(b.verts)):
+            if not b.vland[v] or v in self.house or v in self.guards:
+                continue
+            if any(sum(b.edges[e]) - v in self.house for e in b.vedges[v]):
+                continue
+            if self.stage == "setup":
+                if b.zone[v] == "M":
+                    out.append(v)
+            elif any(self.road.get(e, (None,))[0] == seat for e in b.vedges[v]):
+                out.append(v)
+        return out
+
+    def city_spots(self, seat):
+        if self.pieces(seat, "city") >= LIMIT["city"]:
+            return []
+        return [v for v, h in self.house.items() if h["seat"] == seat and not h["city"]]
+
+    def loose_ships(self, seat):
+        """한쪽 끝이 비어 있어 옮길 수 있는 배."""
+        out = []
+        if not self.sea or self.ship_moved:
+            return out
+        for e, piece in self.road.items():
+            if piece != (seat, "ship") or e in self.new_ships or self.pirate in self.board.etiles[e]:
+                continue
+            for v in self.board.edges[e]:
+                if any(p and p["seat"] == seat for p in (self.house.get(v), self.guards.get(v))):
+                    continue
+                if not any(o != e and self.road.get(o) == (seat, "ship") for o in self.board.vedges[v]):
+                    out.append(e)
+                    break
+        return out
+
+    def guard_spots(self, seat):
+        if sum(g["seat"] == seat and g["level"] == 1 for g in self.guards.values()) >= 2:
+            return []
+        return [
+            v for v in range(len(self.board.verts))
+            if v not in self.house and v not in self.guards
+            and any(self.road.get(e, (None,))[0] == seat for e in self.board.vedges[v])
+        ]
+
+    def reach(self, seat, start, level):
+        """장수가 내 길을 따라 갈 수 있는 곳. 더 약한 남의 장수는 밀어낸다."""
+        seen, todo, out = {start}, [start], []
+        while todo:
+            v = todo.pop()
+            for e in self.board.vedges[v]:
+                if self.road.get(e, (None,))[0] != seat:
+                    continue
+                w = sum(self.board.edges[e]) - v
+                if w in seen:
+                    continue
+                seen.add(w)
+                g, h = self.guards.get(w), self.house.get(w)
+                if g and g["seat"] != seat:
+                    if g["level"] < level:
+                        out.append(w)
+                    continue
+                if h and h["seat"] != seat:
+                    continue
+                if not g and not h:
+                    out.append(w)
+                todo.append(w)
+        return out
+
+    def can_promote(self, seat, g):
+        lv = g["level"] + 1
+        return (
+            g["seat"] == seat and lv <= 3 and not g["up"]
+            and (lv < 3 or self.level[seat]["office"] >= 3)
+            and sum(o["seat"] == seat and o["level"] == lv for o in self.guards.values()) < 2
+        )
+
+    def ready(self, seat):
+        return [v for v, g in self.guards.items() if g["seat"] == seat and g["on"] and not g["fresh"]]
+
+    def rate(self, seat, kind):
+        """은행에 몇 장을 내야 하나를 받는가."""
+        if kind in self.ferry and seat == self.actor:
+            return 2
+        if kind in GOODS and self.level[seat]["market"] >= 3:
+            return 2
+        r = 4
+        for h in self.board.harbors:
+            for v in self.board.edges[h["e"]]:
+                if self.house.get(v, {}).get("seat") == seat:
+                    if h["kind"] == kind:
+                        return 2
+                    if h["kind"] == "any":
+                        r = 3
+        return r
+
+    def level_cost(self, seat, track):
+        n = self.level[seat][track] + 1
+        return None if n > 5 else {TRACKS[track]: max(0, n - self.discount)}
+
+    def options_for(self, seat):
+        """지금 이 사람이 할 수 있는 일과 놓을 수 있는 자리."""
+        can = {}
+        if self.over or seat not in self.waiting():
+            return can
+        if self.stage == "setup":
+            if self.setup_at is None:
+                return {"village": self.village_spots(seat)}
+            return {"road": self.edge_spots(seat, "road"), "ship": self.edge_spots(seat, "ship")}
+        if self.pending:
+            p = self.pending[0]
+            if p["kind"] == "roads":
+                return {k: self.edge_spots(seat, k) for k in ("road", "ship")}
+            if p["kind"] == "robber":
+                return {"robber": self.robber_spots()}
+            if p["kind"] == "retreat":
+                return {"retreat": p["spots"]}
+            return can
+        if self.stage != "main":
+            return can
+        has = lambda what: self.has(seat, COST[what])
+        for k in ("road", "ship"):
+            if has(k):
+                can[k] = self.edge_spots(seat, k)
+        if has("village"):
+            can["village"] = self.village_spots(seat)
+        if has("city"):
+            can["city"] = self.city_spots(seat)
+        can["shipfrom"] = [e for e in self.loose_ships(seat) if self.edge_spots(seat, "ship", e)]
+        if not self.town:
+            can["scroll"] = bool(self.deck) and has("scroll")
+            return can
+        if has("wall") and self.pieces(seat, "wall") < LIMIT["wall"]:
+            can["wall"] = [v for v in self.cities(seat) if not self.house[v]["wall"]]
+        if has("guard"):
+            can["guard"] = self.guard_spots(seat)
+        if has("wake"):
+            can["wake"] = [v for v, g in self.guards.items() if g["seat"] == seat and not g["on"]]
+        if has("promote") or self.free_up:
+            can["promote"] = [v for v, g in self.guards.items() if self.can_promote(seat, g)]
+        ready = self.ready(seat)
+        can["march"] = [v for v in ready if self.reach(seat, v, self.guards[v]["level"])]
+        can["chase"] = [v for v in ready if self.chase_ok(v)]
+        can["improve"] = [
+            t for t in TRACKS
+            if self.cities(seat) and (c := self.level_cost(seat, t)) is not None and self.has(seat, c)
+            and self.crown_ok(seat, t)
+        ]
+        return can
+
+    def chase_ok(self, v):
+        return self.raids > 0 and any(t in (self.robber, self.pirate) for t in self.board.vtiles[v])
+
+    def crown_ok(self, seat, track):
+        """명소를 새로 얻게 된다면 올릴 고을이 있어야 한다."""
+        if not self._takes_crown(seat, track, self.level[seat][track] + 1):
+            return True
+        return any(not self.house[v]["crown"] for v in self.cities(seat))
+
+    def _takes_crown(self, seat, track, lv):
+        owner = self.crown[track]
+        if owner == seat or lv < 4:
+            return False
+        return owner is None or (lv == 5 and self.level[owner][track] < 5)
+
+    def robber_spots(self):
+        return [
+            i for i, t in enumerate(self.board.tiles) if i not in (self.robber, self.pirate)
+        ]
+
+    # ── 동작 ──────────────────────────────────────────────
+    def act(self, seat, data):
+        kind = data.get("type")
+        fn = getattr(self, f"do_{kind}", None) if isinstance(kind, str) else None
+        if fn is None:
+            raise Illegal("알 수 없는 동작이에요.")
+        if self.over:
+            raise Illegal("이미 끝난 판이에요.")
+        fn(seat, data)
+        self._settle()
+
+    def _settle(self):
+        while self.pending:
+            p = self.pending[0]
+            if "need" in p:
+                p["need"] = {s: n for s, n in p["need"].items() if n > 0}
+                if p["need"]:
+                    break
+            elif p["kind"] == "roads":
+                if p["left"] and any(self.edge_spots(p["seat"], k) for k in ("road", "ship")):
+                    break
+            else:
+                break
+            self.pending.pop(0)
+        if self.stage != "setup" and self.score(self.actor) >= self.goal:
+            self.over, self.winners = True, [self.actor]
+            self.pending, self.offer = [], None
+            self.say(f"@{self.actor}님이 {self.score(self.actor)}점으로 이겼어요!")
+
+    def _mine(self, seat, stage="main"):
+        if self.pending or seat != self.actor:
+            raise Illegal("지금은 할 수 없어요." if seat == self.actor else "아직 차례가 아니에요.")
+        if self.stage != stage:
+            raise Illegal("주사위를 먼저 굴려 주세요." if self.stage == "roll" else "지금은 할 수 없어요.")
+
+    def _head(self, seat, kind):
+        p = self.pending[0] if self.pending else None
+        if not p or p["kind"] != kind or (seat not in p["need"] if "need" in p else p["seat"] != seat):
+            raise Illegal("지금은 할 수 없어요.")
+        return p
+
+    @staticmethod
+    def _int(data, key, allowed):
+        v = data.get(key)
+        if type(v) is not int or v not in allowed:
+            raise Illegal("거기에는 할 수 없어요.")
+        return v
+
+    @staticmethod
+    def _cards(value, kinds=RES + GOODS):
+        if not isinstance(value, dict):
+            raise Illegal("카드를 골라 주세요.")
+        out = {}
+        for k, n in value.items():
+            if k not in kinds or type(n) is not int or not 0 <= n <= 99:
+                raise Illegal("카드를 다시 골라 주세요.")
+            if n:
+                out[k] = n
+        return out
+
+    def _kind(self, data, kinds):
+        k = data.get("kind")
+        if k not in kinds:
+            raise Illegal("종류를 골라 주세요.")
+        return k
+
+    def _other(self, seat, data, allowed=None):
+        t = data.get("target")
+        if type(t) is not int or t == seat or not 0 <= t < self.n or (allowed is not None and t not in allowed):
+            raise Illegal("상대를 골라 주세요.")
+        return t
+
+    @staticmethod
+    def words(cards):
+        return ", ".join(f"{KO[k]} {n}" for k, n in cards.items() if n)
+
+    # 짓기
+    def do_build(self, seat, data):
+        what = data.get("what")
+        if not isinstance(what, str) or what not in BUILD_KO:
+            raise Illegal("무엇을 지을지 골라 주세요.")
+        if self.stage == "setup":
+            return self._build_setup(seat, what, data)
+        free = bool(self.pending) and self.pending[0]["kind"] == "roads" and what in ("road", "ship")
+        if free:
+            self._head(seat, "roads")
+        else:
+            self._mine(seat)
+            if not self.has(seat, COST[what]):
+                raise Illegal("재료가 모자라요.")
+        spots = (
+            self.edge_spots(seat, what) if what in ("road", "ship")
+            else self.village_spots(seat) if what == "village" else self.city_spots(seat)
+        )
+        at = self._int(data, "at", spots)
+        if free:
+            self.pending[0]["left"] -= 1
+        else:
+            self.pay(seat, COST[what])
+        self._put(seat, what, at)
+        self.say(f"@{seat}님이 {BUILD_KO[what]}{'을' if what in ('road', 'village', 'city') else '를'} 놓았어요.")
+
+    def _put(self, seat, what, at):
+        if what in ("road", "ship"):
+            self.road[at] = (seat, what)
+            if what == "ship":
+                self.new_ships.add(at)
+        elif what == "village":
+            self.house[at] = {"seat": seat, "city": False, "wall": False, "crown": None}
+            zone = self.board.zone[at]
+            if self.stage != "setup" and zone != "M" and zone not in self.isles[seat]:
+                self.isles[seat].add(zone)
+                self.say(f"@{seat}님이 새 섬에 닿았어요. (+2점)")
+        else:
+            self.house[at]["city"] = True
+        self._routes()
+
+    def _build_setup(self, seat, what, data):
+        if seat != self.actor:
+            raise Illegal("아직 차례가 아니에요.")
+        if self.setup_at is None:
+            if what != "village":
+                raise Illegal("마을부터 놓아 주세요.")
+            at = self._int(data, "at", self.village_spots(seat))
+            self._put(seat, "village", at)
+            second = len(self.queue) <= self.n
+            if second:
+                self.house[at]["city"] = self.town
+                for i in self.board.vtiles[at]:
+                    if self.board.tiles[i]["kind"] in RES:
+                        self.gain(seat, self.board.tiles[i]["kind"], 1)
+            self.setup_at = at
+            return
+        if what not in ("road", "ship"):
+            raise Illegal("마을에 이어서 길을 놓아 주세요.")
+        self._put(seat, what, self._int(data, "at", self.edge_spots(seat, what)))
+        self.setup_at = None
+        self.queue.pop(0)
+        if self.queue:
+            self.turn = self.actor = self.queue[0]
+        else:
+            self.turn = self.actor = self.first
+            self.stage = "roll"
+            self.round = 1
+            self._reset_turn()
+            self.say("자리를 다 잡았어요. 이제 시작!")
+
+    def do_moveship(self, seat, data):
+        self._mine(seat)
+        src = self._int(data, "from", self.loose_ships(seat))
+        dst = self._int(data, "at", self.edge_spots(seat, "ship", src))
+        del self.road[src]
+        self.road[dst] = (seat, "ship")
+        self.ship_moved = True
+        self._routes()
+        self.say(f"@{seat}님이 배를 옮겼어요.")
+
+    def do_done(self, seat, data):
+        """공짜 길을 그만 놓는다."""
+        self._head(seat, "roads")["left"] = 0
+
+    # 주사위
+    def do_roll(self, seat, data):
+        self._mine(seat, "roll")
+        self._roll(self.rng.randint(1, 6), self.rng.randint(1, 6))
+
+    def _roll(self, red, white):
+        seat = self.actor
+        self.stage = "main"
+        self.dice = [red, white]
+        self.gains = None
+        total = red + white
+        if self.town:
+            self.event = self.rng.choice(["raid"] * 3 + list(TRACKS))
+            if self.event == "raid":
+                self.raid += 1
+                if self.raid == RAID_STEPS:
+                    self._raid()
+            else:
+                self._draws(self.event, red)
+        self.say(f"@{seat}님이 {total}을 굴렸어요.")
+        if total == 7:
+            need = {
+                s: self.count(s) // 2 for s in range(self.n)
+                if self.count(s) > 7 + 2 * self.pieces(s, "wall")
+            }
+            if need:
+                self.pending.append({"kind": "discard", "need": need, "to": None})
+            if not self.town or self.raids:
+                self.pending.append({"kind": "robber", "seat": seat, "all": False})
+            else:
+                self.say("도적떼가 처음 오기 전까지 도깨비는 움직이지 않아요.")
+        else:
+            self._produce(total)
+
+    def _produce(self, total):
+        want = [dict.fromkeys(RES + GOODS, 0) for _ in range(self.n)]
+        gold = {}
+        for i, t in enumerate(self.board.tiles):
+            if t["num"] != total or i == self.robber:
+                continue
+            for v in t["v"]:
+                h = self.house.get(v)
+                if not h:
+                    continue
+                k, n = t["kind"], 2 if h["city"] else 1
+                if k == "gold":
+                    gold[h["seat"]] = gold.get(h["seat"], 0) + n
+                elif self.town and h["city"] and k in GOOD_OF:
+                    want[h["seat"]][k] += 1
+                    want[h["seat"]][GOOD_OF[k]] += 1
+                else:
+                    want[h["seat"]][k] += n
+        got = [{} for _ in range(self.n)]
+        for k in RES + GOODS:
+            seats = [s for s in range(self.n) if want[s][k]]
+            # 모자라면 한 사람 몫일 때만 남은 만큼 준다.
+            if sum(want[s][k] for s in seats) > self.bank[k] and len(seats) > 1:
+                self.say(f"{KO[k]} 카드가 모자라 아무도 받지 못했어요.")
+                continue
+            for s in seats:
+                if n := self.gain(s, k, want[s][k]):
+                    got[s][k] = n
+        self.gains = got
+        for s, g in enumerate(got):
+            if g:
+                self.say(f"@{s}님: {self.words(g)}")
+        if self.town:
+            for s in range(self.n):
+                if self.level[s]["school"] >= 3 and not got[s] and s not in gold:
+                    gold[s] = 1
+        self._choose(gold)
+
+    def _choose(self, need):
+        left = sum(self.bank[r] for r in RES)
+        for s in need:
+            need[s] = min(need[s], left)
+            left -= need[s]
+        if any(need.values()):
+            self.pending.append({"kind": "gold", "need": need})
+
+    def do_gold(self, seat, data):
+        p = self._head(seat, "gold")
+        cards = self._cards(data.get("cards"), RES)
+        if sum(cards.values()) != p["need"][seat]:
+            raise Illegal(f"{p['need'][seat]}장을 골라 주세요.")
+        if any(self.bank[k] < n for k, n in cards.items()):
+            raise Illegal("은행에 그만큼 없어요.")
+        for k, n in cards.items():
+            self.gain(seat, k, n)
+        del p["need"][seat]
+        self.say(f"@{seat}님이 골라 받았어요: {self.words(cards)}")
+
+    def do_discard(self, seat, data):
+        p = self._head(seat, "discard")
+        cards = self._cards(data.get("cards"))
+        if sum(cards.values()) != p["need"][seat]:
+            raise Illegal(f"{p['need'][seat]}장을 골라 주세요.")
+        if not self.has(seat, cards):
+            raise Illegal("가진 카드만 고를 수 있어요.")
+        n = p["need"].pop(seat)
+        if p["to"] is None:
+            self.pay(seat, cards)
+            self.say(f"@{seat}님이 {n}장을 버렸어요.")
+        else:
+            for k, c in cards.items():
+                self.hand[seat][k] -= c
+                self.hand[p["to"]][k] += c
+            self.say(f"@{seat}님이 @{p['to']}님에게 {n}장을 주었어요.")
+
+    # 도깨비와 이무기
+    def do_robber(self, seat, data):
+        p = self._head(seat, "robber")
+        at = self._int(data, "at", self.robber_spots())
+        self.pending.pop(0)
+        if self.board.tiles[at]["kind"] == "sea":
+            self.pirate = at
+            who = {self.road[e][0] for e in self.board.tiles[at]["e"] if self.road.get(e, (0, ""))[1] == "ship"}
+            self.say(f"@{seat}님이 이무기를 옮겼어요.")
+        else:
+            self.robber = at
+            who = {self.house[v]["seat"] for v in self.board.tiles[at]["v"] if v in self.house}
+            self.say(f"@{seat}님이 도깨비를 옮겼어요.")
+        who = sorted(s for s in who if s != seat and self.count(s))
+        if p["all"]:
+            for s in who:
+                self._steal(seat, s)
+        elif len(who) == 1:
+            self._steal(seat, who[0])
+        elif who:
+            self.pending.insert(0, {"kind": "steal", "seat": seat, "from": who})
+
+    def do_steal(self, seat, data):
+        p = self._head(seat, "steal")
+        target = self._other(seat, data, p["from"])
+        self.pending.pop(0)
+        self._steal(seat, target)
+
+    def _steal(self, seat, target, n=1):
+        n = min(n, self.count(target))
+        for _ in range(n):
+            k = self.rng.choice(spread(self.hand[target]))
+            self.hand[target][k] -= 1
+            self.hand[seat][k] += 1
+        if n:
+            self.say(f"@{seat}님이 @{target}님의 카드 {n}장을 가져갔어요.")
+
+    # 거래
+    def do_bank(self, seat, data):
+        self._mine(seat)
+        kinds = RES + GOODS if self.town else RES
+        give, get = data.get("give"), data.get("get")
+        if give not in kinds or get not in kinds or give == get:
+            raise Illegal("바꿀 카드를 골라 주세요.")
+        r = self.rate(seat, give)
+        if self.hand[seat][give] < r:
+            raise Illegal(f"{KO[give]} {r}장이 필요해요.")
+        if not self.bank[get]:
+            raise Illegal("은행에 그 카드가 없어요.")
+        self.pay(seat, {give: r})
+        self.gain(seat, get, 1)
+        self.say(f"@{seat}님이 은행에서 {KO[give]} {r}장을 {KO[get]} 1장으로 바꿨어요.")
+
+    def _terms(self, seat, data):
+        """seat가 내놓을 것과 받을 것."""
+        kinds = RES + GOODS if self.town else RES
+        give, get = self._cards(data.get("give"), kinds), self._cards(data.get("get"), kinds)
+        if not give or not get:
+            raise Illegal("줄 카드와 받을 카드를 모두 골라 주세요.")
+        if set(give) & set(get):
+            raise Illegal("같은 카드를 주고받을 수는 없어요.")
+        if not self.has(seat, give):
+            raise Illegal("가진 카드만 줄 수 있어요.")
+        return give, get
+
+    def do_offer(self, seat, data):
+        self._mine(seat)
+        if self.partner:
+            raise Illegal("맞은편 차례에는 은행하고만 바꿀 수 있어요.")
+        give, get = self._terms(seat, data)
+        self.offers += 1
+        self.offer = {"id": self.offers, "give": give, "get": get, "replies": {}}
+        self.say(f"@{seat}님의 제안: {self.words(give)} → {self.words(get)}")
+
+    def _offer(self, data):
+        if not self.offer or data.get("id") != self.offer["id"]:
+            raise Illegal("제안이 바뀌었거나 끝났어요.")
+        return self.offer
+
+    def do_reply(self, seat, data):
+        o = self._offer(data)
+        if seat == self.actor:
+            raise Illegal("내 제안이에요.")
+        answer = data.get("answer")
+        if answer == "yes":
+            if not self.has(seat, o["get"]):
+                raise Illegal("줄 카드가 모자라요.")
+            o["replies"][seat] = {"answer": "yes"}
+        elif answer == "no":
+            o["replies"][seat] = {"answer": "no"}
+        elif answer == "counter":
+            give, get = self._terms(seat, data)
+            o["replies"][seat] = {"answer": "counter", "give": give, "get": get}
+        else:
+            raise Illegal("답을 골라 주세요.")
+
+    def do_deal(self, seat, data):
+        self._mine(seat)
+        o = self._offer(data)
+        target = self._other(seat, data)
+        r = o["replies"].get(target, {"answer": "no"})
+        if r["answer"] == "no":
+            raise Illegal("그 사람은 아직 받아들이지 않았어요.")
+        give, get = (r["get"], r["give"]) if r["answer"] == "counter" else (o["give"], o["get"])
+        if data.get("seen") != {"give": give, "get": get}:
+            raise Illegal("상대의 답이 바뀌었어요. 다시 확인해 주세요.")
+        if not self.has(seat, give):
+            raise Illegal("줄 카드가 모자라요.")
+        if not self.has(target, get):
+            raise Illegal("상대에게 그 카드가 없어요.")
+        for k, n in give.items():
+            self.hand[seat][k] -= n
+            self.hand[target][k] += n
+        for k, n in get.items():
+            self.hand[target][k] -= n
+            self.hand[seat][k] += n
+        self.offer = None
+        self.say(f"@{seat}님과 @{target}님이 바꿨어요: {self.words(give)} ↔ {self.words(get)}")
+
+    def do_withdraw(self, seat, data):
+        self._mine(seat)
+        self.offer = None
+
+    # 두루마리
+    def do_scroll(self, seat, data):
+        self._mine(seat)
+        if self.town:
+            raise Illegal("이 확장에서는 두루마리 대신 계책을 써요.")
+        if not self.deck:
+            raise Illegal("두루마리가 다 떨어졌어요.")
+        if not self.has(seat, COST["scroll"]):
+            raise Illegal("재료가 모자라요.")
+        self.pay(seat, COST["scroll"])
+        self.fresh[seat].append(self.deck.pop())
+        self.say(f"@{seat}님이 두루마리를 샀어요.")
+
+    def do_play(self, seat, data):
+        card = data.get("card")
+        if self.pending or seat != self.actor or self.stage not in ("roll", "main"):
+            raise Illegal("지금은 쓸 수 없어요.")
+        if card not in self.cards[seat] or card == "feast":
+            raise Illegal("이번 차례에 산 두루마리는 다음 차례부터 쓸 수 있어요."
+                       if card in self.fresh[seat] and card != "feast" else "그 카드는 쓸 수 없어요.")
+        if self.town:
+            if (card == "fortune") != (self.stage == "roll"):
+                raise Illegal("윷점은 주사위를 굴리기 전에만 쓸 수 있어요." if card == "fortune"
+                           else "주사위를 굴린 뒤에 쓸 수 있어요.")
+        elif self.played:
+            raise Illegal("두루마리는 한 차례에 하나만 쓸 수 있어요.")
+        self.cards[seat].remove(card)
+        getattr(self, f"_card_{card}")(seat, data)
+        self.offer = None
+        if self.town:
+            track = next(t for t, c in PLANS.items() if card in c)
+            self.plan_decks[track].insert(0, card)
+        else:
+            self.played = True
+
+    def _used(self, seat, card):
+        self.say(f"@{seat}님이 '{(PLAN_KO if self.town else SCROLL_KO)[card]}' 카드를 썼어요.")
+
+    def _card_jangseung(self, seat, data):
+        self._used(seat, "jangseung")
+        self.army[seat] += 1
+        best = self.army[self.army_owner] if self.army_owner is not None else 2
+        if self.army[seat] > best and self.army_owner != seat:
+            self.army_owner = seat
+            self.say(f"@{seat}님이 장승을 가장 많이 세웠어요. (+2점)")
+        self.pending.insert(0, {"kind": "robber", "seat": seat, "all": False})
+
+    def _card_paths(self, seat, data):
+        if not any(self.edge_spots(seat, k) for k in ("road", "ship")):
+            raise Illegal("길을 놓을 곳이 없어요.")
+        self._used(seat, "paths")
+        self.pending.insert(0, {"kind": "roads", "seat": seat, "left": 2})
+
+    def _card_harvest(self, seat, data):
+        cards = self._cards(data.get("cards"), RES)
+        if sum(cards.values()) != min(2, sum(self.bank[r] for r in RES)):
+            raise Illegal("두 장을 골라 주세요.")
+        if any(self.bank[k] < n for k, n in cards.items()):
+            raise Illegal("은행에 그만큼 없어요.")
+        self._used(seat, "harvest")
+        for k, n in cards.items():
+            self.gain(seat, k, n)
+
+    def _collect(self, seat, kind, most):
+        got = 0
+        for s in range(self.n):
+            if s != seat:
+                n = min(most, self.hand[s][kind])
+                self.hand[s][kind] -= n
+                self.hand[seat][kind] += n
+                got += n
+        self.say(f"@{seat}님이 {KO[kind]} {got}장을 모았어요.")
+
+    def _card_corner(self, seat, data):
+        k = self._kind(data, RES)
+        self._used(seat, "corner")
+        self._collect(seat, k, 99)
+
+    # 계책
+    def _card_levy(self, seat, data):
+        k = self._kind(data, RES)
+        self._used(seat, "levy")
+        self._collect(seat, k, 2)
+
+    def _card_tribute(self, seat, data):
+        k = self._kind(data, GOODS)
+        self._used(seat, "tribute")
+        self._collect(seat, k, 1)
+
+    def _card_ferry(self, seat, data):
+        k = self._kind(data, RES + GOODS)
+        self._used(seat, "ferry")
+        self.ferry.add(k)
+
+    def _card_broker(self, seat, data):
+        mine = self.score(seat)
+        t = self._other(seat, data)
+        if self.score(t) <= mine:
+            raise Illegal("나보다 점수가 높은 사람에게만 쓸 수 있어요.")
+        self._used(seat, "broker")
+        self._steal(seat, t, 2)
+
+    def _card_muster(self, seat, data):
+        mine = [g for g in self.guards.values() if g["seat"] == seat and not g["on"]]
+        if not mine:
+            raise Illegal("깨울 장수가 없어요.")
+        self._used(seat, "muster")
+        for g in mine:
+            g["on"] = g["fresh"] = True
+
+    def _card_spy(self, seat, data):
+        t = self._other(seat, data)
+        if not self.cards[t]:
+            raise Illegal("그 사람에게는 계책이 없어요.")
+        self._used(seat, "spy")
+        card = self.rng.choice(self.cards[t])
+        self.cards[t].remove(card)
+        self.cards[seat].append(card)
+        self.say(f"@{seat}님이 @{t}님의 계책 하나를 가져갔어요.")
+
+    def _card_goblinfire(self, seat, data):
+        if not self.raids:
+            raise Illegal("도적떼가 처음 온 뒤부터 쓸 수 있어요.")
+        self._used(seat, "goblinfire")
+        self.pending.insert(0, {"kind": "robber", "seat": seat, "all": True})
+
+    def _card_banquet(self, seat, data):
+        mine = self.score(seat)
+        need = {s: min(2, self.count(s)) for s in range(self.n) if s != seat and self.score(s) > mine and self.count(s)}
+        if not need:
+            raise Illegal("나보다 점수가 높고 카드가 있는 사람이 없어요.")
+        self._used(seat, "banquet")
+        self.pending.insert(0, {"kind": "discard", "need": need, "to": seat})
+
+    def _card_sabotage(self, seat, data):
+        mine = self.score(seat)
+        need = {s: self.count(s) // 2 for s in range(self.n)
+                if s != seat and self.score(s) >= mine and self.count(s) > 1}
+        if not need:
+            raise Illegal("나와 점수가 같거나 높고 카드가 있는 사람이 없어요.")
+        self._used(seat, "sabotage")
+        self.pending.insert(0, {"kind": "discard", "need": need, "to": None})
+
+    def _bounty(self, seat, card, kind):
+        tiles = {i for v, h in self.house.items() if h["seat"] == seat for i in self.board.vtiles[v]
+                 if self.board.tiles[i]["kind"] == kind}
+        if not tiles:
+            raise Illegal(f"{KO[kind]} 칸 옆에 내 건물이 없어요.")
+        self._used(seat, card)
+        n = self.gain(seat, kind, 2 * len(tiles))
+        self.say(f"@{seat}님: {KO[kind]} {n}")
+
+    def _card_canal(self, seat, data):
+        self._bounty(seat, "canal", "rice")
+
+    def _card_quarry(self, seat, data):
+        self._bounty(seat, "quarry", "stone")
+
+    def _card_together(self, seat, data):
+        self._used(seat, "together")
+        self.discount = 1
+
+    def _card_rampart(self, seat, data):
+        spots = [v for v in self.cities(seat) if not self.house[v]["wall"]]
+        if not spots or self.pieces(seat, "wall") >= LIMIT["wall"]:
+            raise Illegal("성벽을 쌓을 고을이 없어요.")
+        at = self._int(data, "at", spots)
+        self._used(seat, "rampart")
+        self.house[at]["wall"] = True
+
+    def _card_tiler(self, seat, data):
+        cost = {"stone": 2, "rice": 1}
+        if not self.has(seat, cost):
+            raise Illegal("돌 2, 쌀 1이 필요해요.")
+        at = self._int(data, "at", self.city_spots(seat))
+        self._used(seat, "tiler")
+        self.pay(seat, cost)
+        self._put(seat, "city", at)
+
+    def _card_drill(self, seat, data):
+        if not any(self.can_promote(seat, g) for g in self.guards.values()):
+            raise Illegal("승급할 장수가 없어요.")
+        self._used(seat, "drill")
+        self.free_up = 2
+
+    def _card_fortune(self, seat, data):
+        a, b = self._int(data, "red", range(1, 7)), self._int(data, "white", range(1, 7))
+        self._used(seat, "fortune")
+        self._roll(a, b)
+
+    def _draws(self, track, red):
+        for k in range(self.n):
+            s = (self.actor + k) % self.n
+            lv = self.level[s][track]
+            if lv and red <= lv + 1:
+                self._draw(s, track)
+
+    def _draw(self, seat, track):
+        deck = self.plan_decks[track]
+        if not deck:
+            return
+        card = deck.pop()
+        if card == "stele":
+            self.stele[seat] += 1
+            self.say(f"@{seat}님이 비석을 세웠어요. (+1점)")
+            return
+        self.cards[seat].append(card)
+        self.say(f"@{seat}님이 {TRACK_KO[track]} 계책을 얻었어요.")
+        if len(self.cards[seat]) > HAND_PLANS:
+            self.pending.append({"kind": "drop", "need": {seat: 1}})
+
+    def do_drop(self, seat, data):
+        p = self._head(seat, "drop")
+        card = data.get("card")
+        if card not in self.cards[seat]:
+            raise Illegal("버릴 계책을 골라 주세요.")
+        self.cards[seat].remove(card)
+        self.plan_decks[next(t for t, c in PLANS.items() if card in c)].insert(0, card)
+        del p["need"][seat]
+
+    # 고을과 장수
+    def _town(self, seat, what=None):
+        self._mine(seat)
+        if not self.town:
+            raise Illegal("이 확장을 켜지 않은 판이에요.")
+        if what and not self.has(seat, COST[what]):
+            raise Illegal("재료가 모자라요.")
+
+    def do_wall(self, seat, data):
+        self._town(seat, "wall")
+        if self.pieces(seat, "wall") >= LIMIT["wall"]:
+            raise Illegal("성벽은 세 개까지예요.")
+        at = self._int(data, "at", [v for v in self.cities(seat) if not self.house[v]["wall"]])
+        self.pay(seat, COST["wall"])
+        self.house[at]["wall"] = True
+        self.say(f"@{seat}님이 성벽을 쌓았어요.")
+
+    def do_guard(self, seat, data):
+        self._town(seat, "guard")
+        at = self._int(data, "at", self.guard_spots(seat))
+        self.pay(seat, COST["guard"])
+        self.guards[at] = {"seat": seat, "level": 1, "on": False, "fresh": False, "up": False}
+        self._routes()
+        self.say(f"@{seat}님이 장수를 들였어요.")
+
+    def do_wake(self, seat, data):
+        self._town(seat, "wake")
+        at = self._int(data, "at", [v for v, g in self.guards.items() if g["seat"] == seat and not g["on"]])
+        self.pay(seat, COST["wake"])
+        self.guards[at]["on"] = self.guards[at]["fresh"] = True
+        self.say(f"@{seat}님의 장수가 나설 채비를 했어요.")
+
+    def do_promote(self, seat, data):
+        self._town(seat, None if self.free_up else "promote")
+        at = self._int(data, "at", [v for v, g in self.guards.items() if self.can_promote(seat, g)])
+        if self.free_up:
+            self.free_up -= 1
+        else:
+            self.pay(seat, COST["promote"])
+        self.guards[at]["level"] += 1
+        self.guards[at]["up"] = True
+        self.say(f"@{seat}님의 장수가 {self.guards[at]['level']}단이 되었어요.")
+
+    def do_march(self, seat, data):
+        self._town(seat)
+        src = self._int(data, "from", self.ready(seat))
+        g = self.guards[src]
+        dst = self._int(data, "at", self.reach(seat, src, g["level"]))
+        del self.guards[src]
+        loser = self.guards.pop(dst, None)
+        self.guards[dst] = g
+        g["on"] = False
+        self.say(f"@{seat}님의 장수가 움직였어요.")
+        if loser:
+            spots = [v for v in self.reach(loser["seat"], dst, 0) if v not in self.guards]
+            if spots:
+                self.pending.insert(0, {"kind": "retreat", "seat": loser["seat"], "spots": spots, "guard": loser})
+            else:
+                self.say(f"@{loser['seat']}님의 장수가 물러날 곳이 없어 떠났어요.")
+        self._routes()
+
+    def do_retreat(self, seat, data):
+        p = self._head(seat, "retreat")
+        at = self._int(data, "at", p["spots"])
+        self.pending.pop(0)
+        self.guards[at] = p["guard"]
+        self._routes()
+
+    def do_chase(self, seat, data):
+        self._town(seat)
+        at = self._int(data, "at", [v for v in self.ready(seat) if self.chase_ok(v)])
+        self.guards[at]["on"] = False
+        self.say(f"@{seat}님의 장수가 훼방꾼을 쫓아냈어요.")
+        self.pending.insert(0, {"kind": "robber", "seat": seat, "all": False})
+
+    def do_improve(self, seat, data):
+        self._town(seat)
+        track = data.get("track")
+        if not isinstance(track, str) or track not in TRACKS:
+            raise Illegal("발전시킬 곳을 골라 주세요.")
+        if not self.cities(seat):
+            raise Illegal("고을이 있어야 발전시킬 수 있어요.")
+        cost = self.level_cost(seat, track)
+        if cost is None:
+            raise Illegal("이미 끝까지 발전했어요.")
+        if not self.has(seat, cost):
+            raise Illegal("물품이 모자라요.")
+        if not self.crown_ok(seat, track):
+            raise Illegal("명소를 올릴 고을이 없어요.")
+        self.pay(seat, cost)
+        self.discount = 0
+        self.level[seat][track] += 1
+        lv = self.level[seat][track]
+        self.say(f"@{seat}님의 {TRACK_KO[track]} {lv}단계.")
+        # 앞선 판정은 level을 올리기 전 기준이므로 지금 값으로 다시 본다.
+        if self._takes_crown(seat, track, lv):
+            for h in self.house.values():
+                if h["crown"] == track:
+                    h["crown"] = None
+            spot = next(v for v in self.cities(seat) if not self.house[v]["crown"])
+            self.house[spot]["crown"] = track
+            self.crown[track] = seat
+            self.say(f"@{seat}님이 {TRACK_KO[track]} 명소를 세웠어요. (+2점)")
+
+    def _raid(self):
+        self.raid = 0
+        self.raids += 1
+        foes = sum(h["city"] for h in self.house.values())
+        power = [self.power(s) for s in range(self.n)]
+        self.say(f"도적떼 침입! 도적 {foes}, 장수 {sum(power)}.")
+        if sum(power) >= foes:
+            top = [s for s in range(self.n) if power[s] == max(power)]
+            if len(top) == 1:
+                self.hero[top[0]] += 1
+                self.say(f"막아 냈어요! @{top[0]}님이 으뜸 공신이에요. (+1점)")
+            else:
+                self.say("막아 냈어요! 공이 같은 사람들은 계책을 하나씩 받아요.")
+                for s in top:
+                    decks = [t for t, d in self.plan_decks.items() if d]
+                    if decks:
+                        self._draw(s, self.rng.choice(decks))
+        else:
+            weak = {s: [v for v in self.cities(s) if not self.house[v]["crown"]] for s in range(self.n)}
+            weak = {s: vs for s, vs in weak.items() if vs}
+            if weak:
+                low = min(power[s] for s in weak)
+                for s in weak:
+                    if power[s] == low:
+                        # 성벽 없는 고을부터 잃는다.
+                        v = min(weak[s], key=lambda v: self.house[v]["wall"])
+                        self.house[v]["city"] = self.house[v]["wall"] = False
+                        self.say(f"@{s}님의 고을 하나가 마을로 돌아갔어요.")
+        for g in self.guards.values():
+            g["on"] = g["fresh"] = False
+
+    def do_nudge(self, seat, data):
+        """연결이 끊긴 사람 때문에 멈췄을 때 다른 사람이 한 동작을 대신 넘긴다."""
+        target = self._other(seat, data, self.waiting())
+        self.say(f"@{target}님 차례를 @{seat}님이 대신 넘겼어요.")
+        self.auto(target)
+
+    # 가장 긴 길
+    def _length(self, seat):
+        b = self.board
+        mine = {e: k for e, (s, k) in self.road.items() if s == seat}
+
+        def walk(v, used, last):
+            best = 0
+            if last is not None and self.foe(seat, v):
+                return 0
+            own = self.house.get(v, {}).get("seat") == seat
+            for e in b.vedges[v]:
+                if e in mine and e not in used and (last is None or own or mine[e] == last):
+                    used.add(e)
+                    best = max(best, 1 + walk(sum(b.edges[e]) - v, used, mine[e]))
+                    used.discard(e)
+            return best
+
+        return max((walk(v, set(), None) for v in {v for e in mine for v in b.edges[e]}), default=0)
+
+    def _routes(self):
+        self.routes = [self._length(s) for s in range(self.n)]
+        top = max(self.routes)
+        lead = [s for s in range(self.n) if self.routes[s] == top]
+        old = self.route_owner
+        if top < 5:
+            self.route_owner = None
+        elif old not in lead:
+            self.route_owner = lead[0] if len(lead) == 1 else None
+        if self.route_owner != old and self.route_owner is not None:
+            self.say(f"@{self.route_owner}님의 길이 가장 길어요. (+2점)")
+
+    def do_end(self, seat, data):
+        self._mine(seat)
+        self.cards[seat] += self.fresh[seat]
+        self.fresh[seat] = []
+        for g in self.guards.values():
+            g["fresh"] = g["up"] = False
+        if self.wide and not self.partner:
+            self.partner = True
+            self.actor = (self.turn + 3) % self.n
+        else:
+            self.partner = False
+            self.turn = self.actor = (self.turn + 1) % self.n
+            self.stage = "roll"
+            self.round += self.turn == self.first
+        self._reset_turn()
+
+    # ── 자리를 비운 사람 대신 최소한만 움직인다 ───────────
+    def auto(self, seat):
+        self.act(seat, self._plain(seat))
+
+    def _plain(self, seat):
+        """멈춘 판이 이어지도록 규칙대로 가장 무난한 동작 하나를 고른다."""
+        can, tiles = self.options_for(seat), self.board.tiles
+        if self.stage == "setup":
+            if self.setup_at is None:
+                def worth(v):
+                    return sum(6 - abs(7 - tiles[i]["num"]) for i in self.board.vtiles[v] if tiles[i]["num"])
+                return {"type": "build", "what": "village", "at": max(can["village"], key=worth)}
+            what = "road" if can["road"] else "ship"
+            return {"type": "build", "what": what, "at": self.rng.choice(can[what])}
+        if not self.pending:
+            return {"type": "roll" if self.stage == "roll" else "end"}
+        p = self.pending[0]
+        kind = p["kind"]
+        if kind in ("discard", "gold"):
+            pool = spread(self.hand[seat] if kind == "discard" else {r: self.bank[r] for r in RES})
+            cards = {}
+            for k in self.rng.sample(pool, p["need"][seat]):
+                cards[k] = cards.get(k, 0) + 1
+            return {"type": kind, "cards": cards}
+        if kind == "robber":
+            land = [i for i in can["robber"] if tiles[i]["kind"] != "sea"]
+            calm = [i for i in land if not any(v in self.house for v in tiles[i]["v"])]
+            return {"type": "robber", "at": self.rng.choice(calm or land)}
+        if kind == "steal":
+            return {"type": "steal", "target": self.rng.choice(p["from"])}
+        if kind == "drop":
+            return {"type": "drop", "card": self.cards[seat][-1]}
+        if kind == "retreat":
+            return {"type": "retreat", "at": p["spots"][0]}
+        return {"type": "done"}
+
+    # ── 화면 ──────────────────────────────────────────────
+    def view(self, seat):
+        """seat가 None이면 관전자. 남의 손패는 장수만 보인다."""
+        b = self.board
+        me = None
+        if seat is not None:
+            me = {
+                "hand": self.hand[seat], "cards": self.cards[seat], "fresh": self.fresh[seat],
+                "can": self.options_for(seat), "score": self.score(seat),
+                "rates": {k: self.rate(seat, k) for k in (RES + GOODS if self.town else RES)},
+                "shipto": {e: self.edge_spots(seat, "ship", e) for e in self.loose_ships(seat)}
+                if seat == self.actor and self.stage == "main" and not self.pending else {},
+                "marchto": {v: self.reach(seat, v, self.guards[v]["level"]) for v in self.ready(seat)}
+                if seat == self.actor and self.stage == "main" and not self.pending else {},
+                "costs": {t: self.level_cost(seat, t) for t in TRACKS} if self.town else None,
+                "cities": self.city_spots(seat),
+                "unwalled": [v for v in self.cities(seat) if not self.house[v]["wall"]],
+            }
+        pend = None
+        if self.pending:
+            pend = {k: v for k, v in self.pending[0].items() if k not in ("guard", "spots")}
+        return {
+            "options": self.options, "goal": self.goal, "n": self.n, "wide": self.wide,
+            "board": {
+                "tiles": [{k: t[k] for k in ("x", "y", "kind", "num", "v")} for t in b.tiles],
+                "verts": b.verts, "edges": b.edges, "harbors": b.harbors,
+            },
+            "robber": self.robber, "pirate": self.pirate,
+            "roads": [[e, s, k] for e, (s, k) in self.road.items()],
+            "houses": [{"at": v, **h} for v, h in self.house.items()],
+            "guards": [{"at": v, **g} for v, g in self.guards.items()],
+            "bank": self.bank, "deck": len(self.deck), "raid": self.raid, "raids": self.raids,
+            "raiders": sum(h["city"] for h in self.house.values()),
+            "seats": [
+                {
+                    "score": self.score(s, self.over), "count": self.count(s),
+                    "cards": len(self.cards[s]) + len(self.fresh[s]), "army": self.army[s], "route": self.routes[s],
+                    "power": self.power(s), "level": self.level[s], "isles": len(self.isles[s]),
+                    "hero": self.hero[s], "stele": self.stele[s],
+                    "left": {k: LIMIT[k] - self.pieces(s, k) for k in BUILD_KO},
+                }
+                for s in range(self.n)
+            ],
+            "route_owner": self.route_owner, "army_owner": self.army_owner, "crown": self.crown,
+            "turn": self.turn, "actor": self.actor, "partner": self.partner, "stage": self.stage,
+            "setup_at": self.setup_at, "pending": pend, "waiting": self.waiting(), "played": self.played,
+            "dice": self.dice, "event": self.event, "gains": self.gains, "round": self.round,
+            "discount": self.discount, "free_up": self.free_up,
+            "offer": self.offer, "log": self.log[-25:], "over": self.over, "me": me,
+        }
+

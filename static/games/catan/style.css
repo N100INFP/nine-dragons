@@ -1,0 +1,81 @@
+.game-catan { flex: 1; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.game-catan .ic { width: 20px; height: 20px; flex: none; vertical-align: -4px; }
+.game-catan h3 { margin: 0; font-size: 14px; color: var(--soft); }
+.game-catan .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.game-catan .row:empty, .game-catan .panel:empty, .game-catan .hand:empty, .game-catan .acts:empty { display: none; }
+.game-catan .on { border-color: var(--gold); background: #f0b84a26; }
+.game-catan button:disabled { opacity: .5; }
+
+.game-catan .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px; }
+.game-catan .person { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-content: start; background: var(--deep); border: 2px solid transparent; border-left: 8px solid var(--c); border-radius: 9px; padding: 5px 8px; min-width: 0; }
+.game-catan .person.turn { border-color: var(--gold); border-left-color: var(--c); }
+.game-catan .person .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-catan .person .score { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.game-catan .person small { grid-column: 1 / -1; font-size: 12px; color: var(--soft); }
+.game-catan .person .honor { color: var(--gold); }
+.game-catan .person .got { color: #b9e29b; }
+
+.game-catan .map { background: #1f5c78; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
+.game-catan .map svg { display: block; width: 100%; max-height: 78dvh; user-select: none; -webkit-user-select: none; }
+.game-catan .map text { text-anchor: middle; font-weight: 800; }
+.game-catan .map .ratio { fill: #3b2a18; }
+.game-catan .picking { cursor: pointer; }
+.game-catan .spot { fill: #fffdf2; stroke: #1d1a17; stroke-width: 3; animation: catan-pulse 1.3s ease-in-out infinite alternate; }
+.game-catan .chosen { fill: #f0b84a66; stroke: #f0b84a; stroke-width: 4; }
+.game-catan .from { fill: none; stroke: #fffdf2; stroke-width: 4; stroke-dasharray: 6 4; }
+.game-catan .ghost { opacity: .85; }
+
+.game-catan .dock { display: grid; gap: 10px; min-width: 0; }
+.game-catan .status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.game-catan .say { font-size: 17px; font-weight: 700; flex: 1 1 180px; }
+.game-catan .raid { font-size: 13px; color: var(--soft); flex-basis: 100%; }
+.game-catan .dice { display: flex; gap: 5px; }
+.game-catan .dice i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: #fffaf0; color: #1d1a17; font: 800 19px system-ui; }
+.game-catan .dice .red { background: #c63a26; color: #fff; }
+.game-catan .panel { display: grid; gap: 9px; background: var(--deep); border-radius: 12px; padding: 11px; }
+.game-catan .soft { font-size: 13px; }
+.game-catan .counter { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 5px; }
+.game-catan .pick { display: grid; justify-items: center; gap: 1px; border: 1px solid var(--line); border-radius: 9px; padding: 5px 2px 3px; }
+.game-catan .pick small { font-size: 12px; color: var(--soft); }
+.game-catan .steps { display: flex; width: 100%; }
+.game-catan .step { flex: 1; background: none; font-size: 21px; font-weight: 700; padding: 0; min-height: 42px; }
+.game-catan .carditem, .game-catan .reply, .game-catan .track { display: flex; gap: 9px; align-items: center; justify-content: space-between; }
+.game-catan .reply { flex-wrap: wrap; border-top: 1px solid var(--line); padding: 6px 0; }
+.game-catan .reply span:nth-child(2) { flex: 1; }
+.game-catan .offer { display: grid; gap: 7px; }
+.game-catan .bundle span { white-space: nowrap; margin-right: 5px; font-weight: 700; }
+.game-catan .track > div { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.game-catan .track > .ic { width: 28px; height: 28px; }
+.game-catan .track small { font-size: 12px; color: var(--soft); }
+.game-catan .track button { flex: 0 0 auto; max-width: 112px; }
+.game-catan .bar { display: flex; gap: 3px; }
+.game-catan .bar i { width: 18px; height: 7px; border-radius: 3px; background: var(--line); }
+.game-catan .bar i.on { background: var(--gold); }
+
+.game-catan .hand { display: grid; gap: 7px; }
+.game-catan .cards { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.game-catan .card { display: grid; justify-items: center; background: #f8f0dc; color: #2a241c; border-radius: 9px; padding: 5px 0 3px; }
+.game-catan .card .ic { width: 25px; height: 25px; }
+.game-catan .card b { font-size: 18px; line-height: 1.15; }
+.game-catan .card small { font-size: 11px; white-space: nowrap; }
+.game-catan .card.none { background: none; color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+.game-catan .card.none .ic { opacity: .45; }
+.game-catan .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.game-catan .act { display: grid; justify-items: center; align-content: center; gap: 2px; background: var(--deep); border: 1px solid var(--line); padding: 5px 2px; min-height: 54px; }
+.game-catan .act.on { border-color: var(--gold); background: #f0b84a26; }
+.game-catan .act b { font-size: 15px; }
+.game-catan .cost { display: flex; }
+.game-catan .cost .ic { width: 15px; height: 15px; }
+.game-catan .acts .wide, .game-catan .acts .end { grid-column: 1 / -1; }
+.game-catan .log { list-style: none; padding: 9px 12px; max-height: 150px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--soft); background: var(--deep); border-radius: 12px; }
+.game-catan .log li:first-child { color: var(--text); }
+@keyframes catan-pulse { from { opacity: .55; } to { opacity: 1; } }
+
+@media (min-width: 860px) {
+  .game-catan { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto 1fr; gap: 12px 16px; }
+  .game-catan .map { grid-column: 1; grid-row: 1 / -1; align-self: start; }
+  .game-catan .people, .game-catan .dock, .game-catan .log { grid-column: 2; }
+  .game-catan .people { grid-template-columns: 1fr 1fr; }
+  .game-catan .log { align-self: start; }
+  .game-catan .map svg { max-height: calc(100dvh - 90px); }
+}
