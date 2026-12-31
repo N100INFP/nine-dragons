@@ -3,7 +3,7 @@
 재료를 모아 메뉴를 열고, 열어 둔 메뉴가 다음 메뉴의 재료를 아껴 준다.
 이름, 카드 구성, 점수, 손님, 보름달 규칙은 모두 이 게임을 위해 새로 만든 것이다.
 """
-import random
+from .base import BaseGame, Illegal
 
 GOODS = ("leaf", "yuja", "honey", "jujube", "flower")
 MOON = "moon"  # 어떤 재료로도 쓸 수 있다
@@ -61,25 +61,25 @@ ALL_GUESTS = [{"name": n, "points": GUEST_POINTS, "needs": turned(k % 5, GUEST_N
               for k, n in enumerate(GUESTS)]
 
 
-class Teahouse:
-    def __init__(self, players, first=None, rng=random):
-        if players not in SUPPLY:
-            raise ValueError("2~4명이 할 수 있어요")
-        self.n = players
-        self.first = rng.randrange(players) if first is None else first
-        self.turn = self.first
+class Game(BaseGame):
+    title = "달빛 찻집"
+    based_on = "스플렌더"
+    summary = "재료를 모아 메뉴를 열고 단골손님을 맞이해요."
+    min_players = 2
+    max_players = 4
+
+    def setup(self):
+        self.first = self.turn = self.rng.randrange(self.players)
         self.round = 1
-        self.supply = {**dict.fromkeys(GOODS, SUPPLY[players]), MOON: MOONS}
+        self.supply = {**dict.fromkeys(GOODS, SUPPLY[self.players]), MOON: MOONS}
         self.decks = [[c for c in CARDS if CARDS[c]["tier"] == t] for t in range(3)]
         for deck in self.decks:
-            rng.shuffle(deck)
+            self.rng.shuffle(deck)
         self.shelves = [[deck.pop() for _ in range(OPEN)] for deck in self.decks]
-        self.guests = rng.sample(ALL_GUESTS, players + 1)
-        self.players = [{"goods": dict.fromkeys((*GOODS, MOON), 0), "menus": [], "kept": [],
-                         "guests": []} for _ in range(players)]
+        self.guests = self.rng.sample(ALL_GUESTS, self.players + 1)
+        self.shops = [{"goods": dict.fromkeys((*GOODS, MOON), 0), "menus": [], "kept": [],
+                         "guests": []} for _ in range(self.players)]
         self.returning = False  # 재료가 넘쳐 돌려놓을 차례
-        self.over = False
-        self.winners = []
         self.log = []
 
     # 계산
@@ -87,18 +87,18 @@ class Teahouse:
         return self.round % FULL_MOON == 0
 
     def discount(self, seat, good):
-        return sum(CARDS[c]["good"] == good for c in self.players[seat]["menus"])
+        return sum(CARDS[c]["good"] == good for c in self.shops[seat]["menus"])
 
     def points(self, seat):
-        p = self.players[seat]
+        p = self.shops[seat]
         return sum(CARDS[c]["points"] for c in p["menus"]) + sum(g["points"] for g in p["guests"])
 
     def held(self, seat):
-        return sum(self.players[seat]["goods"].values())
+        return sum(self.shops[seat]["goods"].values())
 
     def price(self, seat, card):
         """낼 재료. 모자라는 만큼 달빛으로 채우고, 그래도 안 되면 None."""
-        goods, pay, short = self.players[seat]["goods"], {}, 0
+        goods, pay, short = self.shops[seat]["goods"], {}, 0
         for good, n in CARDS[card]["cost"].items():
             need = max(0, n - self.discount(seat, good))
             pay[good] = min(need, goods[good])
@@ -108,49 +108,50 @@ class Teahouse:
         return {g: n for g, n in {**pay, MOON: short}.items() if n}
 
     def buyable(self, seat):
-        cards = [c for shelf in self.shelves for c in shelf if c] + self.players[seat]["kept"]
+        cards = [c for shelf in self.shelves for c in shelf if c] + self.shops[seat]["kept"]
         return [c for c in cards if self.price(seat, c) is not None]
 
     def stuck(self, seat):
-        can_keep = len(self.players[seat]["kept"]) < KEEP and (any(self.decks) or any(
+        can_keep = len(self.shops[seat]["kept"]) < KEEP and (any(self.decks) or any(
             c for shelf in self.shelves for c in shelf))
         return not (any(self.supply[g] for g in GOODS) or can_keep or self.buyable(seat))
 
-    # 행동: 규칙에 맞지 않으면 아무것도 바꾸지 않고 False
-    def act(self, seat, move):
-        if self.over or seat != self.turn or not isinstance(move, dict):
-            return False
-        kind = move.get("type")
+    def act(self, seat, action):
+        if seat != self.turn:
+            raise Illegal("아직 내 차례가 아니에요.")
+        kind = action.get("type")
         if self.returning:
-            return kind == "return" and self._return(seat, move.get("goods"))
-        if kind == "gather":
-            return self._gather(seat, move.get("goods"))
-        if kind == "keep":
-            return self._keep(seat, move.get("card"), move.get("tier"))
-        if kind == "open":
-            return self._open(seat, move.get("card"))
-        if kind == "pass" and self.stuck(seat):
-            return self._done(seat, {"type": "pass"})
-        return False
+            if kind != "return":
+                raise Illegal("먼저 넘친 재료를 돌려놓아 주세요.")
+            self._return(seat, action.get("goods"))
+        elif kind == "gather":
+            self._gather(seat, action.get("goods"))
+        elif kind == "keep":
+            self._keep(seat, action.get("card"), action.get("tier"))
+        elif kind == "open":
+            self._open(seat, action.get("card"))
+        elif kind == "pass" and self.stuck(seat):
+            self._done(seat, {"type": "pass"})
+        else:
+            raise Illegal("지금은 할 수 없는 행동이에요.")
 
     def _gather(self, seat, goods):
         if not isinstance(goods, list) or not all(isinstance(g, str) and g in GOODS for g in goods):
-            return False
-        pair = len(goods) == 2 and goods[0] == goods[1]
-        if pair:
-            ok = self.supply[goods[0]] >= 4
-        else:
-            ok = 1 <= len(goods) <= 3 and len(set(goods)) == len(goods) and all(
-                self.supply[g] for g in goods)
-        if not ok:
-            return False
+            raise Illegal("가져올 수 없는 재료예요.")
+        if len(goods) == 2 and goods[0] == goods[1]:
+            if self.supply[goods[0]] < 4:
+                raise Illegal("같은 재료 2개는 4개 이상 남아 있을 때만 가져올 수 있어요.")
+        elif not 1 <= len(goods) <= 3 or len(set(goods)) != len(goods):
+            raise Illegal("서로 다른 재료 3개까지, 또는 같은 재료 2개를 골라 주세요.")
+        elif not all(self.supply[g] for g in goods):
+            raise Illegal("남아 있지 않은 재료예요.")
         for g in goods:
             self._take(seat, g)
-        return self._done(seat, {"type": "gather", "goods": goods})
+        self._done(seat, {"type": "gather", "goods": goods})
 
     def _take(self, seat, good):
         self.supply[good] -= 1
-        self.players[seat]["goods"][good] += 1
+        self.shops[seat]["goods"][good] += 1
 
     def _find(self, card):
         for shelf in self.shelves:
@@ -164,9 +165,9 @@ class Teahouse:
 
     def _keep(self, seat, card, tier):
         """펼쳐진 메뉴(card)나 선반 더미의 맨 위(tier)를 찜하고 달빛을 하나 받는다."""
-        kept = self.players[seat]["kept"]
+        kept = self.shops[seat]["kept"]
         if len(kept) >= KEEP:
-            return False
+            raise Illegal("찜은 3장까지 할 수 있어요.")
         shelf = self._find(card)
         if shelf is not None:
             self._refill(shelf, card)
@@ -174,22 +175,22 @@ class Teahouse:
         elif card is None and type(tier) is int and 0 <= tier < 3 and self.decks[tier]:
             card, shown = self.decks[tier].pop(), None
         else:
-            return False
+            raise Illegal("찜할 수 없는 메뉴예요.")
         kept.append(card)
         moon = self.supply[MOON] > 0
         if moon:
             self._take(seat, MOON)
-        return self._done(seat, {"type": "keep", "card": shown, "tier": CARDS[card]["tier"],
+        self._done(seat, {"type": "keep", "card": shown, "tier": CARDS[card]["tier"],
                                  "moon": moon})
 
     def _open(self, seat, card):
-        p = self.players[seat]
+        p = self.shops[seat]
         shelf = self._find(card)
         if shelf is None and card not in p["kept"]:
-            return False
+            raise Illegal("이미 없어진 메뉴예요.")
         pay = self.price(seat, card)
         if pay is None:
-            return False
+            raise Illegal("재료가 모자라요.")
         for g, n in pay.items():
             p["goods"][g] -= n
             self.supply[g] += n
@@ -201,22 +202,19 @@ class Teahouse:
         gift = self.full_moon() and self.supply[MOON] > 0
         if gift:
             self._take(seat, MOON)
-        return self._done(seat, {"type": "open", "card": card, "moon": gift})
+        self._done(seat, {"type": "open", "card": card, "moon": gift})
 
     def _return(self, seat, goods):
-        mine = self.players[seat]["goods"]
-        if not isinstance(goods, list) or len(goods) != self.held(seat) - HOLD:
-            return False
-        if not all(isinstance(g, str) and g in mine for g in goods):
-            return False
-        if any(goods.count(g) > mine[g] for g in goods):
-            return False
+        mine = self.shops[seat]["goods"]
+        if (not isinstance(goods, list) or len(goods) != self.held(seat) - HOLD
+                or not all(isinstance(g, str) and g in mine for g in goods)
+                or any(goods.count(g) > mine[g] for g in goods)):
+            raise Illegal("돌려놓을 재료를 개수에 맞게 골라 주세요.")
         for g in goods:
             mine[g] -= 1
             self.supply[g] += 1
         self.returning = False
         self._finish(seat)
-        return True
 
     def _done(self, seat, entry):
         self.log.append({"seat": seat, "round": self.round, **entry})
@@ -224,22 +222,21 @@ class Teahouse:
             self.returning = True
         else:
             self._finish(seat)
-        return True
 
     def _finish(self, seat):
         for guest in self.guests:  # 한 차례에 손님은 한 명만 온다
             if all(self.discount(seat, g) >= n for g, n in guest["needs"].items()):
                 self.guests.remove(guest)
-                self.players[seat]["guests"].append(guest)
+                self.shops[seat]["guests"].append(guest)
                 self.log.append({"seat": seat, "round": self.round, "type": "guest",
                                  "name": guest["name"]})
                 break
-        self.turn = (seat + 1) % self.n
+        self.turn = (seat + 1) % self.players
         if self.turn == self.first:  # 모두 같은 횟수만큼 차례를 가진 뒤에 끝난다
-            if any(self.points(s) >= GOAL for s in range(self.n)):
+            if any(self.points(s) >= GOAL for s in range(self.players)):
                 self.over, self.turn = True, None
-                rank = [(self.points(s), -len(self.players[s]["menus"])) for s in range(self.n)]
-                self.winners = [s for s in range(self.n) if rank[s] == max(rank)]
+                rank = [(self.points(s), -len(self.shops[s]["menus"])) for s in range(self.players)]
+                self.winners = [s for s in range(self.players) if rank[s] == max(rank)]
             else:
                 self.round += 1
 
@@ -249,7 +246,7 @@ class Teahouse:
         남이 찜한 메뉴는 선반(tier)만 알려 준다.
         """
         def player(s):
-            p = self.players[s]
+            p = self.shops[s]
             open_kept = s == seat or self.over
             return {
                 "goods": p["goods"], "points": self.points(s),
@@ -267,7 +264,7 @@ class Teahouse:
             "shelves": [[c and CARDS[c] for c in shelf] for shelf in self.shelves],
             "decks": [len(d) for d in self.decks],
             "guests": self.guests,
-            "players": [player(s) for s in range(self.n)],
+            "players": [player(s) for s in range(self.players)],
             "prices": {c: self.price(seat, c) for c in self.buyable(seat)} if mine else {},
             "returning": self.held(self.turn) - HOLD if self.returning else 0,
             "stuck": mine and seat == self.turn and not self.returning and self.stuck(seat),
