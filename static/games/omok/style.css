@@ -1,0 +1,2 @@
+@import "/static/games/baduk/style.css";
+.game-omok .stone.five { box-shadow: 0 0 0 3px var(--gold); z-index: 2; }
