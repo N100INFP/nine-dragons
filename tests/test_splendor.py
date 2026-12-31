@@ -35,6 +35,15 @@ def test_gather_rules():
     assert g.round == 2 and g.turn == 0
 
 
+def test_log_numbers_and_secrets():
+    g = game()
+    ok(g, 0, {"type": "keep", "tier": 1})
+    assert g.view(1)["log"][-1]["id"] is None
+    for i in range(8):
+        assert ok(g, g.turn, {"type": "gather", "goods": [GOODS[i % 5]]})
+    assert [e["n"] for e in g.view(0)["log"]] == [3, 4, 5, 6, 7, 8]
+
+
 def test_keep_is_secret():
     g = game()
     assert ok(g, 0, {"type": "keep", "tier": 2})

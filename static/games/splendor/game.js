@@ -1,5 +1,7 @@
 // 달빛 찻집 화면. 상태가 올 때마다 전체를 다시 그린다.
 import { button } from "/static/ui.js";
+import { buzz, calm, pop, sfx } from "/static/fx.js";
+import { createMotion } from "./motion.js";
 
 const GOODS = ["leaf", "yuja", "honey", "jujube", "flower"];
 const ALL = [...GOODS, "moon"];
@@ -15,6 +17,7 @@ const ART = {
   moon: '<path d="M15 2a10 10 0 1 0 7 14A9 9 0 0 1 15 2z"/>',
 };
 let picked = [], giving = [], detail = null, turnKey = "", last = null;
+let motion = null, popped = null;
 
 function h(tag, cls, ...kids) {
   const e = document.createElement(tag);
@@ -46,6 +49,15 @@ async function send(move) {
   if (await last.ctx.send(move)) { detail = null; redraw(); }
 }
 
+// 메뉴를 열 때는 차를 우려 따르는 동작을 거친다. 움직임을 줄인 기기에서는 바로 연다.
+function openMenu(c) {
+  const go = () => send({ type: "open", card: c.id });
+  if (calm()) { go(); return; }
+  detail = null;
+  redraw();
+  motion.brew(c.name, go);
+}
+
 function canPick(v, g) {
   if (!v.supply[g]) return false;
   if (!picked.length) return true;
@@ -54,9 +66,10 @@ function canPick(v, g) {
 }
 // 고른 재료를 다시 누르면 하나 더 담고, 더 담을 수 없으면 뺀다.
 function tap(v, g) {
-  if (canPick(v, g)) picked.push(g);
+  if (canPick(v, g)) { picked.push(g); popped = g; buzz(8); sfx("pick"); }
   else if (picked.includes(g)) picked = picked.filter((x) => x !== g);
   redraw();
+  popped = null;
 }
 
 function card(c, opts = {}) {
@@ -65,13 +78,17 @@ function card(c, opts = {}) {
     h("span", "t-top", h("b", "t-pt", c.points ? String(c.points) : ""), icon(c.good)),
     h("span", "t-name", c.name), h("span", "t-cost", ...costs(c.cost)));
   b.setAttribute("aria-label", `${c.name}, ${c.points}점, ${LABEL[c.good]} 할인`);
+  b.dataset.card = c.id;
   return b;
 }
 
 function guests(v) {
-  return h("section", "t-guests", ...v.guests.map((g) =>
-    h("div", "t-guest", h("b", "t-pt", String(g.points)), h("span", "t-name", g.name),
-      h("span", "t-cost", ...costs(g.needs)))));
+  return h("section", "t-guests", ...v.guests.map((g) => {
+    const e = h("div", "t-guest", h("b", "t-pt", String(g.points)), h("span", "t-name", g.name),
+      h("span", "t-cost", ...costs(g.needs)));
+    e.dataset.guest = g.name;
+    return e;
+  }));
 }
 
 function shelves(v, mine) {
@@ -80,6 +97,7 @@ function shelves(v, mine) {
     const deck = btn(`t-deck tier${t}`, () => { detail = { deck: t }; redraw(); },
       h("b", "", SHELF[t]), h("small", "", `${v.decks[t]}장`));
     deck.disabled = !v.decks[t];
+    deck.dataset.deck = t;
     box.append(h("div", "t-row", deck,
       ...v.shelves[t].map((c) => card(c, { ready: mine && c && v.prices[c.id] }))));
   }
@@ -90,8 +108,9 @@ function pantry(v, mine) {
   const box = h("section", "t-pantry");
   for (const g of ALL) {
     const n = picked.filter((x) => x === g).length;
-    const b = btn(`t-pile ${g}${n ? " on" : ""}`, () => tap(v, g), icon(g),
+    const b = btn(`t-pile ${g}${n ? " on" : ""}${popped === g ? " pop" : ""}`, () => tap(v, g), icon(g),
       h("b", "", String(v.supply[g] - n)), h("small", "", LABEL[g]), n > 0 && h("em", "", `+${n}`));
+    b.dataset.pile = g;
     b.disabled = !mine || g === "moon" || v.returning > 0 || (!canPick(v, g) && !n);
     box.append(b);
   }
@@ -116,11 +135,14 @@ function player(v, s, ctx) {
       }, ...kids, n > 0 && h("small", "", `-${n}`))
       : h("span", `t-have${have || off ? "" : " none"}`, ...kids);
     e.setAttribute("aria-label", `${LABEL[g]} ${have}개, 할인 ${off}`);
+    e.dataset.have = g;
     return e;
   }));
-  return h("section", `t-player${me ? " me" : ""}${v.turn === s ? " turn" : ""}`,
+  const box = h("section", `t-player${me ? " me" : ""}${v.turn === s ? " turn" : ""}`,
     h("header", "", h("b", "t-who", ctx.names[s] + (me ? " (나)" : "")),
       h("small", "", tags.join(" · ")), h("strong", "", `${p.points}점`)), row);
+  box.dataset.seat = s;
+  return box;
 }
 
 function kept(v, ctx) {
@@ -134,6 +156,7 @@ function said(e, ctx) {
   if (e.type === "gather") return `${who}: ${e.goods.map((g) => LABEL[g]).join(", ")} 가져옴`;
   if (e.type === "keep") return `${who}: ${e.card ?? `${SHELF[e.tier]} 더미에서 한 장`} 찜`;
   if (e.type === "open") return `${who}: ${e.card} 열기${e.moon ? " (보름달 선물)" : ""}`;
+  if (e.type === "return") return `${who}: ${e.goods.map((g) => LABEL[g]).join(", ")} 돌려놓음`;
   if (e.type === "guest") return `${who}: ${e.name} 손님이 찾아옴`;
   return `${who}: 쉬어 감`;
 }
@@ -190,7 +213,7 @@ function sheet(v, mine, ctx) {
       box.append(h("div", "t-line", h("small", "", "모자란 재료"), ...costs(lack)));
     }
     if (canKeep && !held) act.append(btn("plain", () => send({ type: "keep", card: c.id }), "찜하기"));
-    if (free && pay) act.append(btn("primary", () => send({ type: "open", card: c.id }), "메뉴 열기"));
+    if (free && pay) act.append(btn("primary", () => openMenu(c), "메뉴 열기"));
   }
   if (free && me.kept.length >= 3 && !me.kept.some((k) => k.id === detail.id)) box.append(h("small", "", "찜은 세 장까지 할 수 있어요."));
   box.append(act);
@@ -229,14 +252,90 @@ export const rules = `<ul>
   <li>점수가 같으면 메뉴를 적게 연 사람이 이겨요.</li>
 </ul>`;
 export const width = 1140;
+
+const bits = (o) => ALL.flatMap((g) => Array(o[g] ?? 0).fill(g));
+
+// 새 기록을 앞선 화면(old)과 지금 화면을 견주어 움직임으로 보여 준다. 걸리는 시간(ms)을 돌려준다.
+function animate(stage, old, before, v, ctx) {
+  const find = (sel) => stage.querySelector(sel);
+  const pile = (g) => find(`[data-pile="${g}"]`);
+  const events = v.log.filter((e) => e.n > before.n);
+  let t = 0;
+  for (const e of events) {
+    const have = (g) => find(`[data-seat="${e.seat}"] [data-have="${g}"]`);
+    const home = find(`[data-seat="${e.seat}"]`);
+    const fromPile = (g) => motion.rect(pile(g)), fromHave = (g) => motion.rect(have(g));
+    const moon = (at) => (e.moon ? motion.tossAll(["moon"], fromPile, have, at) : at);
+    if (e.type === "gather") t = motion.tossAll(e.goods, fromPile, have, t);
+    if (e.type === "return") t = motion.tossAll(e.goods, fromHave, pile, t);
+    if (e.type === "keep" || e.type === "open") {
+      const src = old.cards.get(e.id) ?? (e.type === "keep" ? old.decks.get(e.tier) : null);
+      const seen = src?.node ?? (e.id && card({ ...before.known.get(e.id), id: e.id }));
+      const paid = e.type === "open" ? bits(e.pay) : [];
+      if (paid.length) motion.tossAll(paid.slice(0, 8), fromHave, pile, t);
+      const done = motion.lift(seen, src?.at ?? motion.rect(home), motion.rect(home),
+        { steam: e.type === "open", delay: t + (paid.length ? 250 : 0) });
+      t = moon(Math.max(t, done - 150));
+      const mark = have(v.players[e.seat].menus.at(-1)?.good);
+      if (e.type === "open" && mark) motion.later(done, () => pop(mark));
+    }
+    if (e.type === "guest") {
+      motion.later(t, () => sfx("good"));
+      t = motion.banner("guest", 1500, t, h("b", "", `${e.name} 손님이 왔어요`),
+        h("small", "", `${ctx.names[e.seat]} 찻집에 +3점`));
+      if (e.seat === ctx.seat) buzz([15, 60, 15]);
+    }
+  }
+  // 새로 펼쳐진 메뉴는 뒤집히며 나타난다.
+  stage.querySelectorAll(".t-shelves [data-card]").forEach((e) => {
+    if (!old.cards.has(e.dataset.card)) e.animate([
+      { transform: "perspective(500px) rotateY(90deg)", opacity: 0 },
+      { transform: "perspective(500px) rotateY(0)", opacity: 1 },
+    ], { duration: 380, delay: 350, fill: "backwards", easing: "ease-out" });
+  });
+  v.players.forEach((p, s) => {
+    if (p.points > before.points[s]) pop(find(`[data-seat="${s}"] strong`));
+  });
+  if (v.over) return t;  // 이긴 사람을 축하하는 연출은 공통 화면이 맡는다
+  if (v.fullMoon && v.round > before.round) t = motion.moonrise(t);
+  if (v.turn === ctx.seat && before.turn !== ctx.seat) {
+    find(".t-dock .t-player")?.animate(
+      [{ boxShadow: "0 0 0 0 #ffd98a" }, { boxShadow: "0 0 0 14px #ffd98a00" }],
+      { duration: 700, iterations: 2, delay: t });
+    motion.later(t, () => { sfx("turn"); buzz(35); });
+  }
+  return t;
+}
+
 export function mount(root, api) {
   picked = []; giving = []; detail = null; turnKey = "";
+  const stage = h("div", ""), layer = h("div", "t-fx");
+  root.append(stage, layer);
+  const mine = motion = createMotion(layer, icon, h);
+  let before = null;
   return {
     update(view, room) {
-      render(root, view, {
+      const old = { cards: new Map(), decks: new Map() };
+      if (before && !calm()) {
+        const keep = (map, key, e) => map.set(key, { node: e.cloneNode(true), at: motion.rect(e) });
+        stage.querySelectorAll("[data-card]").forEach((e) => keep(old.cards, e.dataset.card, e));
+        stage.querySelectorAll("[data-deck]").forEach((e) => keep(old.decks, Number(e.dataset.deck), e));
+      }
+      const ctx = {
         seat: room.seat, names: room.players.map((p) => p.name),
         online: room.players.map((p) => p.online), send: api.act,
-      });
+      };
+      render(stage, view, ctx);
+      // 남이 찜해 둔 메뉴는 열기 전까지 모르므로, 방금 연 메뉴에서 찾는다.
+      const known = new Map(view.players.flatMap((p) => p.menus).map((c) => [c.id, c]));
+      const news = before && !calm() && !document.hidden;
+      const time = news ? animate(stage, old, { ...before, known }, view, ctx) : 0;
+      before = {
+        n: view.log.at(-1)?.n ?? -1, round: view.round, turn: view.turn,
+        points: view.players.map((p) => p.points),
+      };
+      return Math.min(time, 2500);
     },
+    destroy() { mine.destroy(); if (motion === mine) motion = null; },
   };
 }
