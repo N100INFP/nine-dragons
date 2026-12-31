@@ -1,5 +1,5 @@
-"""아홉 용 규칙. 네트워크와 무관한 순수 게임 로직."""
-import random
+"""아홉 용 규칙."""
+from .base import BaseGame, Illegal
 
 ROUNDS = 9
 
@@ -17,14 +17,18 @@ def beats(a, b):
     return 1 if a > b else -1
 
 
-class Game:
-    def __init__(self, lead=None):
+class Game(BaseGame):
+    title = "아홉 용"
+    based_on = "구룡투"
+    summary = "1부터 9까지 한 장씩, 아홉 번의 눈치 싸움이에요."
+    min_players = max_players = 2
+
+    def setup(self):
         self.hands = [set(range(1, 10)), set(range(1, 10))]
-        self.lead = random.randrange(2) if lead is None else lead
+        self.lead = self.rng.randrange(2)
         self.pending = None  # 먼저 낸 사람의 숫자
         self.rounds = []  # {"lead", "tiles": [a, b], "winner": 0 | 1 | None}
         self.score = [0, 0]
-        self.over = False
 
     @property
     def turn(self):
@@ -32,19 +36,16 @@ class Game:
             return None
         return self.lead if self.pending is None else 1 - self.lead
 
-    @property
-    def winner(self):
-        if not self.over or self.score[0] == self.score[1]:
-            return None
-        return 0 if self.score[0] > self.score[1] else 1
-
-    def play(self, seat, n):
-        if seat != self.turn or n not in self.hands[seat]:
-            return False
+    def act(self, seat, action):
+        n = action.get("n")
+        if seat != self.turn:
+            raise Illegal("아직 내 차례가 아니에요.")
+        if type(n) is not int or n not in self.hands[seat]:
+            raise Illegal("낼 수 없는 타일이에요.")
         self.hands[seat].remove(n)
         if self.pending is None:
             self.pending = n
-            return True
+            return
         tiles = [n, self.pending] if seat == 0 else [self.pending, n]
         self.pending = None
         r = beats(*tiles)
@@ -55,7 +56,8 @@ class Game:
             self.lead = winner  # 비기면 선이 그대로 유지된다
         left = ROUNDS - len(self.rounds)
         self.over = left == 0 or abs(self.score[0] - self.score[1]) > left
-        return True
+        if self.over and self.score[0] != self.score[1]:
+            self.winners = [0 if self.score[0] > self.score[1] else 1]
 
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
@@ -86,5 +88,5 @@ class Game:
             ],
             "score": self.score,
             "over": self.over,
-            "winner": self.winner,
+            "winner": self.winners[0] if self.winners else None,
         }
