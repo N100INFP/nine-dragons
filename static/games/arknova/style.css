@@ -1,0 +1,99 @@
+.game-arknova .z-game { --paper: #fdf6e3; --ink: #2d2a1e; --dim: #6d6650; --edge: #d9c99c; --leaf: #3f7f49; --sun: #ffc94d; --night: #1d3b2a; background: linear-gradient(#24503a, #1d3b2a 340px); border-radius: 16px; margin: 0 -8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; overflow-x: clip; }
+.game-arknova .z-game h3 { margin: 0; font-size: 16px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.game-arknova .z-game h3 small { font-size: 12px; font-weight: 400; color: #bcd6bd; }
+.game-arknova .z-people { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 5px; overflow-x: auto; }
+.game-arknova .z-who { background: #ffffff14; border-top: 4px solid var(--me); padding: 3px 7px 5px; display: grid; justify-items: start; line-height: 1.2; min-width: 0; text-align: left; }
+.game-arknova .z-who > b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-arknova .z-who strong { font-size: 18px; } .game-arknova .z-who small { font-size: 12px; white-space: nowrap; color: #cfe2cf; }
+.game-arknova .z-who.look { background: #ffffff2e; } .game-arknova .z-who.now { box-shadow: 0 0 0 2px var(--sun); }
+.game-arknova .z-head { display: grid; gap: 6px; }
+.game-arknova .z-break { display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; color: #dcebdc; }
+.game-arknova .z-break i { flex: 1; height: 7px; border-radius: 4px; background: linear-gradient(var(--sun), var(--sun)) 0 0 / calc(var(--f) * 100%) 100% no-repeat #ffffff26; }
+.game-arknova .z-break.last { color: var(--sun); font-weight: 700; }
+.game-arknova .z-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.game-arknova .z-tabs button { background: #ffffff14; min-height: 40px; font-size: 14px; } .game-arknova .z-tabs .on { background: var(--paper); color: var(--ink); font-weight: 700; }
+.game-arknova .z-panes { flex: 1; min-width: 0; } .game-arknova .z-panes > section { display: none; gap: 8px; align-content: start; min-width: 0; } .game-arknova .z-panes > .on { display: grid; }
+.game-arknova .z-map { touch-action: manipulation; } .game-arknova .z-map svg { display: block; width: 100%; height: auto; max-height: 62vh; user-select: none; -webkit-user-select: none; }
+.game-arknova .z-map.tap { cursor: pointer; }
+.game-arknova .z-map .land { fill: #a8cf7c; } .game-arknova .z-map .deep { fill: #b9a4d6; } .game-arknova .z-map .water { fill: #58b0d1; } .game-arknova .z-map .rock { fill: #8d8778; }
+.game-arknova .z-map .wave { fill: none; stroke: #ffffffa0; stroke-width: .8; stroke-linecap: round; } .game-arknova .z-map .stone { fill: #b5afa0; }
+.game-arknova .z-map .up { font-size: 4.4px; fill: #3b2560; font-weight: 700; }
+.game-arknova .z-map .edge { fill: #7a5230; stroke: #7a5230; stroke-width: 2.4; stroke-linejoin: round; } .game-arknova .z-map .fill { fill: #ead9a8; stroke: #ead9a8; stroke-width: 1; stroke-linejoin: round; }
+.game-arknova .z-map .live .fill { fill: #d3e8a4; stroke: #d3e8a4; } .game-arknova .z-map .size { font-size: 6px; fill: #7a5230; font-weight: 700; }
+.game-arknova .z-map .shop .edge { fill: #b3402b; stroke: #b3402b; } .game-arknova .z-map .shop .fill { fill: #ffe1c9; stroke: #ffe1c9; }
+.game-arknova .z-map .fun .edge { fill: #a43c78; stroke: #a43c78; } .game-arknova .z-map .fun .fill { fill: #fbd3e6; stroke: #fbd3e6; }
+.game-arknova .z-map .hall .edge { fill: #3c4a68; stroke: #3c4a68; } .game-arknova .z-map .hall .fill { fill: #dfe6f2; stroke: #dfe6f2; } .game-arknova .z-map .sea .fill { fill: #bfe6f3; stroke: #bfe6f3; }
+.game-arknova .z-map .room { font-size: 4.6px; fill: #3c4a68; font-weight: 700; }
+.game-arknova .z-map .ghost { opacity: .88; pointer-events: none; animation: z-blink 1s ease-in-out infinite; } .game-arknova .z-map .ghost .edge { fill: #ff8a1f; stroke: #ff8a1f; } .game-arknova .z-map .ghost .fill { fill: #ffe08a; stroke: #ffe08a; }
+.game-arknova .z-map .pick .edge { fill: #ff8a1f; stroke: #ff8a1f; stroke-width: 3.4; } .game-arknova .z-map .pick { animation: z-blink 1s ease-in-out infinite; }
+@keyframes z-blink { 50% { opacity: .62; } }
+.game-arknova .z-facts, .game-arknova .z-icons { display: flex; flex-wrap: wrap; gap: 5px; font-size: 13px; }
+.game-arknova .z-facts > span { background: #ffffff1c; border-radius: 8px; padding: 3px 8px; }
+.game-arknova .z-icons .z-tag { font-size: 12px; padding: 2px 7px; }
+.game-arknova .z-chip { background: var(--paper); color: var(--ink); min-height: 40px; padding: 4px 10px; font-size: 13px; line-height: 1.25; } .game-arknova .z-facts .z-chip { min-height: 32px; }
+.game-arknova .z-chip:disabled { background: #ffffff14; color: #a9c3ac; }
+.game-arknova .z-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.game-arknova .z-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 5px; }
+.game-arknova .z-small { background: var(--paper); color: var(--ink); border-bottom: 4px solid var(--c, #c7a13a); padding: 3px 2px; display: grid; justify-items: center; font-size: 22px; line-height: 1.15; } .game-arknova .z-small small { font-size: 11px; line-height: 1.15; word-break: break-all; }
+.game-arknova .pred { --c: #c4502f; } .game-arknova .herb { --c: #5b8f35; } .game-arknova .prim { --c: #9a6532; } .game-arknova .rept { --c: #2f8577; } .game-arknova .bird { --c: #4a78c2; } .game-arknova .farm { --c: #c78a1a; } .game-arknova .sea { --c: #2389ae; }
+.game-arknova .sci { --c: #7450a8; } .game-arknova .africa { --c: #a86f10; } .game-arknova .asia { --c: #b53a5c; } .game-arknova .europe { --c: #3a5fa8; } .game-arknova .america { --c: #4a7a3c; } .game-arknova .australia { --c: #a5482a; }
+.game-arknova .z-tag { font-style: normal; font-size: 11px; line-height: 1.35; padding: 1px 5px; border-radius: 6px; background: var(--c, #777); color: #fff; white-space: nowrap; }
+.game-arknova .z-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+.game-arknova .z-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.game-arknova .z-card { position: relative; background: var(--paper); color: var(--ink); border-top: 6px solid var(--c, #c7a13a); border-radius: 11px; padding: 4px 6px 6px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; min-width: 0; min-height: 132px; }
+.game-arknova .z-card.project { --c: #3f7f49; background: #eaf5df; } .game-arknova .z-card.sponsor { --c: #8b62b5; background: #f5edfb; }
+.game-arknova .z-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; } .game-arknova .z-top small { font-size: 12px; color: var(--dim); }
+.game-arknova .z-card .z-pic { font-size: 32px; line-height: 1.2; text-align: center; } .game-arknova .z-name { font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; }
+.game-arknova .z-gain { font-size: 13px; text-align: center; } .game-arknova .z-card .z-tags { justify-content: center; margin-top: auto; }
+.game-arknova .z-n { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); background: var(--night); color: #fff; border: 1px solid #7fa287; font: 700 12px/18px system-ui; min-width: 20px; text-align: center; border-radius: 10px; }
+.game-arknova .shelf { padding-top: 6px; row-gap: 14px; }
+.game-arknova .z-card.dim { opacity: .55; } .game-arknova .z-card.glowing { box-shadow: 0 0 0 3px var(--sun), 0 0 16px #ffc94d99; } .game-arknova .z-card.on { box-shadow: 0 0 0 4px #ff8a1f; transform: translateY(-3px); }
+.game-arknova .z-none, .game-arknova .z-hint { font-size: 14px; color: #cfe2cf; }
+.game-arknova .z-tasks, .game-arknova .z-projects, .game-arknova .z-goals { display: grid; gap: 6px; }
+.game-arknova .z-task { display: flex; gap: 9px; background: #ffffff14; border-radius: 11px; padding: 8px; } .game-arknova .z-task > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; } .game-arknova .z-task small { font-size: 13px; color: #cfe2cf; } .game-arknova .z-task > div > .z-chip { margin-top: 5px; }
+.game-arknova .z-task.open { box-shadow: inset 0 0 0 2px var(--sun); }
+.game-arknova .z-pow { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sun); color: #2a1c00; display: grid; place-items: center; }
+.game-arknova .z-project { display: flex; gap: 8px; background: var(--paper); color: var(--ink); border-radius: 11px; padding: 8px; } .game-arknova .z-project > div { flex: 1; min-width: 0; display: grid; gap: 3px; } .game-arknova .z-project .z-pic { font-size: 26px; } .game-arknova .z-project small { font-size: 13px; color: var(--dim); } .game-arknova .z-project em { font-style: normal; color: #a4501a; font-size: 13px; }
+.game-arknova .z-project.done { opacity: .75; }
+.game-arknova .z-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 3px; }
+.game-arknova .z-level { position: relative; background: #e4ecd2; color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 5px; font-size: 14px; padding: 3px; } .game-arknova .z-level.ok { background: var(--sun); } .game-arknova .z-level.on { box-shadow: 0 0 0 3px #ff8a1f; }
+.game-arknova .z-token { position: absolute; inset: 0; border-radius: 10px; display: grid; place-items: center; background: #8d8778; color: #fff; font-style: normal; font-weight: 700; font-size: 14px; }
+.game-arknova .z-goal { background: #ffffff14; border-radius: 11px; padding: 8px 10px; display: grid; gap: 2px; font-size: 14px; } .game-arknova .z-goal small { color: #cfe2cf; font-size: 13px; } .game-arknova .z-goal em { font-style: normal; color: var(--sun); }
+.game-arknova .z-dock { position: sticky; bottom: 0; z-index: 4; background: #16301f; border-radius: 14px 14px 0 0; margin: 0 -8px -8px; padding: 7px 8px max(8px, env(safe-area-inset-bottom)); display: grid; gap: 7px; box-shadow: 0 -5px 16px #0005; max-height: 62dvh; overflow-y: auto; }
+.game-arknova .z-res { display: flex; justify-content: space-between; font-size: 15px; } .game-arknova .z-res span { display: inline-flex; gap: 3px; align-items: center; } .game-arknova .z-res b { font-size: 17px; }
+.game-arknova .z-acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.game-arknova .z-act { position: relative; background: var(--paper); color: var(--ink); min-height: 52px; padding: 2px; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; column-gap: 4px; align-items: center; } .game-arknova .z-act b { font-size: 20px; color: #a4501a; } .game-arknova .z-act span { font-size: 18px; } .game-arknova .z-act small { grid-column: 1 / -1; font-size: 12px; font-weight: 700; text-align: center; }
+.game-arknova .z-act.up { background: #ffe39a; } .game-arknova .z-act.up::after { content: "★"; position: absolute; right: 4px; top: 0; font-size: 11px; color: #a4501a; } .game-arknova .z-act:disabled { opacity: .72; } .game-arknova .z-act.on { box-shadow: 0 0 0 3px #ff8a1f; opacity: 1; transform: translateY(-3px); }
+.game-arknova .z-work { display: grid; gap: 7px; min-width: 0; } .game-arknova .z-say { font-size: 14px; text-align: center; color: #cfe2cf; } .game-arknova .z-say.mine { color: var(--sun); font-weight: 700; font-size: 15px; }
+.game-arknova .z-line { display: flex; align-items: center; gap: 7px; } .game-arknova .z-line strong { margin-right: auto; } .game-arknova .z-step { width: 44px; background: #ffffff24; font-size: 20px; } .game-arknova .z-step:disabled { opacity: .35; }
+.game-arknova .z-kinds { display: flex; gap: 6px; overflow-x: auto; padding: 3px; margin: -3px; } .game-arknova .z-kind { flex: none; background: var(--paper); color: var(--ink); padding: 4px 10px; display: grid; align-content: center; justify-items: center; line-height: 1.2; font-size: 14px; } .game-arknova .z-kind small { font-size: 12px; color: var(--dim); } .game-arknova .z-kind:disabled { opacity: .45; } .game-arknova .z-kind.on { box-shadow: 0 0 0 3px #ff8a1f; }
+.game-arknova .z-bar { display: flex; gap: 7px; } .game-arknova .z-bar > * { flex: 1; } .game-arknova .z-bar .plain { flex: 0 1 auto; padding: 8px 14px; } .game-arknova .z-bar .primary { padding: 8px 10px; }
+.game-arknova .z-alt { font-size: 13px; min-height: 34px; }
+.game-arknova .z-choices { display: grid; gap: 6px; } .game-arknova .z-choice { background: var(--paper); color: var(--ink); padding: 7px 12px; text-align: left; display: grid; gap: 1px; } .game-arknova .z-choice small { font-size: 13px; color: var(--dim); } .game-arknova .z-choice.on { box-shadow: 0 0 0 3px #ff8a1f; } .game-arknova .z-choice:disabled { opacity: .5; }
+.game-arknova .z-back { position: fixed; inset: 0; z-index: 6; background: #0b1a10b8; display: grid; align-items: end; justify-items: center; }
+.game-arknova .z-sheet { background: var(--paper); color: var(--ink); width: min(480px, 100%); max-height: 86dvh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: z-up .2s ease-out; }
+@keyframes z-up { from { transform: translateY(40px); opacity: 0; } }
+.game-arknova .z-sheethead { display: flex; gap: 12px; align-items: center; } .game-arknova .z-sheethead .z-pic { font-size: 50px; line-height: 1.1; } .game-arknova .z-sheethead > div { flex: 1; display: grid; gap: 5px; } .game-arknova .z-sheethead h3 { font-size: 21px; } .game-arknova .z-sheethead > b { font-size: 19px; }
+.game-arknova .z-sheet dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 15px; line-height: 1.45; } .game-arknova .z-sheet dt { color: var(--dim); white-space: nowrap; } .game-arknova .z-sheet dd { margin: 0; } .game-arknova .z-sheet .z-hint { color: #a4351a; } .game-arknova .z-sheet .plain { border-color: #b9aa80; }
+.game-arknova .z-drop { place-items: center; padding: 20px; } .game-arknova .z-lift { width: min(330px, 100%); display: grid; gap: 13px; text-align: center; } .game-arknova .z-lift h3 { justify-content: center; font-size: 23px; color: #fff; } .game-arknova .z-lift p { color: #fff; font-weight: 700; }
+.game-arknova .z-sky { height: 150px; border-radius: 16px; background: linear-gradient(#a9dcf0 62%, #a8cf7c 62%); padding-top: 12px; } .game-arknova .z-crate { font-size: 60px; line-height: 1.15; } .game-arknova .z-crate.out { animation: z-pop .45s ease-out; }
+@keyframes z-pop { from { scale: .3; } 60% { scale: 1.3; } }
+.game-arknova .z-gauge { position: relative; height: 26px; border-radius: 13px; background: linear-gradient(90deg, #d9593d, #ffc94d 38%, #6cc070 41%, #6cc070 59%, #ffc94d 62%, #d9593d); } .game-arknova .z-zone { position: absolute; left: 39%; width: 22%; top: -3px; bottom: -3px; border: 3px solid #fff; border-radius: 8px; } .game-arknova .z-needle { position: absolute; top: -7px; bottom: -7px; width: 6px; margin-left: -3px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px #16301f; }
+.game-arknova .z-banner { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 7; pointer-events: none; width: max-content; max-width: calc(100vw - 40px); background: var(--paper); color: var(--ink); border-bottom: 6px solid var(--me, #3f7f49); border-radius: 16px; padding: 12px 24px; display: grid; justify-items: center; text-align: center; gap: 2px; box-shadow: 0 10px 34px #0009; } .game-arknova .z-banner .z-pic { font-size: 46px; line-height: 1.15; } .game-arknova .z-banner b { font-size: 19px; } .game-arknova .z-banner small { font-size: 14px; color: var(--dim); }
+.game-arknova .z-coin { display: grid; place-items: center; background: #fdf6e3; color: #2d2a1e; border-radius: 20px; font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 4px 10px #0006; }
+.game-arknova .z-result { display: grid; gap: 6px; } .game-arknova .z-end { background: var(--paper); color: var(--ink); border-left: 7px solid var(--me); border-radius: 11px; padding: 8px 12px; display: grid; gap: 1px; } .game-arknova .z-end.win { box-shadow: 0 0 0 3px var(--sun); } .game-arknova .z-end .z-line { font-size: 18px; } .game-arknova .z-end small { font-size: 13px; color: var(--dim); }
+@media (min-width: 900px) {
+  .game-arknova .z-game { padding: 14px; gap: 12px; } .game-arknova .z-tabs { display: none; } .game-arknova .z-panes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; } .game-arknova .z-panes > section { display: grid; }
+  .game-arknova .z-assoc { grid-column: 1 / -1; } .game-arknova .z-tasks { grid-template-columns: repeat(4, 1fr); } .game-arknova .z-projects { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } .game-arknova .z-goals { grid-template-columns: repeat(2, 1fr); }
+  .game-arknova .z-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .game-arknova .z-people { grid-auto-columns: 1fr; } .game-arknova .z-who { padding: 6px 12px; } .game-arknova .z-who > b { font-size: 15px; }
+  .game-arknova .z-dock { margin: 0 -14px -14px; padding: 10px 14px; grid-template-columns: 560px minmax(0, 1fr); column-gap: 20px; align-content: start; align-items: start; max-height: 46dvh; } .game-arknova .z-res { grid-column: 1; } .game-arknova .z-acts { grid-column: 1; } .game-arknova .z-act { min-height: 62px; } .game-arknova .z-work { grid-column: 2; grid-row: 1 / 4; align-content: start; min-height: 92px; }
+  .game-arknova .z-choices { grid-template-columns: repeat(2, 1fr); } .game-arknova .z-back { align-items: center; } .game-arknova .z-sheet { border-radius: 18px; }
+}
+@media (max-width: 899px) {
+  .game-arknova .placing .z-head, .game-arknova .placing .z-tabs, .game-arknova .placing h3, .game-arknova .placing .z-acts, .game-arknova .placing .z-alt, .game-arknova .placing .z-res { display: none; }
+  .game-arknova .working .z-head, .game-arknova .working .z-acts { display: none; }
+  .game-arknova .placing .z-map svg { max-height: calc(100dvh - 190px); }
+}
+@media (min-width: 900px) { .game-arknova .z-map svg { max-height: max(300px, calc(100dvh - 360px)); } }
+.game-arknova .z-act.ask { box-shadow: 0 0 0 3px #ffc94d; animation: z-blink 1s ease-in-out infinite; }
+.game-arknova .z-chips:empty { display: none; }

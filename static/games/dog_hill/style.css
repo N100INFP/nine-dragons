@@ -1,0 +1,135 @@
+.game-dog_hill { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.game-dog_hill .board { flex: 1; display: flex; flex-direction: column; gap: 10px; --hill: #3f7a4b; }
+.game-dog_hill .season0 { --hill: #56804d; }
+.game-dog_hill .season1 { --hill: #2f7d57; }
+.game-dog_hill .season2 { --hill: #8a5f35; }
+.game-dog_hill .season3 { --hill: #54758a; }
+.game-dog_hill h3, .game-dog_hill h4 { margin: 0; }
+.game-dog_hill h4 { font-size: 15px; display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.game-dog_hill h4 small { font-weight: 400; font-size: 12px; color: var(--soft); }
+.game-dog_hill .ico { display: inline-block; width: 18px; height: 18px; flex: none; line-height: 0; }
+.game-dog_hill .ico svg { width: 100%; height: 100%; display: block; }
+.game-dog_hill .sky { display: flex; align-items: center; gap: 10px; background: var(--hill); padding: 6px 12px; text-align: left; border-radius: 12px; font-size: 14px; transition: background .8s; }
+.game-dog_hill .sky span { flex: 1; min-width: 0; }
+.game-dog_hill .sky .w { width: 26px; height: 26px; }
+.game-dog_hill .cols, .game-dog_hill .left, .game-dog_hill .right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.game-dog_hill .cols { flex: 1; }
+.game-dog_hill .others { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.game-dog_hill .other { flex: 1 0 158px; min-width: 0; display: grid; gap: 4px; align-content: start; padding: 8px 10px; background: var(--deep); border: 1px solid var(--line); text-align: left; font-size: 13px; }
+.game-dog_hill .other.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.game-dog_hill .line { display: flex; align-items: center; gap: 8px; }
+.game-dog_hill .who { min-width: 0; }
+.game-dog_hill b.who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-dog_hill .mini { display: flex; flex-wrap: wrap; gap: 1px; min-height: 22px; }
+.game-dog_hill .mini .ico { width: 22px; height: 22px; }
+.game-dog_hill .off { opacity: .45; }
+.game-dog_hill .stock { display: flex; flex-wrap: wrap; gap: 4px 9px; }
+.game-dog_hill .amt { display: inline-flex; align-items: center; gap: 2px; }
+.game-dog_hill .dock .stock { font-size: 17px; flex: 1; }
+.game-dog_hill .dock .stock .ico { width: 22px; height: 22px; }
+.game-dog_hill .dock strong { font-size: 20px; color: var(--gold); }
+.game-dog_hill .plates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.game-dog_hill .plate { aspect-ratio: 1; min-width: 0; width: 100%; max-width: 100px; justify-self: center; border-radius: 50%; background: radial-gradient(circle, #efe5cf 0 58%, #d9c7a2 60% 66%, #f7efdd 68%); display: flex; flex-wrap: wrap; justify-content: center; align-content: center; padding: 12%; }
+.game-dog_hill .plate .ico { width: 24px; height: 24px; }
+.game-dog_hill .plate.on { outline: 4px solid var(--gold); }
+.game-dog_hill .market .row { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; margin: -3px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.game-dog_hill .market .dog { flex: 0 0 104px; }
+.game-dog_hill .dog { --c: #ddd; position: relative; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 6px; background: #fbf4e4; color: #33261f; border-radius: 12px; border-bottom: 5px solid var(--c); font-size: 11px; }
+.game-dog_hill .herd { --c: #6fae5b; }
+.game-dog_hill .hunt { --c: #d9853b; }
+.game-dog_hill .work { --c: #4e8fbd; }
+.game-dog_hill .lap { --c: #dd7391; }
+.game-dog_hill .spitz { --c: #8d74c4; }
+.game-dog_hill .toy { --c: #a5814f; background: #efe0bf; }
+.game-dog_hill .dog .top { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 0 3px; }
+.game-dog_hill .dog .top b { font-size: 15px; }
+.game-dog_hill .dog .top small { font-size: 10px; background: var(--c); color: #1d1410; font-weight: 700; padding: 1px 5px; border-radius: 8px; }
+.game-dog_hill .dog .pic { width: 62%; height: auto; aspect-ratio: 1; }
+.game-dog_hill .dog .name { font-weight: 700; line-height: 1.15; min-height: 2.3em; display: grid; place-items: center; text-align: center; }
+.game-dog_hill .dog .short { line-height: 1.2; min-height: 2.4em; display: grid; place-items: center; text-align: center; color: #6b4a2c; }
+.game-dog_hill .dog.asleep { background: #a9b0b8; filter: saturate(.6); }
+.game-dog_hill .dog.asleep::after { content: "Zz"; position: absolute; right: 8px; top: 24px; font-weight: 800; font-size: 14px; color: #2e4160; animation: dh-zz 2s ease-in-out infinite; }
+.game-dog_hill .dog.can { box-shadow: 0 0 0 2px var(--gold); }
+.game-dog_hill .dog.on { box-shadow: 0 0 0 4px var(--gold); }
+.game-dog_hill .cost { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 4px; }
+.game-dog_hill .cost em { flex-basis: 100%; text-align: center; font-style: normal; color: #a33a25; font-weight: 700; }
+.game-dog_hill .order { position: absolute; left: -5px; top: -7px; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
+.game-dog_hill .hill { background: linear-gradient(#0000 0, #0002), var(--hill); border-radius: 18px; padding: 12px 10px; }
+.game-dog_hill .hill h4 small { color: #f4eedfd0; }
+.game-dog_hill .yard { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 9px 7px; }
+.game-dog_hill .spot { display: flex; align-items: stretch; min-width: 0; }
+.game-dog_hill .placing { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.game-dog_hill .placing .short, .game-dog_hill .placing .top { display: none; }
+.game-dog_hill .gap { flex: 0 0 34px; min-height: 60px; background: var(--gold); color: #2a1c00; font-weight: 800; font-size: 20px; margin: 0 3px 0 0; animation: glow 1.4s ease-in-out infinite; }
+.game-dog_hill .dog + .gap { margin: 0 0 0 3px; }
+.game-dog_hill .empty { grid-column: 1 / -1; padding: 22px 8px; text-align: center; color: var(--text); }
+.game-dog_hill .wishes { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; }
+.game-dog_hill .wishes em { font-style: normal; color: #ffe0a0; font-weight: 700; white-space: nowrap; }
+.game-dog_hill .dock { position: sticky; bottom: 0; z-index: 3; background: var(--deep); border: 1px solid var(--line); border-radius: 16px; padding: 9px 12px; display: grid; gap: 6px; box-shadow: 0 -6px 18px #0006; }
+.game-dog_hill .dock.mine { border-color: var(--gold); }
+.game-dog_hill .say { display: grid; gap: 1px; font-size: 14px; }
+.game-dog_hill .say small { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-dog_hill .acts { display: flex; gap: 8px; }
+.game-dog_hill .acts .primary { flex: 1; }
+.game-dog_hill .acts button { padding: 8px 14px; }
+.game-dog_hill .step { min-width: 46px; font-size: 20px; }
+.game-dog_hill .step:disabled { opacity: .35; }
+.game-dog_hill .sheetbox { position: fixed; inset: 0; z-index: 7; background: #000a; display: grid; align-items: end; justify-items: center; }
+.game-dog_hill .sheet { width: min(520px, 100%); max-height: 86dvh; overflow-y: auto; background: var(--felt); border: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 18px 18px max(18px, env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: rise .22s ease-out; }
+.game-dog_hill .sheet .who { display: flex; align-items: center; gap: 14px; }
+.game-dog_hill .sheet .who .pic { width: 92px; height: 92px; background: #fbf4e4; border-radius: 18px; }
+.game-dog_hill .trick { font-size: 17px; font-weight: 700; }
+.game-dog_hill .fact { color: var(--soft); font-size: 14px; }
+.game-dog_hill .warn { color: #ffb5a3; }
+.game-dog_hill .stats { display: flex; gap: 8px; font-size: 14px; }
+.game-dog_hill .stats span { background: var(--deep); border-radius: 8px; padding: 4px 10px; }
+.game-dog_hill .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.game-dog_hill .three button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; }
+.game-dog_hill .big { width: 44px; height: 44px; }
+.game-dog_hill .shows { padding-left: 22px; display: grid; gap: 8px; }
+.game-dog_hill .shows small { display: block; color: var(--soft); }
+.game-dog_hill .shows .now { color: var(--gold); }
+.game-dog_hill .shows .past { opacity: .5; }
+.game-dog_hill .gauge { position: relative; height: 30px; border-radius: 15px; background: linear-gradient(90deg, #4e8fbd, #ecce8b 50%, #d85e4a); overflow: hidden; }
+.game-dog_hill .sweet { position: absolute; left: 62%; width: 20%; inset-block: 0; background: #7fd06a; }
+.game-dog_hill .needle { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 6px #000; }
+.game-dog_hill .stage { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #0009; animation: fade .18s; }
+.game-dog_hill .scene { width: min(620px, 100% - 20px); border-radius: 22px; padding: 14px 12px; display: grid; gap: 8px; justify-items: center; position: relative; overflow: hidden; font-weight: 700; }
+.game-dog_hill .walk .scene { background: linear-gradient(#9fd4ea 0 45%, #0000 45%), radial-gradient(ellipse 80% 90% at 50% 105%, var(--g, #6fae5b) 70%, #9fd4ea 71%); color: #1f3a30; }
+.game-dog_hill .walk.season2 .scene { --g: #d1944b; }
+.game-dog_hill .walk.season3 .scene { --g: #e9f2f6; }
+.game-dog_hill .path { position: relative; width: 100%; height: 170px; }
+.game-dog_hill .pup { position: absolute; bottom: 8px; width: 0; display: flex; flex-direction: column; align-items: center; }
+.game-dog_hill .pup .pic { width: var(--size); height: var(--size); }
+.game-dog_hill .gain { display: grid; gap: 2px; justify-items: center; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.game-dog_hill .gain span { display: inline-flex; align-items: center; gap: 1px; background: #fffdf4; color: #33261f; border-radius: 10px; padding: 1px 5px; }
+.game-dog_hill .gain .ico { width: 14px; height: 14px; }
+.game-dog_hill .joined { position: fixed; z-index: 6; pointer-events: none; animation: dh-up 1.3s ease-out both; }
+.game-dog_hill .total { display: flex; align-items: center; gap: 6px; font-size: 24px; background: #fffdf4; color: #33261f; border-radius: 20px; padding: 2px 14px; }
+.game-dog_hill .total .ico { width: 24px; height: 24px; }
+.game-dog_hill .night .scene { background: linear-gradient(#141c3d, #2c3d6b); padding: 26px; }
+.game-dog_hill .moon { width: 70px; height: 70px; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 40px #ffe9a899; animation: dh-moon 1s ease-out both; }
+.game-dog_hill .zzz { font-size: 28px; animation: dh-zz 1s ease-in-out infinite; }
+.game-dog_hill .contest .scene { background: var(--deep); border: 2px solid var(--gold); padding: 20px; justify-items: stretch; text-align: center; }
+.game-dog_hill .rank { display: grid; grid-template-columns: 74px 1fr 28px 54px; gap: 8px; align-items: center; padding: 4px; border-radius: 10px; }
+.game-dog_hill .rank .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.game-dog_hill .rank.best { background: #f0b84a30; }
+.game-dog_hill .track { height: 18px; border-radius: 9px; background: #0005; overflow: hidden; }
+.game-dog_hill .fill { display: block; height: 100%; width: 0; background: var(--gold); border-radius: 9px; }
+.game-dog_hill .prize { display: inline-flex; align-items: center; color: #ffb3b9; }
+.game-dog_hill .result { background: var(--deep); border-radius: 16px; padding: 14px; display: grid; gap: 8px; }
+.game-dog_hill .result h3 { color: var(--gold); text-align: center; }
+.game-dog_hill .scroll { overflow-x: auto; }
+.game-dog_hill table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.game-dog_hill th, .game-dog_hill td { padding: 5px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+.game-dog_hill td:first-child { text-align: left; color: var(--soft); white-space: nowrap; }
+.game-dog_hill .sum td { font-weight: 800; font-size: 17px; color: var(--gold); }
+@keyframes dh-zz { 50% { translate: 2px -4px; opacity: .6; } }
+@keyframes dh-moon { from { translate: 0 60px; opacity: 0; } }
+@keyframes dh-up { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -40px; } }
+@media (min-width: 900px) {
+  .game-dog_hill .cols { flex-direction: row; }
+  .game-dog_hill .left { flex: 0 0 47%; }
+  .game-dog_hill .right { flex: 1; }
+  .game-dog_hill .market .dog { flex: 1 1 0; }
+}
