@@ -372,14 +372,6 @@ def test_view_hides_secrets():
     assert g.view(None)["me"] is None
 
 
-def test_nudge_moves_only_the_waiting_player():
-    g = Game(3, seed=14)
-    s, o, x = g.actor, (g.actor + 1) % 3, (g.actor + 2) % 3
-    assert act(g, o, {"type": "nudge", "target": x})
-    assert act(g, o, {"type": "nudge", "target": s}) is None
-    assert g.setup_at is not None
-
-
 def test_throw_power_is_only_for_show():
     faces = []
     for power in (0, 100, "x", 999):
@@ -389,3 +381,53 @@ def test_throw_power_is_only_for_show():
         faces.append(g.dice)
         assert g.rolls == 1 and g.throw == (power if power in (0, 100) else 50)
     assert all(f == faces[0] for f in faces)
+
+
+@pytest.mark.parametrize("sea", [False, True])
+@pytest.mark.parametrize("town", [False, True])
+@pytest.mark.parametrize("levels", [(1, 2, 3, 4, 5, 5), (1, 5)])
+def test_bots_finish_without_illegal_moves(levels, sea, town):
+    rng = random.Random(1)
+    g = Game(len(levels), {"sea": sea, "town": town}, 21)
+    for _ in range(9000):
+        if g.over:
+            break
+        moves = ((s, g.bot(s, levels[s], rng, 99)) for s in g.bot_waiting())
+        s, move = next((s, m) for s, m in moves if isinstance(m, dict))
+        g.act(s, move)  # 규칙에 어긋나면 Illegal로 드러난다
+        check(g)
+    assert g.over
+
+
+def test_bot_does_not_read_hidden_hands():
+    for level in (2, 5):
+        g = Game(4, {"town": True}, 22)
+        place(g)
+        g._roll(1, 1)
+        g.pending = []
+        me = g.actor
+        other = copy.deepcopy(g)
+        for s in range(4):
+            if s != me:  # 장수는 그대로 두고 종류만 바꾼다
+                n = other.count(s)
+                other.hand[s] = dict.fromkeys(other.hand[s], 0)
+                other.hand[s]["stone"] = n
+        other.plan_decks = {t: d[::-1] for t, d in other.plan_decks.items()}
+        for seed in range(20):
+            assert g.bot(me, level, random.Random(seed), 0) == other.bot(me, level, random.Random(seed), 0)
+
+
+def test_bot_answers_offer_and_waits_for_people():
+    g = Game(3, seed=23)
+    place(g)
+    clear(g)
+    a, b, c = g.actor, (g.actor + 1) % 3, (g.actor + 2) % 3
+    g.stage = "main"
+    give(g, a, rice=1), give(g, b, clay=1), give(g, c, clay=1)
+    assert act(g, a, {"type": "offer", "give": {"rice": 1}, "get": {"clay": 1}}) is None
+    assert set(g.bot_waiting()) == {a, b, c}
+    rng = random.Random(0)
+    g.act(b, g.bot(b, 3, rng, 0))
+    assert g.bot(b, 3, rng, 0) is None and b in g.offer["replies"]
+    assert not isinstance(g.bot(a, 3, rng, 0), dict)
+    assert g.bot(a, 3, rng, 99)["type"] in ("withdraw", "deal")

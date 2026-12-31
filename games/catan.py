@@ -211,6 +211,7 @@ class Game(BaseGame):
     summary = "섬에 길과 마을을 짓고, 물건을 바꾸며 먼저 점수를 채워요."
     min_players = 2
     max_players = 6
+    pace = 1.2  # NPC가 다음에 움직이기까지의 틈(초)
     options = [
         {"id": "sea", "label": "뱃길 확장 (배와 바깥 섬)", "type": "bool", "default": False},
         {"id": "town", "label": "고을과 장수 확장 (발전과 도적떼)", "type": "bool", "default": False},
@@ -560,8 +561,14 @@ class Game(BaseGame):
             raise Illegal("알 수 없는 동작이에요.")
         if self.over:
             raise Illegal("이미 끝난 판이에요.")
+        rolls, shown = self.rolls, self.show_id
         fn(seat, data)
         self._settle()
+        new = [x["kind"] for x in self.shows if x["id"] > shown]
+        # 화면의 연출이 끝날 때까지 NPC가 기다릴 시간
+        self.pace = 0.5 if kind in ("offer", "reply", "withdraw") else 1.9 if "card" in new else 1.2
+        if self.rolls > rolls:
+            self.pace = 3.2 + self.throw * 0.009 + (1.5 if "raid" in new else 0)
 
     def _settle(self):
         while self.pending:
@@ -1316,12 +1323,6 @@ class Game(BaseGame):
         for g in self.guards.values():
             g["on"] = g["fresh"] = False
 
-    def do_nudge(self, seat, data):
-        """연결이 끊긴 사람 때문에 멈췄을 때 다른 사람이 한 동작을 대신 넘긴다."""
-        target = self._other(seat, data, self.waiting())
-        self.say(f"@{target}님 차례를 @{seat}님이 대신 넘겼어요.")
-        self.auto(target)
-
     # 가장 긴 길
     def _length(self, seat):
         b = self.board
@@ -1374,7 +1375,7 @@ class Game(BaseGame):
         self.act(seat, self._plain(seat))
 
     def _plain(self, seat):
-        """멈춘 판이 이어지도록 규칙대로 가장 무난한 동작 하나를 고른다."""
+        """규칙에 맞는 가장 무난한 동작 하나를 고른다."""
         can, tiles = self.options_for(seat), self.board.tiles
         if self.stage == "setup":
             if self.setup_at is None:
@@ -1404,6 +1405,19 @@ class Game(BaseGame):
         if kind == "retreat":
             return {"type": "retreat", "at": p["spots"][0]}
         return {"type": "done"}
+
+    def bot_waiting(self):
+        seats = self.waiting()
+        if self.offer and not self.pending and not self.over:
+            seats = seats + [s for s in range(self.n) if s not in seats and s not in self.offer["replies"]]
+        return seats
+
+    def bot(self, seat, level, rng, waited):
+        from ._catan_bot import Bot
+        return Bot(self, seat, level, rng).move(waited)
+
+    def bot_delay(self):
+        return self.pace
 
     # ── 화면 ──────────────────────────────────────────────
     def view(self, seat):
