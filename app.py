@@ -1,7 +1,8 @@
 """우리집 보드게임: 방 번호로 모여 즐기는 가족용 온라인 보드게임.
 
 이 파일은 방, 자리, 재접속만 다루고 규칙은 games/에 있다.
-방은 서버 메모리에만 있으므로 반드시 프로세스 하나(-w 1)로 실행한다.
+진행 중인 방은 서버 메모리에 있으므로 반드시 프로세스 하나(-w 1)로 실행한다.
+store.py가 사본을 맡아 두어 서버가 다시 켜져도 이어진다.
 """
 import copy
 import os
@@ -14,6 +15,7 @@ from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
 import games
+import store
 from games.base import Illegal
 
 MAX_ROOMS = 200
@@ -247,6 +249,7 @@ def bot_step(room, key):
             with lock:
                 if room.key == key and seat < len(room.seats) and room.is_bot(room.seats[seat]):
                     room.act(seat, action)
+                    store.save(room.code, room)
                     broadcast(room)
             return None
         except Exception:
@@ -256,6 +259,25 @@ def bot_step(room, key):
             for sid in member["sids"]:
                 socketio.emit("notice", "NPC가 움직이지 못했어요. 나가기를 눌러 대기실로 갈 수 있어요.", to=sid)
     return None
+
+
+def find_room(code):
+    """메모리에 없으면 서버가 다시 켜지기 전에 맡겨 둔 방을 되살린다."""
+    if code not in rooms:
+        room = store.load(code)
+        if room is None:
+            return None
+        try:
+            for member in room.members.values():
+                member["sids"] = set()
+            room.bot_job = None
+            for token in room.members:  # 그사이 바뀐 코드로도 그릴 수 있는지 본다
+                room.view(token)
+        except Exception:
+            app.logger.exception("맡긴 방이 지금 코드와 맞지 않음 (%s)", code)
+            return None
+        rooms[code] = room
+    return rooms[code]
 
 
 def sweep():
@@ -308,10 +330,10 @@ def enter(data):
             if len(rooms) >= MAX_ROOMS:
                 emit("refused", "지금은 방을 더 만들 수 없어요. 잠시 뒤에 다시 해 주세요.")
                 return
-            while not code or code in rooms:
+            while not code or find_room(code):
                 code = str(secrets.randbelow(9000) + 1000)
             rooms[code] = Room(code, game_id)
-        room = rooms.get(code)
+        room = find_room(code)
         if room is None:
             emit("refused", "그 번호의 방이 없어요. 번호를 확인하거나 새 방을 만들어 주세요.")
             return
@@ -327,6 +349,7 @@ def enter(data):
         sessions[request.sid] = (code, token)
         if new:
             room.sit(token)
+            store.save(code, room)
         broadcast(room)
 
 
@@ -348,6 +371,7 @@ def in_room(event):
                 except Exception:
                     app.logger.exception("%s 처리 실패 (%s)", event, room.game_id)
                     return "처리하지 못했어요. 다시 해 주세요."
+                store.save(code, room)
                 broadcast(room)
                 return None
 
