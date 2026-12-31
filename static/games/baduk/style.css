@@ -1,0 +1,66 @@
+/* 바둑과 오목이 함께 쓴다. games/omok/style.css가 이 파일을 불러온다. */
+:is(.game-baduk, .game-omok) { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+:is(.game-baduk, .game-omok) .player { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 12px; border-radius: 12px; background: var(--deep); border: 2px solid transparent; }
+:is(.game-baduk, .game-omok) .player.turn { border-color: var(--gold); }
+:is(.game-baduk, .game-omok) .name { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.game-baduk, .game-omok) .info { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+:is(.game-baduk, .game-omok) .info b { color: var(--text); font-size: 18px; }
+:is(.game-baduk, .game-omok) .bowl { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #3a2111 55%, #7a4a26 57%, #54301a); }
+:is(.game-baduk, .game-omok) .bowl .stone { left: 50%; top: 50%; width: 20px; height: 20px; }
+:is(.game-baduk, .game-omok) .status { text-align: center; font-weight: 700; font-size: 17px; min-height: 25px; }
+
+:is(.game-baduk, .game-omok) .frame { margin: 0 -10px 10px; display: grid; place-items: center; }
+:is(.game-baduk, .game-omok) .board {
+  position: relative; width: min(100%, max(300px, calc(100dvh - 290px))); aspect-ratio: 1; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: repeating-linear-gradient(91deg, #b9803a14 0 3px, #0000 3px 11px, #8f5a2212 11px 13px, #0000 13px 24px), linear-gradient(160deg, #e7bf7a, #d6a458);
+  box-shadow: 0 7px 0 #8a5a26, 0 14px 26px #0007;
+}
+:is(.game-baduk, .game-omok) .board:focus-visible { outline-offset: 4px; }
+:is(.game-baduk, .game-omok) .board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+:is(.game-baduk, .game-omok) .board path { fill: none; stroke: #4a2f12; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+:is(.game-baduk, .game-omok) .board circle { fill: #4a2f12; }
+:is(.game-baduk, .game-omok) :is(.stones, .marks, .cross) { position: absolute; inset: 0; pointer-events: none; }
+:is(.game-baduk, .game-omok) .stone { position: absolute; display: block; width: calc(96% / var(--n, 15)); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 1px 2px 3px #0008; }
+:is(.game-baduk, .game-omok) .stone.black { background: radial-gradient(circle at 34% 28%, #6d7178 0, #2b2d31 32%, #0d0e10 75%); }
+:is(.game-baduk, .game-omok) .stone.white { background: radial-gradient(circle at 34% 28%, #fff 0, #f3efe6 45%, #cfc8b8 100%); }
+:is(.game-baduk, .game-omok) .stone.falling { z-index: 3; box-shadow: 10px 22px 20px #0006; }
+:is(.game-baduk, .game-omok) .stone.ghost { opacity: .72; box-shadow: 4px 8px 8px #0005; }
+:is(.game-baduk, .game-omok) .stone.no { opacity: .35; outline: 2px solid var(--red); }
+:is(.game-baduk, .game-omok).charging .stone.ghost { opacity: .95; z-index: 3; transform: translate(-50%, calc(-50% - var(--p, 0) * 60%)) scale(calc(1.05 + var(--p, 0) * .55)); box-shadow: 0 0 0 2px var(--gold), calc(var(--p, 0) * 10px) calc(var(--p, 0) * 26px) 16px #0006; }
+:is(.game-baduk, .game-omok) .cross::before, :is(.game-baduk, .game-omok) .cross::after { content: ""; position: absolute; background: #b3261ecc; }
+:is(.game-baduk, .game-omok) .cross::before { left: 0; right: 0; top: var(--y); height: 1.5px; margin-top: -.75px; }
+:is(.game-baduk, .game-omok) .cross::after { top: 0; bottom: 0; left: var(--x); width: 1.5px; margin-left: -.75px; }
+:is(.game-baduk, .game-omok) .marks i { position: absolute; transform: translate(-50%, -50%); }
+:is(.game-baduk, .game-omok) .last { width: calc(34% / var(--n)); aspect-ratio: 1; border-radius: 50%; border: 2px solid #ffd27a; animation: stones-mark .25s .4s backwards; }
+:is(.game-baduk, .game-omok) .last.white { border-color: #a3261b; }
+:is(.game-baduk, .game-omok) .ring { width: calc(100% / var(--n)); aspect-ratio: 1; border-radius: 50%; border: 2px solid #fff6dd; animation: stones-ring .42s ease-out forwards; }
+@keyframes stones-mark { from { opacity: 0; } }
+@keyframes stones-ring { to { transform: translate(-50%, -50%) scale(var(--k)); opacity: 0; } }
+
+:is(.game-baduk, .game-omok) .controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; }
+:is(.game-baduk, .game-omok) .drop { flex: 1; max-width: 300px; min-height: 52px; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+:is(.game-baduk, .game-omok) .drop span { position: relative; }
+:is(.game-baduk, .game-omok) .gauge { position: absolute; inset: 0; background: linear-gradient(90deg, #ffe08a, #ff9d3c 60%, #e2492f); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+:is(.game-baduk, .game-omok) .tools { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; }
+:is(.game-baduk, .game-omok) .tools button:disabled { opacity: .45; }
+:is(.game-baduk, .game-omok) .tools.wide { flex-wrap: wrap; }
+:is(.game-baduk, .game-omok) .asking { flex: 1 0 100%; text-align: center; }
+@media (min-width: 700px) {
+  :is(.game-baduk, .game-omok) .frame { margin: 0 0 10px; }
+}
+
+:is(.game-baduk, .game-omok).idle .controls { display: none; }
+
+.game-baduk .land { width: calc(36% / var(--n)); aspect-ratio: 1; }
+.game-baduk .land.black { background: #17181a; }
+.game-baduk .land.white { background: #fffaf0; box-shadow: 0 0 0 1px #7b6a49; }
+.game-baduk .land.new { animation: baduk-land .25s backwards; }
+@keyframes baduk-land { from { transform: translate(-50%, -50%) scale(0) rotate(90deg); } }
+.game-baduk .stone.dead { opacity: .38; box-shadow: none; }
+.game-baduk.scoring .board { cursor: pointer; }
+.game-baduk .ko { width: calc(50% / var(--n)); aspect-ratio: 1; border: 2px solid #a3261b; }
+.game-baduk .count { width: 100%; max-width: 420px; margin: auto; border-collapse: collapse; text-align: right; font-variant-numeric: tabular-nums; }
+.game-baduk .count :is(th, td) { padding: 4px 12px; border-bottom: 1px solid var(--line); font-weight: 400; }
+.game-baduk .count th:first-child { text-align: left; color: var(--soft); }
+.game-baduk .count tr:last-child td { font-weight: 700; font-size: 20px; border: 0; }
+.game-baduk .count thead th { font-weight: 700; }
