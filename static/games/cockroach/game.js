@@ -81,7 +81,7 @@ export function mount(root, api) {
     board.replaceChildren(...room.players.map((p, i) => {
       const cls = [game.turn === i && "turn", game.loser === i && "lost"].filter(Boolean).join(" ");
       return el("li", cls,
-        el("div", "who", el("b", "", p.name), el("small", "", `${i === room.seat ? "나 · " : ""}손패 ${game.left[i]}장`)),
+        el("div", "who", el("b", "", p.name), el("small", "", `${i === room.seat ? "나 · " : p.bot ? `${p.bot}단계 · ` : "손패 "}${game.left[i]}장`)),
         el("div", "pile", ...game.table[i].map((n, k) => {
           const c = el("span", !n ? "none" : n >= game.limit - 1 ? "danger" : "", bug(k), n ? el("i", "", n) : null);
           c.setAttribute("role", "img");
