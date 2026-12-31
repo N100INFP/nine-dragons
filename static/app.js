@@ -1,6 +1,6 @@
 // 공통 화면: 게임 목록, 방, 대기실, 재접속. 게임 화면은 static/games/<id>/game.js가 그린다.
 import { el, button } from "./ui.js";
-import { sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
+import { wait, sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -36,7 +36,7 @@ function gameCard(g, onclick) {
   const icon = el("img");
   icon.src = `/static/games/${g.id}/icon.svg`;
   icon.alt = "";
-  const count = g.ready ? (g.min === g.max ? `${g.min}명` : `${g.min}~${g.max}명`) : "준비 중";
+  const count = g.ready ? (g.min === g.max ? `${g.min}명` : `${g.min}~${g.max}명`) + (g.bots ? " · 혼자도 가능" : "") : "준비 중";
   const b = button("", "gamecard", onclick);
   b.append(icon, el("span", "", el("b", "", g.title), el("em", "", `${g.based_on} 방식 · ${count}`), el("small", "", g.summary)));
   b.disabled = !g.ready;
@@ -83,6 +83,7 @@ socket.on("refused", (message) => {
   $("code").value = "";
   showHome(closed ? "방이 닫혔어요. 새로 시작해 주세요." : message);
 });
+socket.on("notice", (message) => toast(message));
 socket.on("state", (s) => {
   if (!inRoom && !request) return;
   request = null;
@@ -123,6 +124,7 @@ function toast(message) {
 function pump() {
   if (!latest || holdTimer || loading) return;
   const s = latest, key = `${s.code}/${s.serial}`;
+  if (s.phase !== "playing") stopThinking();
   if (s.phase === "lobby") unmount();
   else if (mounted?.key !== key) { load(s.game_id, key); return; }
   const before = state?.code === s.code ? state : null;
@@ -135,6 +137,7 @@ function pump() {
   const hold = mounted.instance.update(s.game, {
     seat: s.seat, players: s.players, phase: s.phase, winners: s.winners, options: s.options,
   });
+  think(hold);
   if (hold > 0) holdTimer = setTimeout(() => { holdTimer = 0; conclude(); pump(); }, hold);
   else conclude();
 }
@@ -183,11 +186,40 @@ async function load(id, key) {
   pump();
 }
 function unmount() {
+  stopThinking();
   mounted?.instance.destroy?.();
   mounted?.css.remove();
   mounted = null;
   $("game").replaceChildren();
   $("room").style.removeProperty("--room-width");
+}
+
+/* 브라우저에서 생각하는 NPC. 서버가 한 사람의 화면을 골라 부탁한다. */
+let worker = null, thinking = "";  // thinking: 지금 맡은 국면
+function stopThinking() {
+  if (thinking) worker?.terminate();
+  if (thinking) worker = null;
+  thinking = "";
+}
+function think(hold) {
+  const task = state.think, name = task ? JSON.stringify(task.key) : "";
+  if (name === thinking) return;
+  stopThinking();
+  if (!task) return;
+  thinking = name;
+  const rest = wait(Math.max(task.delay * 1000, hold || 0));
+  worker ??= new Worker("/static/bot-worker.js", { type: "module" });
+  const failed = (e) => { console.error(e); if (thinking === name) toast("NPC가 움직이지 못했어요. 나가기를 눌러 대기실로 갈 수 있어요."); };
+  worker.onerror = failed;
+  worker.onmessage = async ({ data }) => {
+    if (data.error) { failed(data.error); return; }
+    if (!data.action) return;
+    await rest;
+    if (thinking !== name) return;
+    const error = await socket.timeout(6000).emitWithAck("bot_act", data.key, data.seat, data.action).catch(() => "");
+    if (error) failed(error);
+  };
+  worker.postMessage({ id: state.game_id, key: task.key, seats: task.seats });
 }
 
 /* 방 */
@@ -217,16 +249,23 @@ function drawAbsent() {
   const box = $("absent");
   box.replaceChildren();
   if (state.phase === "lobby") return;
+  const { bots } = infoOf(state.game_id);
   state.players.forEach((p, i) => {
+    if (p.bot && state.seat === null && state.phase === "playing") {
+      box.append(el("div", "absent soft", el("span", "", `${p.name}(NPC) 대신 들어갈 수 있어요.`), button("대신 하기", "plain small", () => send("takeover", i))));
+    }
     if (p.online || i === state.seat) return;
     const row = el("div", "absent", el("span", "", `${p.name}님 연결이 끊겼어요.`));
     if (state.seat === null) row.append(button("대신 하기", "plain small", () => send("takeover", i)));
-    else row.append(button("빼고 다시 하기", "plain small", () => {
+    if (bots) row.append(button("NPC에게 맡기기", "plain small", () => send("bot_takeover", i, botLevel())));
+    if (state.seat !== null) row.append(button("빼고 다시 하기", "plain small", () => {
       if (confirm(`${p.name}님을 빼고 대기실로 갈까요? 하던 판은 끝나요.`)) send("vacate", i);
     }));
     box.append(row);
   });
 }
+const LEVELS = ["1단계 새싹", "2단계 초보", "3단계 보통", "4단계 고수", "5단계 달인"];
+const botLevel = () => Math.min(5, Math.max(1, +(store.get("level") ?? 3) || 3));
 function drawLobby(before) {
   const { game_id, players, seat, range: [low, high], options } = state;
   const g = infoOf(game_id), box = $("lobby");
@@ -237,6 +276,15 @@ function drawLobby(before) {
   for (let i = 0; i < high; i++) {
     const p = players[i];
     const row = el("li", p ? "" : "vacant", el("span", "", p ? p.name + (i === seat ? " (나)" : "") : i < low ? "기다리는 중" : "빈자리"));
+    if (p?.bot) {
+      row.classList.add("bot");
+      const pick = el("select");
+      LEVELS.forEach((label, k) => pick.append(new Option(label, k + 1, false, k + 1 === p.bot)));
+      pick.setAttribute("aria-label", `${p.name}의 지능`);
+      pick.onchange = () => { store.set("level", pick.value); send("bot_level", i, +pick.value); };
+      row.firstChild.append(el("small", "", " NPC"));
+      row.append(pick, button("빼기", "plain small", () => send("bot_remove", i)));
+    }
     if (p?.wins) row.append(el("small", "", `${p.wins}판 이김`));
     if (p && !p.online) row.append(button("연결 끊김 · 빼기", "plain small", () => send("vacate", i)));
     list.append(row);
@@ -268,8 +316,9 @@ function drawLobby(before) {
     if (players.length < high) actions.append(button("자리에 앉기", "primary", () => send("sit")));
   } else {
     if (enough) actions.append(button("시작하기", "primary glow", () => send("start")));
-    else box.append(el("p", "", `${low - players.length}명 더 들어오면 시작할 수 있어요.`));
+    else box.append(el("p", "", `${low - players.length}명 더 있으면 시작할 수 있어요.${g.bots ? " 가족을 초대하거나 NPC를 추가해 주세요." : ""}`));
   }
+  if (g.bots && players.length < high) actions.append(button("NPC 추가", "plain", () => send("bot_add", botLevel())));
   actions.append(button("초대하기", enough ? "plain" : "primary", invite));
   if (seat !== null) actions.append(button("관전하기", "plain", () => send("stand")));
   box.append(actions);

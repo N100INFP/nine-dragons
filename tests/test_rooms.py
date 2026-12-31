@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -38,8 +39,48 @@ class Toy(BaseGame):
         return {"mine": None if seat is None else self.secret[seat]}
 
 
+class BotToy(Toy):
+    """차례대로 한 번씩 세고, 9가 되면 끝난다. 남의 차례에도 인사에 답할 수 있다."""
+
+    @classmethod
+    def player_range(cls, options):
+        return 2, 4
+
+    def setup(self):
+        self.turn, self.n, self.asked = 0, 0, False
+
+    def act(self, seat, action):
+        if action.get("type") == "ask":
+            self.asked = True
+        elif action.get("type") == "answer" and self.asked:
+            self.asked = False
+        elif action.get("type") == "count" and seat == self.turn:
+            self.n, self.turn = self.n + 1, (seat + 1) % self.players
+            self.over = self.n >= 9
+        else:
+            raise Illegal
+
+    def view(self, seat):
+        return {"n": self.n, "turn": self.turn, "asked": self.asked}
+
+    def bot_waiting(self):
+        return range(self.players)
+
+    def bot(self, seat, level, rng, waited):
+        if self.asked:
+            return {"type": "answer"} if waited > 0.4 else 0.5
+        return {"type": "count"} if seat == self.turn else None
+
+
+class BrowserToy(BotToy):
+    bot_in_browser = True
+
+
 @pytest.fixture(autouse=True)
 def toy(monkeypatch):
+    monkeypatch.setattr(server, "BOT_PACE", 0)
+    monkeypatch.setitem(games.GAMES, "bottoy", BotToy)
+    monkeypatch.setitem(games.GAMES, "browsertoy", BrowserToy)
     monkeypatch.setitem(games.GAMES, "toy", Toy)
     server.rooms.clear()
     server.sessions.clear()
@@ -144,3 +185,93 @@ def test_unknown_room_and_unready_game():
 def test_home_lists_every_planned_game():
     html = server.app.test_client().get("/").get_data(as_text=True)
     assert all(f'"id": "{id}"' in html for id in games.PLANNED)
+
+
+def until(check, seconds=3):
+    end = time.time() + seconds
+    while time.time() < end:
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError("시간 안에 일어나지 않음")
+
+
+def test_solo_game_with_bots():
+    a = join("a", game="bottoy")
+    room = server.rooms[last(a)["code"]]
+    assert ask(a, "bot_add", 6) and ask(a, "bot_add", True) and not ask(a, "start")
+    assert room.game is None
+    ask(a, "bot_add", 2), ask(a, "bot_add", 5), ask(a, "bot_level", 1, 4)
+    v = last(a)
+    assert [p["bot"] for p in v["players"]] == [None, 4, 5] and v["phase"] == "lobby"
+    ask(a, "start")
+    for n in (3, 6):
+        ask(a, "act", {"type": "count"})
+        until(lambda: room.game.n == n and room.game.turn == 0)
+    ask(a, "act", {"type": "ask"})  # 내 차례에 물어도 NPC가 잠시 뒤 답한다
+    until(lambda: not room.game.asked)
+    ask(a, "act", {"type": "count"})
+    until(lambda: room.phase == "over")
+    ask(a, "again")  # NPC는 늘 준비되어 있다
+    assert room.phase == "playing" and room.serial == 2
+
+
+def test_people_take_the_place_of_bots():
+    a = join("a", game="bottoy")
+    code = last(a)["code"]
+    for _ in range(3):
+        ask(a, "bot_add", 3)
+    assert ask(a, "bot_add", 3)  # 자리가 없다
+    b = join("b", code)
+    assert [p["bot"] for p in last(b)["players"]] == [None, 3, 3, None]
+    ask(a, "bot_remove", 1)
+    assert ask(a, "bot_remove", 0)  # 사람은 뺄 수 없다
+    ask(a, "choose", "toy")  # NPC가 없는 게임
+    assert len(last(a)["players"]) == 2 and len(server.rooms[code].members) == 2
+
+
+def test_bot_continues_for_someone_who_left():
+    a = join("a", game="bottoy")
+    code = last(a)["code"]
+    room, b = server.rooms[code], join("b", code)
+    ask(a, "start")
+    assert ask(a, "bot_takeover", 1, 3)  # 접속 중이면 안 된다
+    b.disconnect()
+    ask(a, "bot_takeover", 1, 3), ask(a, "act", {"type": "count"})
+    until(lambda: room.game.n == 2)
+    b = join("b", code)
+    assert last(b)["seat"] is None
+    ask(b, "takeover", 1)
+    assert last(b)["seat"] == 1 and len(room.members) == 2
+
+
+def test_bots_rest_while_nobody_is_here():
+    a = join("a", game="bottoy")
+    code = last(a)["code"]
+    room = server.rooms[code]
+    ask(a, "bot_add", 3), ask(a, "start")
+    until(lambda: room.bot_job is None)
+    a.disconnect()
+    room.game.turn = 1
+    server.wake_bots(room)
+    assert room.bot_job is None and room.game.n == 0
+    join("a", code)
+    until(lambda: room.game.n == 1)
+
+
+def test_browser_bots_ask_one_person():
+    a = join("a", game="browsertoy")
+    code = last(a)["code"]
+    b = join("b", code)
+    ask(a, "bot_add", 5), ask(a, "start")
+    task, none = last(a)["think"], last(b)["think"]
+    assert none is None and task["seats"] == [{"seat": 2, "level": 5, "view": {"n": 0, "turn": 0, "asked": False}}]
+    ask(a, "act", {"type": "count"}), ask(b, "act", {"type": "count"})
+    ask(a, "bot_act", task["key"], 2, {"type": "count"})  # 지나간 국면
+    ask(a, "bot_act", [1, 2], 0, {"type": "count"})  # 사람의 자리
+    room = server.rooms[code]
+    assert room.game.n == 2
+    a.disconnect()
+    task = last(b)["think"]  # 맡은 사람이 나가면 다음 사람이 이어받는다
+    ask(b, "bot_act", task["key"], 2, {"type": "count"})
+    assert room.game.n == 3

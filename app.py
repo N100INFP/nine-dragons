@@ -17,6 +17,8 @@ import games
 from games.base import Illegal
 
 MAX_ROOMS = 200
+BOT_NAMES = ["두부", "만두", "호두", "감자", "보리", "콩떡", "참깨", "누룽지"]
+BOT_PACE = 1.0  # 테스트에서는 0으로 두어 NPC가 바로 움직이게 한다
 IDLE_SECONDS = 2 * 60 * 60
 
 app = Flask(__name__)
@@ -30,11 +32,14 @@ sessions = {}  # sid -> (방 번호, 기기 토큰)
 class Room:
     def __init__(self, code, game_id):
         self.code = code
-        self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}}
+        self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}, "bot": NPC의 단계 또는 None}
         self.seats = []  # 토큰. 판이 진행되는 동안(끝난 화면 포함) 순서와 길이가 바뀌지 않는다
         self.ready = set()  # 끝난 판에서 "한 판 더"를 누른 토큰
         self.game = None  # None이면 대기실
         self.serial = 0  # 몇 번째 판인지
+        self.moves = 0  # 판의 상태가 바뀐 횟수
+        self.moved = 0  # 마지막으로 바뀐 시각
+        self.bot_job = None  # NPC가 생각하고 있는 국면 (serial, moves)
         self.touched = time.time()
         self.choose(game_id)
 
@@ -56,7 +61,31 @@ class Room:
         self.trim()
 
     def trim(self):
-        self.seats = self.seats[: self.range[1]]
+        """정원과 NPC 지원 여부에 맞춰 자리를 줄인다. 사람보다 NPC를 먼저 뺀다."""
+        if not self.rules.has_bots():
+            self.seats = [t for t in self.seats if not self.is_bot(t)]
+        while len(self.seats) > self.range[1]:
+            bots = [t for t in self.seats if self.is_bot(t)]
+            self.seats.remove(bots[-1] if bots else self.seats[-1])
+        self.prune()
+
+    def prune(self):
+        for t in [t for t in self.members if self.is_bot(t) and t not in self.seats]:
+            del self.members[t]
+
+    def is_bot(self, token):
+        return self.members[token]["bot"] is not None
+
+    def new_bot(self, level):
+        used = {m["name"] for m in self.members.values()}
+        name = next((n for n in BOT_NAMES if n not in used), "NPC")
+        token = "bot:" + secrets.token_hex(16)
+        self.members[token] = {"name": name, "sids": set(), "wins": {}, "bot": level}
+        return token
+
+    @property
+    def key(self):
+        return self.serial, self.moves
 
     def set_option(self, id, value):
         for o in self.rules.options:
@@ -72,10 +101,19 @@ class Room:
         return self.seats.index(token) if token in self.seats else None
 
     def online(self, token):
-        return bool(self.members[token]["sids"])
+        return self.is_bot(token) or bool(self.members[token]["sids"])
+
+    def humans_online(self):
+        return any(m["sids"] for m in self.members.values())
 
     def sit(self, token):
         low, high = self.range
+        if self.game is None and token not in self.seats and len(self.seats) == high:
+            # 자리가 다 찼으면 NPC가 사람에게 자리를 내준다
+            bots = [t for t in self.seats if self.is_bot(t)]
+            if bots:
+                self.seats[self.seats.index(bots[-1])] = token
+                self.prune()
         if self.game is None and token not in self.seats and len(self.seats) < high:
             self.seats.append(token)
             if low == high == len(self.seats):  # 인원이 정해진 게임은 다 모이면 바로 시작
@@ -87,6 +125,8 @@ class Room:
             return
         self.game = self.rules(len(self.seats), dict(self.options), random.Random(secrets.randbits(64)))
         self.serial += 1
+        self.moves = 0
+        self.moved = time.time()
         self.ready.clear()
 
     def to_lobby(self):
@@ -100,6 +140,8 @@ class Room:
         for s in [None, *range(len(self.seats))]:
             trial.view(s)
         self.game = trial
+        self.moves += 1
+        self.moved = time.time()
         if trial.over:
             for s in trial.winners:
                 wins = self.members[self.seats[s]]["wins"]
@@ -120,7 +162,8 @@ class Room:
                     "name": self.members[t]["name"],
                     "wins": self.members[t]["wins"].get(self.game_id, 0),
                     "online": self.online(t),
-                    "ready": t in self.ready,
+                    "ready": t in self.ready or self.is_bot(t),
+                    "bot": self.members[t]["bot"],
                 }
                 for t in self.seats
             ],
@@ -131,6 +174,26 @@ class Room:
             ],
             "winners": self.game.winners if self.phase == "over" else [],
             "game": self.game and self.game.view(seat),
+            "think": self.homework(token),
+        }
+
+    def bots_to_move(self):
+        if self.phase != "playing":
+            return []
+        return [s for s in self.game.bot_waiting() if self.is_bot(self.seats[s])]
+
+    def homework(self, token):
+        """브라우저에서 생각하는 게임이면, 접속한 사람 가운데 한 명에게 NPC의 수를 부탁한다."""
+        if self.phase != "playing" or not self.rules.bot_in_browser:
+            return None
+        if token != next((t for t, m in self.members.items() if m["sids"]), None):
+            return None
+        seats = self.bots_to_move()
+        if not seats:
+            return None
+        return {
+            "key": list(self.key), "delay": self.game.bot_delay() * BOT_PACE,
+            "seats": [{"seat": s, "level": self.members[self.seats[s]]["bot"], "view": self.game.view(s)} for s in seats],
         }
 
 
@@ -141,6 +204,58 @@ def broadcast(room):
             view = room.view(token)
             for sid in member["sids"]:
                 socketio.emit("state", view, to=sid)
+    wake_bots(room)
+
+
+def wake_bots(room):
+    """NPC 차례면 잠시 뒤에 움직이게 한다. 같은 국면에서는 한 번만 부른다."""
+    if room.rules.bot_in_browser or room.bot_job == room.key or not room.humans_online() or not room.bots_to_move():
+        return
+    room.bot_job = room.key
+    socketio.start_background_task(run_bot, room, room.key, room.game.bot_delay() * BOT_PACE)
+
+
+def run_bot(room, key, delay):
+    try:
+        while delay is not None:
+            time.sleep(delay)
+            delay = bot_step(room, key)
+    finally:
+        with lock:
+            if room.bot_job == key:
+                room.bot_job = None
+
+
+def bot_step(room, key):
+    """NPC 하나를 움직인다. 더 기다렸다 다시 물어볼 일이 있으면 그 시간(초)을 돌려준다."""
+    for attempt in range(3):
+        with lock:
+            if room.key != key or not room.humans_online():
+                return None
+            waited = time.time() - room.moved
+            todo = [(s, room.members[room.seats[s]]["bot"], copy.deepcopy(room.game)) for s in room.bots_to_move()]
+        try:
+            again = []
+            for seat, level, game in todo:  # 생각하는 동안에는 잠그지 않아 다른 방이 멈추지 않는다
+                action = game.bot(seat, level if attempt == 0 else 1, random.Random(), waited)
+                if isinstance(action, dict):
+                    break
+                if action is not None:
+                    again.append(max(0.5, action))
+            else:
+                return min(again, default=None)
+            with lock:
+                if room.key == key and seat < len(room.seats) and room.is_bot(room.seats[seat]):
+                    room.act(seat, action)
+                    broadcast(room)
+            return None
+        except Exception:
+            app.logger.exception("NPC가 움직이지 못함 (%s)", room.game_id)
+    with lock:
+        for member in room.members.values():
+            for sid in member["sids"]:
+                socketio.emit("notice", "NPC가 움직이지 못했어요. 나가기를 눌러 대기실로 갈 수 있어요.", to=sid)
+    return None
 
 
 def sweep():
@@ -206,7 +321,7 @@ def enter(data):
         member = room.members.get(token)
         new = member is None
         if new:
-            member = room.members[token] = {"name": "", "sids": set(), "wins": {}}
+            member = room.members[token] = {"name": "", "sids": set(), "wins": {}, "bot": None}
         member["name"] = name or member["name"] or "이름 없음"
         member["sids"].add(request.sid)
         sessions[request.sid] = (code, token)
@@ -274,7 +389,7 @@ def start(room, token, seat):
 def again(room, token, seat):
     need(room.phase == "over" and seat is not None)
     room.ready.add(token)
-    if room.ready >= set(room.seats):
+    if room.ready >= {t for t in room.seats if not room.is_bot(t)}:
         room.start()
 
 
@@ -307,11 +422,60 @@ def vacate(room, token, seat, target):
 
 @in_room("takeover")
 def takeover(room, token, seat, target):
-    """관전자가 연결이 끊긴 사람을 대신해 이어서 한다."""
+    """관전자가 연결이 끊긴 사람이나 NPC를 대신해 이어서 한다."""
     need(seat is None and type(target) is int and 0 <= target < len(room.seats))
-    need(not room.online(room.seats[target]), "다시 접속했어요.")
+    need(room.is_bot(room.seats[target]) or not room.online(room.seats[target]), "다시 접속했어요.")
     room.ready.discard(room.seats[target])
     room.seats[target] = token
+    room.prune()
+
+
+def a_level(level):
+    need(type(level) is int and 1 <= level <= 5)
+    return level
+
+
+def a_bot(room, target):
+    need(type(target) is int and 0 <= target < len(room.seats) and room.is_bot(room.seats[target]))
+    return room.seats[target]
+
+
+@in_room("bot_add")
+def bot_add(room, token, seat, level):
+    need(room.phase == "lobby" and room.rules.has_bots() and len(room.seats) < room.range[1])
+    room.seats.append(room.new_bot(a_level(level)))
+
+
+@in_room("bot_level")
+def bot_level(room, token, seat, target, level):
+    need(room.phase == "lobby")
+    room.members[a_bot(room, target)]["bot"] = a_level(level)
+
+
+@in_room("bot_remove")
+def bot_remove(room, token, seat, target):
+    need(room.phase == "lobby")
+    room.seats.remove(a_bot(room, target))
+    room.prune()
+
+
+@in_room("bot_takeover")
+def bot_takeover(room, token, seat, target, level):
+    """연결이 끊긴 사람의 자리를 NPC가 이어서 한다."""
+    need(room.game and room.rules.has_bots() and type(target) is int and 0 <= target < len(room.seats))
+    need(not room.online(room.seats[target]), "다시 접속했어요.")
+    room.ready.discard(room.seats[target])
+    room.seats[target] = room.new_bot(a_level(level))
+    if room.phase == "over" and room.ready >= {t for t in room.seats if not room.is_bot(t)}:
+        room.start()
+
+
+@in_room("bot_act")
+def bot_act(room, token, seat, key, bot_seat, action):
+    """사람의 브라우저가 대신 골라 준 NPC의 수. 이미 지나간 국면이면 조용히 버린다."""
+    need(room.rules.bot_in_browser and isinstance(action, dict))
+    if key == list(room.key) and bot_seat in room.bots_to_move():
+        room.act(bot_seat, action)
 
 
 @in_room("leave")
