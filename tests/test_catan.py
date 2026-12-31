@@ -378,3 +378,14 @@ def test_nudge_moves_only_the_waiting_player():
     assert act(g, o, {"type": "nudge", "target": x})
     assert act(g, o, {"type": "nudge", "target": s}) is None
     assert g.setup_at is not None
+
+
+def test_throw_power_is_only_for_show():
+    faces = []
+    for power in (0, 100, "x", 999):
+        g = Game(3, seed=15)
+        place(g)
+        assert act(g, g.actor, {"type": "roll", "power": power}) is None
+        faces.append(g.dice)
+        assert g.rolls == 1 and g.throw == (power if power in (0, 100) else 50)
+    assert all(f == faces[0] for f in faces)

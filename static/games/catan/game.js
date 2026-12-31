@@ -1,6 +1,9 @@
 import { el, button } from "/static/ui.js";
 import { KO, RES, GOODS, SEATS, icon, X, Y, ground, bounds, road, house, guard, goblin, serpent } from "./art.js";
 
+import { calm, buzz, sfx, pop, shake } from "/static/fx.js";
+import { gauge, stageFor, drop, slide } from "./motion.js";
+
 export const width = 1240;
 
 const BUILD = { road: "길", ship: "배", village: "마을", city: "고을" };
@@ -85,6 +88,7 @@ export function mount(root, api) {
   log.setAttribute("aria-label", "지난 일");
   dock.append(status, panel, hand, acts);
   root.append(people, stage, dock, log);
+  const fx = stageFor(root);
 
   const svg = svgEl("svg", { role: "img", "aria-label": "섬 지도" });
   const base = svgEl("g", {}), top = svgEl("g", {}), marks = svgEl("g", {});
@@ -96,6 +100,10 @@ export function mount(root, api) {
   let spot = null;    // 고른 자리 (확인 전)
   let open = null;    // 펼친 판: "trade", "town", {card}, {counter}
   let picks = {}, wants = {};  // 카드 고르기
+  let rolling = null;  // 주사위가 구르는 동안 미뤄 둔 다음 상태를 보이는 함수
+  // 같은 내용이면 다시 그리지 않아 움직이던 것이 끊기지 않는다.
+  const last = {};
+  const same = (what, value) => { const k = JSON.stringify(value); if (last[what] === k) return true; last[what] = k; return false; };
 
   const nameOf = (i) => room.players[i].name;
   const mine = () => room.seat !== null && v.waiting.includes(room.seat);
@@ -105,7 +113,9 @@ export function mount(root, api) {
 
   // 보내는 동안 다시 그려도 괜찮도록, 성공하면 고르던 것을 비운다.
   async function send(action) {
-    if (await api.act(action)) { reset(); render(); }
+    const ok = await api.act(action);
+    if (ok) { reset(); render(); }
+    return ok;
   }
 
   /* 지도에서 고르기 */
@@ -158,13 +168,14 @@ export function mount(root, api) {
       drawn = true;
     }
     let s = "";
-    for (const [e, seat, kind] of v.roads) s += road(...v.board.edges[e].map(pt), seat, kind);
+    const piece = (key, body) => `<g class="piece" data-k="${key}">${body}</g>`;
+    for (const [e, seat, kind] of v.roads) s += piece(`r${e}`, road(...v.board.edges[e].map(pt), seat, kind));
     const at = (i) => [X(v.board.tiles[i].x), Y(v.board.tiles[i].y)];
-    s += goblin(...at(v.robber));
-    if (v.pirate !== null) s += serpent(...at(v.pirate));
-    for (const h of v.houses) s += house(pt(h.at), h);
-    for (const g of v.guards) s += guard(pt(g.at), g);
-    top.innerHTML = s;
+    for (const h of v.houses) s += piece(`h${h.at}`, house(pt(h.at), h));
+    for (const g of v.guards) s += piece(`g${g.at}`, guard(pt(g.at), g));
+    s += piece("goblin", goblin(...at(v.robber)));
+    if (v.pirate !== null) s += piece("serpent", serpent(...at(v.pirate)));
+    if (!same("top", s)) top.innerHTML = s;
 
     const c = choices();
     let m = "";
@@ -190,6 +201,7 @@ export function mount(root, api) {
 
   /* 사람들 */
   function drawPeople() {
+    if (same("people", [v.seats, room.players, room.seat, me?.score, v.actor, v.over, v.stage, v.gains, v.route_owner, v.army_owner, v.crown])) return;
     people.replaceChildren(...v.seats.map((p, i) => {
       const box = el("div", `person${v.actor === i && !v.over ? " turn" : ""}`);
       box.style.setProperty("--c", SEATS[i]);
@@ -455,6 +467,7 @@ export function mount(root, api) {
 
   /* 손패와 단추 */
   function drawHand() {
+    if (same("hand", [me?.hand, me?.cards, me?.fresh, open?.card, v.over])) return;
     hand.replaceChildren();
     if (!me) return;
     const row = el("div", "cards");
@@ -473,10 +486,18 @@ export function mount(root, api) {
       });
     })));
   }
+  let dial = null;
   function drawActs() {
+    if (dial?.isConnected && !rolling && me && !v.over && mine() && !v.pending && v.stage === "roll") return;
     acts.replaceChildren();
     if (!me || v.over || !mine() || v.pending || v.stage === "setup") return;
-    if (v.stage === "roll") { acts.append(button("주사위 굴리기", "primary wide", () => send({ type: "roll" }))); return; }
+    if (v.stage === "roll") {
+      if (rolling) return;
+      if (calm()) acts.append(button("주사위 굴리기", "primary wide", () => send({ type: "roll" })));
+      // 재미로 고르는 세기일 뿐, 눈은 서버가 고르게 정한다.
+      else if (!dial?.isConnected) acts.append((dial = gauge((power) => send({ type: "roll", power }))));
+      return;
+    }
     const can = me.can;
     const add = (label, cost, on, enabled, fn) => {
       const b = button("", `act${on ? " on" : ""}`, () => { reset(); if (!on) fn(); render(); });
@@ -530,19 +551,160 @@ export function mount(root, api) {
     follow();
   }
 
+  /* 바뀐 것을 움직임으로 보이기 */
+  const center = (e) => { const b = e?.getBoundingClientRect(); return b && [b.left + b.width / 2, b.top + b.height / 2]; };
+  const onScreen = ([x, y]) => { const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()); return [p.x, p.y]; };
+  const seatAt = (s) => center(people.children[s]);
+  // 내 것은 손패로, 남의 것은 그 사람 칸으로
+  const purse = (s, k) => {
+    const i = s === room.seat ? kinds().indexOf(k) : -1;
+    return i < 0 ? people.children[s] : hand.querySelector(".cards")?.children[i];
+  };
+  const pieceOf = (key) => top.querySelector(`[data-k="${key}"]`);
+  const ring = (x, y, r = 46) => {
+    const c = svgEl("circle", { cx: x, cy: y, r, class: "ring" });
+    svg.append(c);
+    c.animate([{ transform: "scale(.3)", opacity: 0.9 }, { transform: "scale(1)", opacity: 0 }], { duration: 560, delay: 230, fill: "both" }).onfinish = () => c.remove();
+  };
+  function flyCards(cards, from, seat, delay = 0) {
+    let i = 0;
+    for (const [k, n] of Object.entries(cards)) for (let j = 0; j < Math.min(n, 5); j++) {
+      const to = purse(seat, k);
+      fx.fly(k, from, center(to), delay + 90 * i++, () => { sfx("coin"); pop(purse(seat, k), 1.12); });
+    }
+    return i ? delay + 90 * i + 450 : 0;
+  }
+  const flyBacks = (n, from, to, delay = 0) => {
+    for (let i = 0; i < Math.min(n, 6); i++) fx.fly(null, from, to, delay + 90 * i);
+    if (n) sfx("card");
+    return n ? 700 : 0;
+  };
+
+  function harvest() {
+    const total = v.dice[0] + v.dice[1], hot = [];
+    v.board.tiles.forEach((t, i) => { if (t.num === total && i !== v.robber) hot.push(t); });
+    for (const t of hot) {
+      const glow = svgEl("polygon", { points: t.v.map((i) => pt(i).join()).join(" "), class: "glow" });
+      svg.append(glow);
+      glow.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }, { opacity: 0 }], { duration: 1300 }).onfinish = () => glow.remove();
+    }
+    const source = { silk: "cotton", brass: "stone", paper: "bamboo" };
+    let wait = 0;
+    v.gains?.forEach((got, s) => {
+      const near = (k) => hot.filter((t) => t.kind === (source[k] ?? k) && v.houses.some((h) => h.seat === s && t.v.includes(h.at)));
+      for (const [k, n] of Object.entries(got)) {
+        const from = near(k);
+        for (let i = 0; i < n && from.length; i++) {
+          const t = from[i % from.length], delay = 250 + 110 * i + 60 * s;
+          fx.fly(k, onScreen([X(t.x), Y(t.y)]), center(purse(s, k)), delay, () => { sfx("coin"); pop(purse(s, k), 1.12); });
+          wait = Math.max(wait, delay + 350);
+        }
+      }
+    });
+    return wait;
+  }
+
+  // 지난 상태와 견주어 달라진 말을 움직인다. 다음 상태를 미룰 시간을 돌려준다.
+  function animate(old) {
+    let wait = 0;
+    const hold = (ms) => { wait = Math.max(wait, ms); };
+    const had = new Map(old.roads.map(([e, s, k]) => [e, [s, k]])), has = new Set(v.roads.map(([e]) => e));
+    const gone = old.roads.filter(([e, , k]) => k === "ship" && !has.has(e));
+    for (const [e, s, k] of v.roads) {
+      if (had.has(e)) continue;
+      const g = pieceOf(`r${e}`), to = mid(e), from = gone.find((x) => x[1] === s);
+      if (k === "ship" && from) { const p = mid(from[0]); slide(g, p[0] - to[0], p[1] - to[1]); } else { drop(g); ring(...to, 34); }
+      fx.later(270, () => sfx("place", 0.2));
+      hold(250);
+    }
+    for (const h of v.houses) {
+      const o = old.houses.find((x) => x.at === h.at), g = pieceOf(`h${h.at}`);
+      if (!o || o.city !== h.city) { drop(g); ring(...pt(h.at), h.city ? 70 : 50); hold(350); fx.later(270, () => sfx("place", h.city ? 1 : 0.6)); } else if (o.wall !== h.wall || o.crown !== h.crown) { pop(g, 1.6); sfx("good"); ring(...pt(h.at), 60); hold(300); }
+    }
+    const left = old.guards.filter((o) => !v.guards.some((g) => g.at === o.at && g.seat === o.seat));
+    for (const g of v.guards) {
+      const o = old.guards.find((x) => x.at === g.at && x.seat === g.seat), e = pieceOf(`g${g.at}`), to = pt(g.at);
+      if (o) { if (o.level !== g.level || (g.on && !o.on)) { pop(e, 1.7); sfx("pick"); } continue; }
+      const from = left.find((x) => x.seat === g.seat && x.level === g.level);
+      if (from) { const p = pt(from.at); slide(e, p[0] - to[0], p[1] - to[1], 14); } else { drop(e); ring(...to, 40); }
+      hold(300);
+    }
+    for (const [key, was, now] of [["goblin", old.robber, v.robber], ["serpent", old.pirate, v.pirate]]) {
+      if (was === now) continue;
+      const a = v.board.tiles[was], b = v.board.tiles[now];
+      slide(pieceOf(key), X(a.x) - X(b.x), Y(a.y) - Y(b.y), key === "goblin" ? 60 : 0);
+      fx.later(600, () => { shake(svg, 0.5); buzz(40); sfx("slam", 0.6); });
+      hold(750);
+    }
+    if (v.rolls !== old.rolls) hold(harvest());
+
+    const seen = old.shows.at(-1)?.id ?? 0, middle = center(stage);
+    for (const x of v.shows) {
+      if (x.id <= seen) continue;
+      if (x.kind === "take") hold(flyCards(x.cards, middle, x.to));
+      if (x.kind === "drop") hold(flyBacks(x.n, seatAt(x.seat), middle));
+      if (x.kind === "steal") {
+        hold(flyBacks(x.n, seatAt(x.target), seatAt(x.to), wait));
+        if (x.target === room.seat) { shake(hand, 0.6); buzz([30, 40, 30]); sfx("bad"); }
+      }
+      if (x.kind === "bank") { flyBacks(sum(x.give), seatAt(x.seat), middle); hold(flyCards(x.get, middle, x.seat, 250)); }
+      if (x.kind === "trade") { hold(flyCards(x.give, seatAt(x.seat), x.target)); hold(flyCards(x.get, seatAt(x.target), x.seat)); }
+      if (x.kind === "card") { fx.banner(CARDS[x.card][0], `${nameOf(x.seat)}님이 펼쳤어요`, "scrolled"); sfx("flip"); buzz(20); hold(900); }
+      if (x.kind === "raid") {
+        fx.banner("도적떼 침입!", `도적 ${x.foes} : 장수 ${x.power} · ${x.held ? "막아 냈어요!" : "막지 못했어요…"}`, x.held ? "held" : "lost", 2000);
+        shake(stage, 1); sfx("drum", 0.8); fx.later(1100, () => sfx(x.held ? "good" : "bad")); buzz([60, 60, 60, 60, 120]); hold(2100);
+      }
+    }
+
+    v.seats.forEach((p, s) => { if (p.score > old.seats[s].score) pop(people.children[s]?.querySelector(".score"), 1.9); });
+    const who = (s, title) => { fx.banner(title, `${nameOf(s)}님 +2점`, "honored", 1300); sfx("good"); hold(1100); };
+    if (v.route_owner !== null && v.route_owner !== old.route_owner) who(v.route_owner, "가장 긴 길!");
+    if (v.army_owner !== null && v.army_owner !== old.army_owner) who(v.army_owner, "장승 으뜸!");
+    for (const t in TRACK) if (v.crown[t] !== null && v.crown[t] !== old.crown[t]) who(v.crown[t], `${TRACK[t]} 명소!`);
+
+    if (v.over && !old.over) {
+      const w = room.winners[0];
+      fx.banner(`${v.seats[w].score}점 달성!`, `${nameOf(w)}님`, "honored", 1300);
+      sfx("slam", 1);
+      hold(1400);
+    } else if (v.actor === room.seat && v.actor !== old.actor) {
+      fx.later(wait, () => fx.banner("내 차례!", v.partner ? "맞은편 차례예요" : "", "mineturn", 750));
+      fx.later(wait, () => sfx("turn"));
+      buzz([25, 60, 25]);
+    }
+    return wait;
+  }
+
+  function apply(view, nextRoom) {
+    const key = (x) => x && JSON.stringify([x.stage, x.setup_at, x.actor, x.partner, x.pending?.kind, x.pending?.left]);
+    // 국면이 바뀌면 고르던 것을 비운다. 남이 제안에 답했을 때는 그대로 둔다.
+    if (key(v) !== key(view)) reset();
+    v = view;
+    room = nextRoom;
+    me = view.me;
+    if (open?.counter && open.counter !== v.offer?.id) reset();
+    const c = choices();
+    if (spot !== null && !c?.list.includes(spot)) spot = null;
+    if (me && (open === "trade" || open?.counter)) for (const k in picks) picks[k] = Math.min(picks[k], me.hand[k]);
+    render();
+  }
+
   return {
     update(view, nextRoom) {
-      const key = (x) => x && JSON.stringify([x.stage, x.setup_at, x.actor, x.partner, x.pending?.kind, x.pending?.left]);
-      // 국면이 바뀌면 고르던 것을 비운다. 남이 제안에 답했을 때는 그대로 둔다.
-      if (key(v) !== key(view)) reset();
-      v = view;
-      room = nextRoom;
-      me = view.me;
-      if (open?.counter && open.counter !== v.offer?.id) reset();
-      const c = choices();
-      if (spot !== null && !c?.list.includes(spot)) spot = null;
-      if (me && (open === "trade" || open?.counter)) for (const k in picks) picks[k] = Math.min(picks[k], me.hand[k]);
-      render();
+      rolling?.();
+      const old = v;
+      if (!old || document.hidden || calm()) { apply(view, nextRoom); return 0; }
+      if (view.rolls === old.rolls) { apply(view, nextRoom); return animate(old); }
+      // 숫자가 나온 뒤에야 재료와 다음 할 일을 보여 준다.
+      const total = view.dice[0] + view.dice[1];
+      const time = fx.dice(view.dice, view.power, total === 7 ? "도깨비가 들썩여요!" : `${nameOf(old.actor)}님이 던졌어요`);
+      rolling = () => { rolling = null; apply(view, nextRoom); return animate(old); };
+      acts.replaceChildren();
+      let extra = 700;
+      if (view.shows.some((x) => x.kind === "raid" && x.id > (old.shows.at(-1)?.id ?? 0))) extra = 2100;
+      fx.later(time, () => rolling?.());
+      return time + extra;
     },
+    destroy() { rolling = null; fx.stop(); },
   };
 }
