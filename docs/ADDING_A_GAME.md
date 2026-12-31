@@ -51,6 +51,26 @@ export function mount(root, api) {            // 판마다 한 번
 - 이름은 꼭 `el`이나 `textContent`로 넣습니다. 휴대폰 폭 375px에서 가로로 넘치지 않아야 합니다
 - 색은 `style.css`의 `--felt --deep --line --text --soft --gold --red`를 쓸 수 있습니다
 
+## 움직임과 소리
+
+`import { fly, shake, pop, flip, burst, sfx, buzz, wait, calm } from "/static/fx.js";`
+
+| 함수 | 쓰임 |
+| --- | --- |
+| `await fly(node, from, to, {ms, arc, spin, hide, scope, wrap})` | 복사본이 from에서 to로 날아갑니다. 화면을 다시 그려도 끊기지 않습니다. 다시 그리기 전 위치는 `getBoundingClientRect()`로 받아 두세요 |
+| `shake(node, power)`, `pop(node)` | 부딪힘, 숫자가 바뀐 곳 강조 |
+| `await flip(node, swap)` | 뒤집기. 옆면이 될 때 `swap()`에서 내용을 바꿉니다 |
+| `burst(node, {colors, count})` | 조각이 튑니다 |
+| `sfx(이름, power)` | `tap pick whoosh card flip place slam coin dice tick turn good bad start win lose` |
+| `buzz(ms)` | 진동 (안드로이드만) |
+
+- 시작 화면, 이긴 사람의 색종이와 승패 소리는 공통 화면이 냅니다. 게임에서 따로 넣지 않습니다
+- `update`가 돌려준 시간이 지난 뒤에 다음 상태와 끝난 화면(색종이, "한 판 더")이 나옵니다. 연출이 끝나는 시간을 돌려주세요
+- 새로고침하거나 다시 들어온 첫 `update`에서는 연출 없이 바로 그립니다. 연출 중에 상태가 여러 개 쌓이면 마지막 것만 오므로, 중간 단계를 건너뛰어도 맞게 그려져야 합니다
+- 결과를 미리 흘리지 않게, 연출이 끝난 뒤에 점수와 글을 바꿉니다
+- 내 차례의 조작은 막지 않습니다. 매번 나오는 연출은 0.5초 안팎, 승부가 갈리는 순간은 3초 안쪽으로 합니다
+- `calm()`이 참이면(동작 줄이기) `fly`, `shake` 등은 바로 끝납니다
+
 ## 확인과 배포
 
 ```
