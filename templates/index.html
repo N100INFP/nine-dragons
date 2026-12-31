@@ -1,72 +1,60 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>구룡투 Online</title>
-    <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
-    <style>
-        body { font-family: sans-serif; text-align: center; background: #2c3e50; color: white; margin: 0; padding: 10px; }
-        .score-board { display: flex; justify-content: space-around; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 10px; }
-        .tile-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px auto; max-width: 300px; }
-        .tile { height: 80px; background: #ecf0f1; color: #2c3e50; font-size: 2rem; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        .tile:disabled { background: #7f8c8d; color: #bdc3c7; cursor: not-allowed; }
-        #status { font-size: 1.2rem; color: #f1c40f; height: 50px; margin: 15px 0; }
-        .chat-area { background: white; color: black; height: 150px; overflow-y: auto; border-radius: 5px; margin-top: 20px; text-align: left; padding: 10px; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143a34">
+<meta property="og:title" content="아홉 용 한 판 하자!">
+<meta property="og:description" content="링크를 누르고 이름만 적으면 바로 시작해요.">
+<title>아홉 용</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <h1>NINE DRAGONS</h1>
-    <div class="score-board" id="score-display">플레이어 대기 중...</div>
-    <div id="status">닉네임을 입력하세요!</div>
-    
-    <div class="tile-container" id="tiles">
-        <script>
-            for(let i=1; i<=9; i++) {
-                document.write(`<button class="tile" id="t${i}" onclick="pick(${i})">${i}</button>`);
-            }
-        </script>
-    </div>
+<main id="home" hidden>
+  <div class="crest" aria-hidden="true"><i class="tile white">龍</i><i class="tile black">龍</i></div>
+  <h1>아홉 용</h1>
+  <p class="lead">1부터 9까지, 한 장씩 아홉 번의 눈치 싸움</p>
+  <form id="enter">
+    <label>이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 엄마" required></label>
+    <label id="codeRow">방 번호<input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="받은 번호 4자리"></label>
+    <p id="notice" role="alert"></p>
+    <button class="primary" id="join">들어가기</button>
+    <button type="button" class="plain" id="create">새 방 만들기</button>
+  </form>
+  <button type="button" class="link" data-rules>놀이 방법</button>
+</main>
 
-    <div class="chat-area" id="chat"></div>
-    <input type="text" id="msg" style="width:70%" onkeypress="if(event.keyCode==13) sendMsg()">
-    <button onclick="sendMsg()">전송</button>
+<main id="room" hidden>
+  <header>
+    <strong id="roomCode"></strong>
+    <button class="plain small" id="invite">초대하기</button>
+    <button class="plain small" data-rules>놀이 방법</button>
+    <button class="plain small" id="leave">나가기</button>
+  </header>
+  <p id="offline" role="status" hidden>연결이 끊겨 다시 잇는 중이에요…</p>
+  <section class="player" id="them"></section>
+  <section id="arena"><div id="duel"></div><p id="status" aria-live="polite"></p><div id="actions"></div></section>
+  <ol id="history" aria-label="지난 라운드"></ol>
+  <section class="player" id="me"></section>
+  <section id="hand"></section>
+  <p id="watchers"></p>
+</main>
 
-    <script>
-        const socket = io();
-        let name = "";
-
-        socket.on('connect', () => {
-            name = prompt("닉네임:");
-            socket.emit('join', {name: name});
-        });
-
-        function pick(n) {
-            socket.emit('choice', {pick: n});
-            document.getElementById(`t${n}`).disabled = true;
-            document.getElementById('status').innerText = n + "번 제출! 상대 대기 중...";
-        }
-
-        socket.on('opponent_ready', () => {
-            document.getElementById('status').innerText = "상대방이 타일을 제출했습니다!";
-        });
-
-        socket.on('round_result', (data) => {
-            document.getElementById('status').innerHTML = `결과: ${data.winner}<br>${data.p1_name}(${data.p1_pick}) vs ${data.p2_name}(${data.p2_pick})`;
-            let scoreTxt = "";
-            for(let p in data.scores) scoreTxt += `${p}: ${data.scores[p]}점  `;
-            document.getElementById('score-display').innerText = scoreTxt;
-        });
-
-        function sendMsg() {
-            const m = document.getElementById('msg');
-            socket.emit('message', {msg: m.value});
-            m.value = "";
-        }
-
-        socket.on('new_message', (d) => {
-            document.getElementById('chat').innerHTML += `<div><b>${d.name}:</b> ${d.msg}</div>`;
-            document.getElementById('chat').scrollTop = 9999;
-        });
-    </script>
+<dialog id="rules">
+  <h2>놀이 방법</h2>
+  <ul>
+    <li>두 사람이 1부터 9까지 타일을 한 장씩 갖고 시작해요. <b>홀수는 흰색, 짝수는 검은색</b>이에요.</li>
+    <li>선이 먼저 한 장을 내면 상대에게는 <b>색깔만</b> 보여요. 상대도 한 장을 내요.</li>
+    <li>큰 숫자가 이겨요. 단, <b>1은 9를 이겨요.</b></li>
+    <li>누가 이겼는지만 알려 주고, 낸 숫자는 판이 끝날 때까지 비밀이에요.</li>
+    <li>이긴 사람이 다음 라운드의 선이 돼요. 비기면 점수 없이 선이 그대로예요.</li>
+    <li>아홉 라운드 동안 더 많이 이기면 승리! 뒤집을 수 없게 되면 바로 끝나요.</li>
+    <li>세 번째 사람부터는 관전할 수 있어요.</li>
+  </ul>
+  <form method="dialog"><button class="primary">알겠어요</button></form>
+</dialog>
+<script src="/static/socket.io.min.js"></script>
+<script src="/static/app.js"></script>
 </body>
 </html>
