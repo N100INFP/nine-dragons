@@ -42,6 +42,6 @@ def catalog():
             result.append({
                 "id": id, "ready": True, "title": g.title, "based_on": g.based_on,
                 "summary": g.summary, "min": g.min_players, "max": g.max_players,
-                "options": g.options,
+                "options": g.options, "bots": g.has_bots(),
             })
     return result
