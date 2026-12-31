@@ -1,6 +1,7 @@
 """등록된 모든 게임이 공통 약속을 지키는지 확인한다. 새 게임도 자동으로 검사된다."""
 import copy
 import json
+import pickle
 import random
 from pathlib import Path
 
@@ -30,6 +31,7 @@ def test_contract(id):
         assert not g.over
         for seat in [None, *range(players)]:
             json.dumps(g.view(seat), allow_nan=False)
+        assert pickle.loads(pickle.dumps(g)).view(0) == g.view(0)  # 배포해도 판이 이어지는지
         for junk in ({}, {"type": None}, {"type": "없는 행동"}, {"type": ["x"]}):
             for seat in range(players):
                 with pytest.raises(Illegal):

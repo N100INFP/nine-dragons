@@ -1,4 +1,5 @@
 """허풍 벌레 규칙."""
+from ._cockroach_bot import choose
 from .base import BaseGame, Illegal
 
 KINDS = ("roach", "bat", "fly", "toad", "rat", "scorpion", "spider", "stinkbug")
@@ -37,8 +38,14 @@ class Game(BaseGame):
         self.seen = set()
         self.last = None  # 직전에 뒤집힌 카드
         self.count = 0  # 뒤집힌 횟수
+        # 자리별로 지금까지 들통난 [참말, 거짓말] 수. 모두가 본 정보다.
+        self.habits = [[0, 0] for _ in range(self.players)]
         self.loser = None
         self.reason = None  # "set" | "empty"
+
+    def __setstate__(self, state):
+        # NPC가 생기기 전에 맡겨 둔 판도 이어지게 한다.
+        self.__dict__.update({"habits": [[0, 0] for _ in range(state["players"])], **state})
 
     def targets(self):
         """지금 차례인 사람이 카드를 내밀 수 있는 자리들."""
@@ -91,6 +98,8 @@ class Game(BaseGame):
         right = (step["claim"] == self.card) == truth
         taker = step["from"] if right else seat
         self.table[taker][self.card] += 1
+        for t in self.trail:
+            self.habits[t["from"]][t["claim"] != self.card] += 1
         self.count += 1
         self.last = {
             "no": self.count, "kind": self.card, "claim": step["claim"], "from": step["from"],
@@ -127,7 +136,15 @@ class Game(BaseGame):
             "targets": self.targets() if mine else [],
             "canPeek": mine and self.can_peek(),
             "last": self.last,
+            "habits": self.habits,
             "over": self.over,
             "loser": self.loser,
             "reason": self.reason,
         }
+
+    def bot(self, seat, level, rng, waited):
+        return choose(self.view(seat), seat, level, rng)
+
+    def bot_delay(self):
+        # game.js의 연출 시간(뒤집기 3.2초, 내밀기 1초)보다 넉넉히 둔다.
+        return 4.3 if self.phase == "offer" and self.last else 2.2
