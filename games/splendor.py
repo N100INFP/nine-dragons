@@ -202,7 +202,8 @@ class Game(BaseGame):
         gift = self.full_moon() and self.supply[MOON] > 0
         if gift:
             self._take(seat, MOON)
-        self._done(seat, {"type": "open", "card": card, "moon": gift})
+        self._done(seat, {"type": "open", "card": card, "moon": gift, "pay": pay,
+                          "kept": shelf is None})
 
     def _return(self, seat, goods):
         mine = self.shops[seat]["goods"]
@@ -214,6 +215,7 @@ class Game(BaseGame):
             mine[g] -= 1
             self.supply[g] += 1
         self.returning = False
+        self.log.append({"seat": seat, "round": self.round, "type": "return", "goods": goods})
         self._finish(seat)
 
     def _done(self, seat, entry):
@@ -257,6 +259,7 @@ class Game(BaseGame):
             }
 
         mine = seat is not None and not self.over
+        recent = self.log[-6:]
         return {
             "turn": self.turn, "first": self.first, "round": self.round,
             "fullMoon": self.full_moon(), "moonIn": -self.round % FULL_MOON,
@@ -268,7 +271,8 @@ class Game(BaseGame):
             "prices": {c: self.price(seat, c) for c in self.buyable(seat)} if mine else {},
             "returning": self.held(self.turn) - HOLD if self.returning else 0,
             "stuck": mine and seat == self.turn and not self.returning and self.stuck(seat),
-            "log": [{**e, "card": CARDS[e["card"]]["name"] if e.get("card") else None}
-                    for e in self.log[-6:]],
+            "log": [{**e, "n": len(self.log) - len(recent) + i, "id": e.get("card"),
+                     "card": CARDS[e["card"]]["name"] if e.get("card") else None}
+                    for i, e in enumerate(recent)],
             "over": self.over, "winners": self.winners,
         }
