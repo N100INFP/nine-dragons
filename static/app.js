@@ -1,5 +1,6 @@
 // 공통 화면: 게임 목록, 방, 대기실, 재접속. 게임 화면은 static/games/<id>/game.js가 그린다.
 import { el, button } from "./ui.js";
+import { sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -27,6 +28,7 @@ let state = null;      // 지금 그린 상태
 let latest = null;     // 아직 그리지 않은 최신 상태
 let holdTimer = 0;     // 게임이 결과를 보여 주려고 다음 상태를 미루는 중
 let loading = false;
+let concluding = false; // 마지막 연출이 끝나면 승패를 알린다
 let mounted = null;    // {key, id, module, instance, css}
 
 /* 첫 화면 */
@@ -45,6 +47,7 @@ $("games").append(...catalog.map((g) => gameCard(g, () => enter({ game: g.id }))
 function showHome(message = "", linked = false) {
   inRoom = state = latest = request = null;
   clearTimeout(holdTimer); holdTimer = 0;
+  concluding = false;
   unmount();
   $("room").hidden = true;
   $("home").hidden = false;
@@ -122,14 +125,37 @@ function pump() {
   const s = latest, key = `${s.code}/${s.serial}`;
   if (s.phase === "lobby") unmount();
   else if (mounted?.key !== key) { load(s.game_id, key); return; }
+  const before = state?.code === s.code ? state : null;
   latest = null;
   state = s;
-  drawRoom();
+  concluding = before?.phase === "playing" && s.phase === "over";
+  if (before && s.phase === "playing" && before.serial !== s.serial) splash(infoOf(s.game_id).title);
+  drawRoom(before);
   if (!mounted) return;
   const hold = mounted.instance.update(s.game, {
     seat: s.seat, players: s.players, phase: s.phase, winners: s.winners, options: s.options,
   });
-  if (hold > 0) holdTimer = setTimeout(() => { holdTimer = 0; pump(); }, hold);
+  if (hold > 0) holdTimer = setTimeout(() => { holdTimer = 0; conclude(); pump(); }, hold);
+  else conclude();
+}
+// 판이 끝나는 순간. 게임이 update로 돌려준 시간만큼 마지막 연출을 보여 준 뒤에 온다.
+function conclude() {
+  if (!concluding) return;
+  concluding = false;
+  drawAfter();
+  const { seat, winners } = state;
+  if (!winners.length) sfx("tap");
+  else if (seat === null || winners.includes(seat)) { confetti(); sfx("win"); buzz([40, 60, 40, 60, 120]); }
+  else sfx("lose");
+}
+function splash(title) {
+  sfx("start");
+  buzz(40);
+  if (calm()) return;
+  const box = el("div", "splash", el("b", "", title), el("span", "", "시작!"));
+  box.setAttribute("aria-hidden", "true");
+  document.body.append(box);
+  setTimeout(() => box.remove(), 1200);
 }
 async function load(id, key) {
   loading = true;
@@ -165,18 +191,21 @@ function unmount() {
 }
 
 /* 방 */
-function drawRoom() {
+function drawRoom(before) {
   const { phase, seat, players, watchers, code } = state;
   $("roomCode").textContent = `방 ${code}`;
   $("watchers").textContent = watchers.length ? `관전: ${watchers.join(", ")}` : "";
   $("lobby").hidden = phase !== "lobby";
   $("game").hidden = phase === "lobby";
-  if (phase === "lobby") drawLobby();
+  if (phase === "lobby") drawLobby(before);
   drawAbsent();
-
+  drawAfter();
+}
+function drawAfter() {
+  const { phase, seat, players } = state;
   const after = $("after");
   after.replaceChildren();
-  if (phase === "over" && seat !== null) {
+  if (phase === "over" && seat !== null && !concluding) {
     if (players[seat].ready) {
       const waiting = players.filter((p) => !p.ready).map((p) => p.name);
       after.append(el("p", "", `${waiting.join(", ")}님을 기다리는 중…`));
@@ -198,7 +227,7 @@ function drawAbsent() {
     box.append(row);
   });
 }
-function drawLobby() {
+function drawLobby(before) {
   const { game_id, players, seat, range: [low, high], options } = state;
   const g = infoOf(game_id), box = $("lobby");
   const wasOpen = box.querySelector("details")?.open;
@@ -213,6 +242,10 @@ function drawLobby() {
     list.append(row);
   }
   box.append(list);
+  // 새로 들어온 사람의 자리를 튀게 한다
+  const had = before?.phase === "lobby" ? before.players.length : players.length;
+  if (players.length > had) { sfx("good"); buzz(20); }
+  for (let i = had; i < players.length; i++) pop(list.children[i], 1.06);
 
   for (const o of g.options) {
     const row = el("label", "option", el("span", "", o.label));
@@ -234,7 +267,7 @@ function drawLobby() {
   if (seat === null) {
     if (players.length < high) actions.append(button("자리에 앉기", "primary", () => send("sit")));
   } else {
-    if (enough) actions.append(button("시작하기", "primary", () => send("start")));
+    if (enough) actions.append(button("시작하기", "primary glow", () => send("start")));
     else box.append(el("p", "", `${low - players.length}명 더 들어오면 시작할 수 있어요.`));
   }
   actions.append(button("초대하기", enough ? "plain" : "primary", invite));
@@ -286,6 +319,18 @@ $("exitMenu").onclose = () => {
   if ($("exitMenu").returnValue === "leave") leave();
   if ($("exitMenu").returnValue === "lobby") send("lobby");
 };
+
+const drawSound = () => {
+  $("sound").classList.toggle("off", isMuted());
+  $("sound").setAttribute("aria-pressed", !isMuted());
+};
+$("sound").onclick = () => { setMuted(!isMuted()); drawSound(); sfx("good"); };
+drawSound();
+// 공통 화면의 단추 소리. 게임 안의 소리는 게임이 낸다.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b && b.id !== "sound" && !b.closest("#game")) sfx("tap");
+});
 
 /* 시작 */
 $("name").value = store.get("name") ?? "";

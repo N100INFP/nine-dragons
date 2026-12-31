@@ -10,6 +10,8 @@ body { margin: 0; min-height: 100dvh; }
 h1, h2, p, ul, ol { margin: 0; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; border-radius: 10px; min-height: 44px; touch-action: manipulation; }
+button:not(:disabled):active { scale: .95; }
+button { transition: scale .1s; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .primary { background: var(--gold); color: #2a1c00; font-weight: 700; padding: 12px 20px; }
@@ -73,4 +75,22 @@ dialog ul { padding-left: 20px; margin: 14px 0 20px; display: grid; gap: 9px; li
 dialog form { display: grid; gap: 8px; }
 dialog p { margin: 10px 0 18px; line-height: 1.5; }
 dialog .plain { border-color: #bdb29a; }
+#sound { display: inline-grid; place-items: center; }
+#sound:not(.off) .mute, #sound.off .on { display: none; }
+.games li { animation: rise .4s cubic-bezier(.2,.9,.3,1.1) backwards; }
+.games li:nth-child(2) { animation-delay: .07s; }
+.games li:nth-child(3) { animation-delay: .14s; }
+.games li:nth-child(n+4) { animation-delay: .21s; }
+#lobby .games li { animation: none; }
+.glow { animation: glow 1.4s ease-in-out infinite; }
+dialog[open] { animation: rise .22s ease-out; }
+#toast { animation: fade .2s; }
+.splash { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: grid; place-content: center; justify-items: center; background: #0e2b27e6; animation: splash 1.2s ease both; }
+.splash b { font-size: 44px; animation: stamp .45s cubic-bezier(.2,1.6,.4,1) both; }
+.splash span { font-size: 24px; color: var(--gold); font-weight: 700; animation: stamp .4s .35s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes rise { from { transform: translateY(18px); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes glow { 50% { box-shadow: 0 0 0 7px #f0b84a33; } }
+@keyframes stamp { from { transform: scale(2.2); opacity: 0; } }
+@keyframes splash { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
