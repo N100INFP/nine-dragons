@@ -175,6 +175,8 @@ const SOUNDS = {
   coin: () => { tone(1180, { dur: 0.09, vol: 0.09, type: "triangle" }); tone(1570, { at: 0.06, dur: 0.2, vol: 0.09, type: "triangle" }); },
   dice: () => { for (let i = 0; i < 3; i++) noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.035, vol: 0.22, freq: 1500 + Math.random() * 1500, q: 3 }); },
   tick: (p) => tone(260 + p * 260, { dur: 0.045, vol: 0.1, type: "square" }),
+  // 두구두구. power 1이면 약 1.4초, 0.5면 0.7초
+  drum: (p) => { const n = Math.max(3, Math.round(p * 20)); for (let i = 0; i < n; i++) tone(120, { at: i * 0.07, dur: 0.08, vol: 0.08 + (0.2 * i) / n, to: 70 }); },
   turn: () => { tone(523, { dur: 0.14, vol: 0.1 }); tone(784, { at: 0.11, dur: 0.24, vol: 0.1 }); },
   good: () => { tone(523, { dur: 0.13, vol: 0.12, type: "triangle" }); tone(659, { at: 0.08, dur: 0.13, vol: 0.12, type: "triangle" }); tone(880, { at: 0.16, dur: 0.26, vol: 0.12, type: "triangle" }); },
   bad: () => { tone(300, { dur: 0.2, vol: 0.12, type: "triangle", to: 220 }); tone(210, { at: 0.16, dur: 0.34, vol: 0.12, type: "triangle", to: 130 }); },

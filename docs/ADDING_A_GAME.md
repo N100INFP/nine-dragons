@@ -61,7 +61,7 @@ export function mount(root, api) {            // 판마다 한 번
 | `shake(node, power)`, `pop(node)` | 부딪힘, 숫자가 바뀐 곳 강조 |
 | `await flip(node, swap)` | 뒤집기. 옆면이 될 때 `swap()`에서 내용을 바꿉니다 |
 | `burst(node, {colors, count})` | 조각이 튑니다 |
-| `sfx(이름, power)` | `tap pick whoosh card flip place slam coin dice tick turn good bad start win lose` |
+| `sfx(이름, power)` | `tap pick whoosh card flip place slam coin dice tick drum turn good bad start win lose` |
 | `buzz(ms)` | 진동 (안드로이드만) |
 
 - 시작 화면, 이긴 사람의 색종이와 승패 소리는 공통 화면이 냅니다. 게임에서 따로 넣지 않습니다
