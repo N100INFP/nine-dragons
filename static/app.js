@@ -1,6 +1,7 @@
 // 공통 화면: 게임 목록, 방, 대기실, 재접속. 게임 화면은 static/games/<id>/game.js가 그린다.
 import { el, button } from "./ui.js";
 import { wait, sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
+import { setupTalk } from "./talk.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -48,6 +49,7 @@ function showHome(message = "", linked = false) {
   inRoom = state = latest = request = null;
   clearTimeout(holdTimer); holdTimer = 0;
   concluding = false;
+  talk.reset();
   unmount();
   $("room").hidden = true;
   $("home").hidden = false;
@@ -119,6 +121,8 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
 }
+
+const talk = setupTalk(socket, (data) => send("talk", data));
 
 /* 상태를 순서대로 그리기 */
 function pump() {

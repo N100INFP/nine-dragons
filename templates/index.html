@@ -9,6 +9,7 @@
 <title>우리집 보드게임</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/talk.css">
 <script type="application/json" id="catalog">{{ catalog|tojson }}</script>
 </head>
 <body>
@@ -34,6 +35,7 @@
     <button class="plain small" id="invite">초대</button>
     <button class="plain small" id="showRules">방법</button>
     <button class="plain small" id="sound" aria-label="소리"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.500 8.500q3.500 3.500 0 7M19 6q6 6 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <button class="plain small" id="talkOpen" aria-label="채팅과 감정표현" aria-expanded="false" aria-controls="talk"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500c5 0 9 3.400 9 7.700s-4 7.700-9 7.700q-1.500 0-2.900-.4L4.500 20.500l1-3.800C4 15.300 3 13.400 3 11.200c0-4.300 4-7.700 9-7.700z"/><path d="M9 9.500v.1M15 9.500v.1M8.500 12.700q3.500 3 7 0"/></svg></button>
     <button class="plain small" id="exit">나가기</button>
   </header>
   <p id="offline" role="status" hidden>연결이 끊겨 다시 잇는 중이에요…</p>
@@ -43,6 +45,18 @@
   <div id="after"></div>
   <p id="watchers"></p>
 </main>
+
+<div id="talkShade" hidden></div>
+<section id="talk" aria-label="채팅과 감정표현" hidden>
+  <div class="talk-emotes" id="talkEmotes"></div>
+  <ul id="talkLog" aria-live="polite"></ul>
+  <div class="talk-quick" id="talkQuick"></div>
+  <form id="talkForm">
+    <input id="talkText" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="하고 싶은 말" aria-label="채팅">
+    <button class="primary">보내기</button>
+  </form>
+</section>
+<div id="talkPops" aria-hidden="true"></div>
 
 <dialog id="rules">
   <h2>놀이 방법</h2>
