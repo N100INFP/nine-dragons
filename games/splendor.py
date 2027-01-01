@@ -1,7 +1,7 @@
 """달빛 찻집 규칙. 네트워크와 무관한 순수 게임 로직.
 
 재료를 모아 메뉴를 열고, 열어 둔 메뉴가 다음 메뉴의 재료를 아껴 준다.
-이름, 카드 구성, 점수, 손님, 보름달 규칙은 모두 이 게임을 위해 새로 만든 것이다.
+진행 규칙은 스플렌더 방식을 따르고, 이름, 그림, 카드의 비용과 점수, 손님은 새로 만든 것이다.
 """
 from .base import BaseGame, Illegal
 
@@ -12,8 +12,7 @@ HOLD = 10  # 차례를 마칠 때 가질 수 있는 재료 수
 KEEP = 3  # 찜할 수 있는 메뉴 수
 OPEN = 4  # 선반마다 펼쳐 두는 메뉴 수
 MOONS = 5
-FULL_MOON = 4  # 네 라운드마다 보름달이 뜬다
-SUPPLY = {2: 4, 3: 5, 4: 6}
+SUPPLY = {2: 4, 3: 5, 4: 7}
 
 # (점수, 메뉴가 아껴 주는 재료부터 GOODS 순서로 돌아가며 드는 재료 수)
 RECIPES = (
@@ -68,6 +67,8 @@ class Game(BaseGame):
     min_players = 2
     max_players = 4
 
+    choosing = False  # 손님을 고르는 중. 예전에 맡겨 둔 판에는 없는 값이라 여기에 기본값을 둔다
+
     def setup(self):
         self.first = self.turn = self.rng.randrange(self.players)
         self.round = 1
@@ -83,9 +84,6 @@ class Game(BaseGame):
         self.log = []
 
     # 계산
-    def full_moon(self):
-        return self.round % FULL_MOON == 0
-
     def discount(self, seat, good):
         return sum(CARDS[c]["good"] == good for c in self.shops[seat]["menus"])
 
@@ -124,6 +122,8 @@ class Game(BaseGame):
             if kind != "return":
                 raise Illegal("먼저 넘친 재료를 돌려놓아 주세요.")
             self._return(seat, action.get("goods"))
+        elif self.choosing:
+            self._welcome(seat, action.get("guest"))
         elif kind == "gather":
             self._gather(seat, action.get("goods"))
         elif kind == "keep":
@@ -145,6 +145,8 @@ class Game(BaseGame):
             raise Illegal("서로 다른 재료 3개까지, 또는 같은 재료 2개를 골라 주세요.")
         elif not all(self.supply[g] for g in goods):
             raise Illegal("남아 있지 않은 재료예요.")
+        elif len(goods) < min(3, sum(self.supply[g] > 0 for g in GOODS)):
+            raise Illegal("서로 다른 재료 3개를 골라 주세요.")
         for g in goods:
             self._take(seat, g)
         self._done(seat, {"type": "gather", "goods": goods})
@@ -199,10 +201,7 @@ class Game(BaseGame):
         else:
             self._refill(shelf, card)
         p["menus"].append(card)
-        gift = self.full_moon() and self.supply[MOON] > 0
-        if gift:
-            self._take(seat, MOON)
-        self._done(seat, {"type": "open", "card": card, "moon": gift, "pay": pay,
+        self._done(seat, {"type": "open", "card": card, "pay": pay,
                           "kept": shelf is None})
 
     def _return(self, seat, goods):
@@ -226,13 +225,30 @@ class Game(BaseGame):
             self._finish(seat)
 
     def _finish(self, seat):
-        for guest in self.guests:  # 한 차례에 손님은 한 명만 온다
-            if all(self.discount(seat, g) >= n for g, n in guest["needs"].items()):
-                self.guests.remove(guest)
-                self.shops[seat]["guests"].append(guest)
-                self.log.append({"seat": seat, "round": self.round, "type": "guest",
-                                 "name": guest["name"]})
-                break
+        """한 차례에 손님은 한 명만 온다. 여럿이 올 수 있으면 차례인 사람이 고른다."""
+        ready = self.visitors(seat)
+        if len(ready) > 1:
+            self.choosing = True
+        elif ready:
+            self._welcome(seat, ready[0]["name"])
+        else:
+            self._next(seat)
+
+    def visitors(self, seat):
+        return [guest for guest in self.guests
+                if all(self.discount(seat, g) >= n for g, n in guest["needs"].items())]
+
+    def _welcome(self, seat, name):
+        guest = next((g for g in self.visitors(seat) if g["name"] == name), None)
+        if guest is None:
+            raise Illegal("맞이할 손님을 골라 주세요.")
+        self.choosing = False
+        self.guests.remove(guest)
+        self.shops[seat]["guests"].append(guest)
+        self.log.append({"seat": seat, "round": self.round, "type": "guest", "name": guest["name"]})
+        self._next(seat)
+
+    def _next(self, seat):
         self.turn = (seat + 1) % self.players
         if self.turn == self.first:  # 모두 같은 횟수만큼 차례를 가진 뒤에 끝난다
             if any(self.points(s) >= GOAL for s in range(self.players)):
@@ -256,8 +272,6 @@ class Game(BaseGame):
             shown, last = 1.5, self.log[-2]
         if last["type"] in ("open", "keep"):
             shown += 1.0
-        if self.full_moon() and self.turn == self.first and not self.returning:
-            shown += 1.7
         return min(shown, 2.5) + 1
 
     def view(self, seat):
@@ -280,7 +294,7 @@ class Game(BaseGame):
         recent = self.log[-6:]
         return {
             "turn": self.turn, "first": self.first, "round": self.round,
-            "fullMoon": self.full_moon(), "moonIn": -self.round % FULL_MOON,
+            "choosing": [g["name"] for g in self.visitors(self.turn)] if self.choosing else [],
             "goal": GOAL, "supply": self.supply,
             "shelves": [[c and CARDS[c] for c in shelf] for shelf in self.shelves],
             "decks": [len(d) for d in self.decks],
@@ -288,7 +302,7 @@ class Game(BaseGame):
             "players": [player(s) for s in range(self.players)],
             "prices": {c: self.price(seat, c) for c in self.buyable(seat)} if mine else {},
             "returning": self.held(self.turn) - HOLD if self.returning else 0,
-            "stuck": mine and seat == self.turn and not self.returning and self.stuck(seat),
+            "stuck": mine and seat == self.turn and not self.returning and not self.choosing and self.stuck(seat),
             "log": [{**e, "n": len(self.log) - len(recent) + i, "id": e.get("card"),
                      "card": CARDS[e["card"]]["name"] if e.get("card") else None}
                     for i, e in enumerate(recent)],

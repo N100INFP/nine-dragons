@@ -67,17 +67,6 @@ export function createMotion(layer, icon, h) {
     ], { duration: ms, delay });
     return delay + ms;
   }
-  function moonrise(delay) {
-    later(delay, () => sfx("start"));
-    const m = h("div", "t-moonrise", icon("moon"));
-    play(m, [
-      { opacity: 0, transform: "translateY(45vh)" },
-      { opacity: 1, transform: "translateY(0)", offset: 0.45, easing: "ease-out" },
-      { opacity: 1, transform: "translateY(0)", offset: 0.75 },
-      { opacity: 0, transform: "translateY(-12vh)" },
-    ], { duration: 1700, delay });
-    return banner("low", 1700, delay, h("b", "", "보름달이 떴어요"), h("small", "", "이번 라운드에 메뉴를 열면 달빛 선물"));
-  }
   const later = (ms, act) => setTimeout(() => { if (!dead) act(); }, ms);
 
   /* 차 우리기: 움직이는 눈금을 눌러 멈춘 뒤 따른다. 맛은 기분일 뿐 규칙에는 영향이 없다. */
@@ -122,7 +111,7 @@ export function createMotion(layer, icon, h) {
   }
 
   return {
-    rect, tossAll, lift, banner, moonrise, brew, later,
+    rect, tossAll, lift, banner, brew, later,
     destroy() { dead = true; layer.replaceChildren(); },
   };
 }
