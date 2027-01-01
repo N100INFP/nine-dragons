@@ -90,3 +90,4 @@ export const WEATHER = {
   rainbow: '<g fill="none" stroke-width="2.600"><path d="M2 19a10 10 0 0 1 20 0" stroke="#ff8b7d"/><path d="M5 19a7 7 0 0 1 14 0" stroke="#ffd257"/><path d="M8 19a4 4 0 0 1 8 0" stroke="#7fd0a0"/></g>',
 };
 export const weather = (id) => svg(WEATHER[id]);
+export const PAW = svg('<g fill="currentColor"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="5" cy="11" r="2.400"/><circle cx="9.500" cy="6.500" r="2.500"/><circle cx="14.500" cy="6.500" r="2.500"/><circle cx="19" cy="11" r="2.400"/></g>');

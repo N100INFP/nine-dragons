@@ -264,6 +264,9 @@ class Game(Duel):
         elif len(self.past) >= MAX_PLY:
             self.by_score("long")
 
+    def checked(self):
+        return self.check
+
     def by_score(self, reason):
         cho, han = points(self.board)
         self.finish(0 if cho > han else 1, reason)

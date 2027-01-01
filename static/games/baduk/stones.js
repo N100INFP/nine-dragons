@@ -21,6 +21,16 @@ function drawGrid(size) {
   return svg;
 }
 export const stone = (color, cls = "") => el("i", `stone ${COLORS[color]} ${cls}`);
+/** 안내에 쓰는 멈춘 판. rows는 한 줄에 한 글자씩("." 빈 곳, "0" 흑, "1" 백), spots는 [칸 번호, 클래스, 글자] */
+export function scene(rows, spots = []) {
+  const n = rows.length, board = el("div", "board"), stones = el("div", "stones"), marks = el("div", "marks");
+  const at = (node, i) => { node.style.left = `${((i % n) + 0.5) / n * 100}%`; node.style.top = `${(Math.floor(i / n) + 0.5) / n * 100}%`; return node; };
+  board.style.setProperty("--n", n);
+  [...rows.join("")].forEach((c, i) => { if (c !== ".") { const s = at(stone(+c), i); s.dataset.i = i; stones.append(s); } });
+  for (const [i, cls, text = ""] of spots) marks.append(at(el("i", cls, text), i));
+  board.append(drawGrid(n), stones, marks);
+  return board;
+}
 export const sideOf = (view, seat) => (seat === view.black ? 0 : 1);
 export const seatOf = (view, color) => (color === 0 ? view.black : 1 - view.black);
 
@@ -30,6 +40,7 @@ export const seatOf = (view, color) => (color === 0 ? view.black : 1 - view.blac
  * cfg.info(view, seat)         이름 옆에 보일 요소나 글
  * cfg.tools(view, room, ui)    아래쪽 단추들
  * cfg.tap(view, i)             돌 놓기 대신 할 일이 있으면 처리하고 true
+ * cfg.proud(view, i, color)    내가 방금 둔 수로 생긴 노림. 나에게만 빛날 돌들. 상대 화면에는 아무 표시도 하지 않는다
  * cfg.paint(view, ui, change)  판 위의 표시를 그리고, 연출에 걸리는 시간(ms)을 돌려준다
  */
 export function mountStones(root, api, cfg) {
@@ -40,6 +51,7 @@ export function mountStones(root, api, cfg) {
     const bowl = el("span", "bowl"), name = el("span", "name"), info = el("span", "info");
     return { bowl, name, info, bar: el("div", "player", bowl, name, info) };
   });
+  let infoTimer = 0;
   const drop = button("", "primary drop"), dropLabel = el("span", "", "착수"), tools = el("div", "tools");
   drop.append(el("i", "gauge"), dropLabel);
   board.append(stones, marks, cross);
@@ -199,6 +211,14 @@ export function mountStones(root, api, cfg) {
     fly(s, seat.bowl, s, { ms: 380, arc: 50 + power * 50, lift: 1.5 + power * 0.6, hide: s }).then(() => { if (!gone) land(s, power); });
     return 440;
   }
+  // 한자리에 모여 두므로 소리나 진동은 내지 않는다
+  function glow(list) {
+    list.forEach((i, k) => setTimeout(() => {
+      if (gone || !cells[i]) return;
+      cells[i].classList.add("proud");
+      setTimeout(() => cells[i]?.classList.remove("proud"), 800);
+    }, 60 + k * 70));
+  }
   // 따낸 돌은 잡은 사람의 통으로 하나씩 날아간다
   function capture(taken, by, delay) {
     const step = Math.min(70, 600 / taken.length);
@@ -211,7 +231,13 @@ export function mountStones(root, api, cfg) {
         s.remove();
         if (k % 2 === 0 || taken.length < 6) sfx("pick");
         await fly(copy, from, seats[by].bowl, { ms: 380, arc: 60, scope: root });
-        if (k === taken.length - 1 && !gone) { sfx("coin"); pop(seats[by].bowl); }
+        if (k < taken.length - 1 || gone) return;
+        sfx("coin");
+        pop(seats[by].bowl);
+        const plus = el("b", "plus", `+${taken.length}`);
+        seats[by].bar.append(plus);
+        setTimeout(() => plus.remove(), 1100);
+        if (taken.length > 2) { burst(seats[by].bowl, { count: Math.min(24, 8 + taken.length * 2) }); buzz([20, 30, 40]); }
       }, calm() ? 0 : delay + k * step);
     });
     return calm() ? 0 : delay + taken.length * step + 380;
@@ -290,21 +316,29 @@ export function mountStones(root, api, cfg) {
         drawAim();
         ms = dropStone(view.last, color, seat === room.seat, view.power);
         if (removed.length) ms = capture(removed, seat, ms);
+        else if (seat === room.seat && !view.over) { const list = cfg.proud?.(view, view.last, color) ?? []; if (list.length) setTimeout(() => glow(list), ms + 40); }
       } else {
         for (const i of removed) { cells[i]?.remove(); cells[i] = null; }
         for (const i of added) put(i, +view.board[i]);
         if (!first && view.count < prev.count) { sfx("whoosh"); api.toast("한 수 물렀어요."); }
       }
       marks.querySelectorAll(":scope > :not(.ring)").forEach((x) => x.remove());
-      if (view.last !== null && !view.scoring) marks.append(place(el("i", `last ${COLORS[+view.board[view.last]]}`), view.last));
+      if (view.last !== null && !view.scoring) marks.append(place(el("i", `last ${COLORS[+view.board[view.last]]}${step && +view.board[view.last] !== sideOf(view, room.seat ?? -1) ? " fresh" : ""}`), view.last));
       drawAim();
       drawTools();
       status.textContent = cfg.status(view, room, me());
       drop.hidden = room.seat === null || view.over || !!view.scoring || view.ask !== null;
       const change = { first, step, ms, prev, removed };
       ms = Math.max(ms, cfg.paint?.(view, ui, change) ?? 0);
-      drawInfo();
-      if (!first && !view.over && view.turn === room.seat && prev.turn !== view.turn) setTimeout(() => { if (!gone) sfx("turn"); }, ms + 80);
+      // 따낸 돌의 수는 돌이 통에 닿을 때 바뀐다
+      clearTimeout(infoTimer);
+      if (step && removed.length && !calm()) infoTimer = setTimeout(drawInfo, ms - 60);
+      else drawInfo();
+      if (!first) {  // 안내(guide.js)가 읽는 표시
+        if (view.count < prev.count) root.dataset.undone = 1;
+        if (prev.ask !== null && prev.ask === room.seat && view.ask === null && view.count === prev.count && !view.over) root.dataset.refused = 1;
+        if (step) { delete root.dataset.undone; delete root.dataset.refused; }
+      }
       if (!first && view.ask !== null && view.ask !== room.seat && prev.ask === null && room.seat !== null) sfx("good");
       return first ? 0 : ms;
     },
@@ -313,6 +347,7 @@ export function mountStones(root, api, cfg) {
       observer.disconnect();
       cancelAnimationFrame(raf);
       clearTimeout(resigning);
+      clearTimeout(infoTimer);
     },
   };
 }
