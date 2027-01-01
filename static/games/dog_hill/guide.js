@@ -57,7 +57,7 @@ function tryAdopt(stage, done) {
     pup.style.transform = "";
     const mine = still("maltese");
     spot.replaceWith(mine);
-    pup.style.visibility = "hidden";
+    pup.parentNode.style.display = "none";
     await fly(mine, begin, mine, { ms: 380, hide: mine, scope: stage });
     sfx("place");
     burst(mine, { colors: ["#ff7d87", "#ffd98a"] });
@@ -114,7 +114,7 @@ export const tutorial = [
     s.append(el("div", "bars", ...[["나", 90, "+4"], ["상대", 55, "+2"]].map(([n, w, p]) => {
       const fill = el("i", "fill");
       fill.style.width = `${w}%`;
-      return el("div", "rank", el("span", "who", n), el("div", "track", fill), el("b", "", w / 5), el("span", "prize", art(HEART), p));
+      return el("div", "entry", el("span", "who", n), el("div", "track", fill), el("b", "", w / 5), el("span", "prize", art(HEART), p));
     })));
   } },
   { title: "비밀 소원", text: "저마다 남이 모르는 소원을 2장 가져요. 마지막에 개와 하트, 소원, 남은 간식(3개마다 1점)을 모두 더해요.", show: (s) => {
@@ -200,5 +200,6 @@ export function news(before, view, { who }) {
     }
     if (e.type === "join") out.push({ seat: e.seat, at, after: after + 300, text: `${who(e.seat)} 덩달아 ${got(e.steps[0].hearts, e.steps[0].treats)} 받았어요` });
   }
+  if (view.season === 3 && view.day === view.days - 1 && before.day !== view.day && !view.over) out.push({ big: true, text: "마지막 하루!", sub: "모두 한 번씩만 더 하면 한 해가 끝나요" });
   return out;
 }

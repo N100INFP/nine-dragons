@@ -388,7 +388,7 @@ class Game(BaseGame):
         total = 1.0
         for e in reversed(self.log):
             if e["type"] == "show":
-                total += 5.0
+                total += 6.5
             elif e["type"] == "walk":
                 total += 0.9 + min(0.42 * len(e["steps"]), 3.2)
             elif e["type"] != "join":

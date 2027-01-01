@@ -165,7 +165,7 @@ export function mount(root, api) {
         const b = dogCard(id, true, {
           cls: `${canTake(id) ? " can" : mine() ? " far" : ""}${mode?.card === id ? " on" : ""}`,
           onclick: () => openSheet(detail(id)),
-          foot: el("span", "cost", ...price(v.cards[id].cost, room.seat === null || v.over ? null : me().treats)),
+          foot: el("span", "cost", ...price(v.cards[id].cost, room.seat === null || v.over || v.prices[id] ? null : me().treats)),
         });
         if (!i && !v.cards[id].toy && v.deck > 0) b.append(el("em", "leaving", "곧 떠나요"));
         if (canTake(id)) b.dataset.drag = id;
@@ -370,7 +370,7 @@ export function mount(root, api) {
     const top = Math.max(1, ...e.scores), info = v.shows[e.season];
     const rows = e.scores.map((n, s) => {
       const fill = el("i", "fill"), num = el("b", "", "0"), prize = el("span", "prize");
-      return { n, s, fill, num, prize, node: el("div", "rank", el("span", "who", nameOf(s)), el("div", "track", fill), num, prize) };
+      return { n, s, fill, num, prize, node: el("div", "entry", el("span", "who", nameOf(s)), el("div", "track", fill), num, prize) };
     });
     stage.className = "stage contest";
     stage.replaceChildren(el("div", "scene", el("p", "", `${SEASONS[e.season]} 도그쇼`), el("h3", "", info.name), ...rows.map((r) => r.node)));
@@ -494,7 +494,7 @@ export function mount(root, api) {
         draw();
         small();
         settled = true;
-        t = 700;
+        t = fresh.some((e) => e.type === "adopt" && e.seat === room.seat) ? 2200 : 900;
       } else draw();
       const cards = { ...before.cards, ...view.cards };
       for (const e of acts) {
