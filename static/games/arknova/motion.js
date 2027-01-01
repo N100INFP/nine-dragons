@@ -1,7 +1,7 @@
 // 온누리 동물원의 움직임: 이동 상자, 공사, 동전, 휴식, 알림 띠.
 import { el } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, wait, calm } from "/static/fx.js";
-import { CARDS, ACTIONS, KINDS, RES, RESNAME, ICON, UNIS, TILES } from "./info.js";
+import { CARDS, ACTIONS, KINDS, RES, RESNAME, ICON, UNIS, tile } from "./info.js";
 
 const run = (n, frames, o) => (calm() ? Promise.resolve() : n.animate(frames, o).finished.catch(() => {}));
 const token = (t) => el("span", "z-coin", t);
@@ -97,10 +97,17 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
   if (last) news.push(["🔔", "마지막 바퀴!", last.s === undefined ? "이제 한 번씩만 더 해요" : `${nameOf(last.s)} 님이 목표에 닿았어요`]);
   if (!played && !sup && !rest && !own && who !== undefined) {
     const mv = find("move"), pt = find("partner"), un = find("uni"), bd = find("build"), up = find("up"), tl = find("tile"), dn = find("donate"), tk = find("token");
-    const line = pt ? ["🤝", `${ICON[pt.land]} 협력 동물원`] : un ? ["🎓", UNIS[un.uni].name] : bd ? ["🔨", `${KINDS[bd.kind].name} 짓기`] : up ? ["✨", `${ACTIONS[up.a].name} 강화`] : tl ? ["🎁", TILES[tl.tile].name]
+    const line = pt ? ["🤝", `${ICON[pt.land]} 협력 동물원`] : un ? ["🎓", UNIS[un.uni].name] : bd ? ["🔨", `${KINDS[bd.kind].name} 짓기`] : up ? ["✨", `${ACTIONS[up.a].name} 강화`] : tl ? ["🎁", tl.tile === "money" ? "돈 5" : tl.tile === "appeal" ? "매력 1" : tile(tl.tile)]
       : dn ? ["💝", "기부"] : tk ? ["⚡", "힘 토큰 받기"] : mv ? [ACTIONS[mv.a].pic, `${ACTIONS[mv.a].name}, 힘 ${mv.power}`] : null;
     if (line) { sfx("card"); banner(root, line[0], nameOf(who), line[1], colors[who], 1050); hold = Math.max(hold, 1100); }
   }
+  const bad = { venom: ["☠️", "독을 퍼뜨렸어요", "독이 묻은 행동 카드를 쓰면 풀려요"], tight: ["⛓️", "꽉 조였어요", "조인 행동은 힘이 2 줄어요"] };
+  for (const k in bad) { const hit = ev.filter((e) => e.k === k).map((e) => nameOf(e.v)); if (hit.length) news.push([bad[k][0], `${nameOf(find(k).s)}: ${bad[k][1]}`, `${hit.join(", ")} 님에게. ${bad[k][2]}`, colors[find(k).s]]); }
+  ev.filter((e) => e.k === "rob").forEach((e) => news.push(["🐒", `${nameOf(e.s)}: 슬쩍하기`, `${nameOf(e.v)} 님에게서 ${e.r === "card" ? "손패 1장" : "돈 5"}을 가져갔어요`, colors[e.s]]));
+  const sick = ev.find((e) => e.k === "sick" && e.s === seat && e.n), again = ev.find((e) => e.k === "again" && e.s === seat);
+  if (sick) news.push(["☠️", "독 때문에", `돈 ${sick.n}을 냈어요`]);
+  if (again) news.push(["🔁", "한 번 더!", "행동을 이어서 할 수 있어요"]);
+  if (find("wave")) news.push(["🌊", "물결이 쳤어요", "진열대 카드가 쓸려 갔어요"]);
   let delay = played ? hold - 100 : 0;
   news.forEach((n) => {
     setTimeout(() => {
