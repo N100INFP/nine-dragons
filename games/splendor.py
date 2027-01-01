@@ -282,7 +282,11 @@ class Game(BaseGame):
             shown, last = 1.5, self.log[-2]
         if last["type"] in ("open", "keep"):
             shown += 1.3
-        return min(shown, 2.8) + 1
+        elif last["type"] == "gather":
+            shown += 0.6
+        if any(self.points(s) >= GOAL for s in range(self.players)):
+            shown += 1.4  # "마지막 라운드!"
+        return min(shown, 4.3) + 1
 
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
