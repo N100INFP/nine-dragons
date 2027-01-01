@@ -4,7 +4,7 @@
 :is(.game-chess, .game-janggi) > * { width: 100%; }
 :is(.game-chess, .game-janggi) .bar { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 4px 10px; border-radius: 10px; background: var(--deep); border: 2px solid transparent; }
 :is(.game-chess, .game-janggi) .bar.turn { border-color: var(--gold); }
-:is(.game-chess, .game-janggi) .who { flex: 1 0 auto; display: grid; max-width: 60%; }
+:is(.game-chess, .game-janggi) .who { flex: 0 1 auto; display: grid; max-width: 60%; }
 :is(.game-chess, .game-janggi) .who b, :is(.game-chess, .game-janggi) .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.game-chess, .game-janggi) .who small { color: var(--soft); font-size: 12px; }
 :is(.game-chess, .game-janggi) .sidedot { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid #fff6; }
@@ -47,6 +47,7 @@
 /* 튜토리얼의 작은 판 */
 .stage:is(.game-chess, .game-janggi) > :is(.bar, .status, .tools) { display: none; }
 .stage:is(.game-chess, .game-janggi) .frame { width: min(100%, calc(var(--cols) * 62px), calc((100dvh - 370px) * var(--cols) / var(--rows))); min-width: 0; margin-top: 8px; }
+.stage.scene:is(.game-chess, .game-janggi) .frame { width: min(100%, calc(var(--cols) * 62px), calc((100dvh - 485px) * var(--cols) / var(--rows))); margin-top: 0; }
 .stage:is(.game-chess, .game-janggi) .stamp { font-size: 46px; }
 .stage:is(.game-chess, .game-janggi) .kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .stage:is(.game-chess, .game-janggi) .kinds button { display: grid; justify-items: center; padding: 3px 7px; min-width: 50px; background: var(--deep); border: 2px solid transparent; font-size: 13px; }

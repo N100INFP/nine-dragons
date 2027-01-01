@@ -6,7 +6,7 @@
 .game-janggi .marks .picked::after { content: ""; position: absolute; inset: -4%; border-radius: 50%; background: radial-gradient(#3fae7ecc 50%, #3fae7e00 72%); }
 .game-janggi .layouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .game-janggi .layouts button { display: grid; justify-items: center; gap: 2px; padding: 8px; background: var(--deep); border: 1px solid var(--line); }
-.game-janggi .layouts svg { width: 34px; height: 34px; }
+.game-janggi .layouts svg { width: 29px; height: 29px; }
 .game-janggi .layouts span { display: flex; align-items: center; }
-.game-janggi .layouts em { width: 14px; }
+.game-janggi .layouts em { width: 10px; }
 .game-janggi .layouts small { color: var(--soft); }
