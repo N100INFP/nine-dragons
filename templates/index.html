@@ -9,6 +9,7 @@
 <title>우리집 보드게임</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/records.css">
 <script type="application/json" id="catalog">{{ catalog|tojson }}</script>
 </head>
 <body>
@@ -21,6 +22,7 @@
     </label>
     <p id="notice" role="alert"></p>
   </form>
+  <section id="records" hidden></section>
   <section id="pick">
     <h2>새로 시작할 게임</h2>
     <ul class="games" id="games"></ul>

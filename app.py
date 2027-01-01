@@ -15,6 +15,7 @@ from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
 import games
+import records
 import store
 from games.base import Illegal
 
@@ -24,6 +25,7 @@ BOT_PACE = 1.0  # 테스트에서는 0으로 두어 NPC가 바로 움직이게 �
 IDLE_SECONDS = 2 * 60 * 60
 
 app = Flask(__name__)
+app.register_blueprint(records.api)
 socketio = SocketIO(app, async_mode="threading", ping_interval=20, ping_timeout=20)
 
 lock = threading.RLock()
@@ -148,6 +150,8 @@ class Room:
             for s in trial.winners:
                 wins = self.members[self.seats[s]]["wins"]
                 wins[self.game_id] = wins.get(self.game_id, 0) + 1
+            seats = [{"token": t, "name": self.members[t]["name"], "bot": self.members[t]["bot"]} for t in self.seats]
+            records.finished(self.game_id, seats, trial.winners)
 
     def view(self, token):
         seat = self.seat_of(token)
@@ -166,6 +170,7 @@ class Room:
                     "online": self.online(t),
                     "ready": t in self.ready or self.is_bot(t),
                     "bot": self.members[t]["bot"],
+                    "rank": records.badges.get(t),
                 }
                 for t in self.seats
             ],
@@ -207,6 +212,13 @@ def broadcast(room):
             for sid in member["sids"]:
                 socketio.emit("state", view, to=sid)
     wake_bots(room)
+
+
+def show_rank(room):
+    """늦게 알아낸 계급을 대기실에 보인다. 판이 진행 중이면 다음에 바뀔 때 함께 간다."""
+    with lock:
+        if room.phase == "lobby":
+            broadcast(room)
 
 
 def wake_bots(room):
@@ -353,6 +365,7 @@ def enter(data):
             room.sit(token)
             store.save(code, room)
         broadcast(room)
+        records.arrived(token, lambda: show_rank(room))
 
 
 def in_room(event):
