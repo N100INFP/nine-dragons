@@ -1,0 +1,52 @@
+/* 채팅과 감정표현. 게임의 창(z-index 7까지)보다 위, 알림(#toast) 높이까지에 둔다.
+   아이폰 자판이 아래를 가리므로 모두 화면 위쪽에 붙인다. */
+#talkOpen { position: relative; display: inline-grid; place-items: center; }
+#talkOpen.floating { position: fixed; z-index: 8; top: max(8px, env(safe-area-inset-top)); right: 8px; width: 46px; height: 46px; border-radius: 50%; background: var(--deep); box-shadow: 0 3px 12px #0008; }
+#talkOpen.unread::after { content: ""; position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+#talkShade { position: fixed; inset: 0; z-index: 8; background: #0006; }
+#talk {
+  position: fixed; z-index: 9; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: max(8px, calc(50vw - 272px));
+  width: min(400px, calc(100vw - 16px)); display: grid; gap: 10px; padding: 12px;
+  background: var(--felt); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 40px #000a; animation: fade .15s;
+}
+@media (min-width: 900px) { #talk { right: 14px; width: 340px; } }
+.talk-emotes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.talk-emotes button { background: var(--deep); font-size: 28px; line-height: 1; min-height: 48px; padding: 0; }
+#talkLog { list-style: none; padding: 0; height: clamp(70px, 20dvh, 240px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+#talkLog:empty { display: none; }
+#talkLog li { display: grid; justify-items: start; gap: 2px; max-width: 85%; }
+#talkLog li:first-child { margin-top: auto; }
+#talkLog b { font-size: 12px; font-weight: 400; color: var(--soft); }
+#talkLog span { background: var(--deep); border-radius: 4px 12px 12px; padding: 6px 11px; line-height: 1.4; overflow-wrap: anywhere; }
+#talkLog .mine { align-self: flex-end; justify-items: end; }
+#talkLog .mine span { background: var(--gold); color: #2a1c00; border-radius: 12px 4px 12px 12px; }
+#talkLog li .face { background: none; font-size: 30px; line-height: 1.1; padding: 0; }
+.talk-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.talk-quick button { padding: 0 4px; min-height: 40px; }
+#talkForm { display: flex; gap: 8px; }
+#talkForm .primary { flex: none; padding: 12px 16px; }
+
+/* 누가 말하면 잠깐 떠오르는 풍선. 눌러도 아래의 게임판이 눌린다. */
+#talkPops { position: fixed; z-index: 10; pointer-events: none; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: max(10px, calc(50vw - 270px)); max-width: min(300px, calc(100vw - 80px)); display: grid; justify-items: start; gap: 6px; }
+.pop { display: grid; gap: 1px; padding: 7px 13px 9px; border-radius: 4px 16px 16px; background: var(--text); color: #191a1d; box-shadow: 0 4px 18px #0009; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; animation: talk-in .3s cubic-bezier(.2,1.5,.4,1); }
+.pop b { font-size: 12px; color: #5c574b; }
+.pop.emote { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+.pop.emote b { font-size: 14px; }
+.pop .face { display: inline-block; font-size: 54px; line-height: 1.15; }
+.face.bounce { animation: talk-bounce .5s ease-in-out 4; }
+.face.stamp { animation: stamp .45s cubic-bezier(.2,1.6,.4,1); }
+.face.beat { animation: talk-beat .7s ease-in-out 3; }
+.face.shake { animation: talk-shake .16s linear 9; }
+.face.sway { animation: talk-sway .9s ease-in-out 3; }
+@keyframes talk-in { from { transform: translateY(-14px) scale(.7); opacity: 0; } }
+@keyframes talk-bounce { 50% { transform: translateY(-9px) rotate(8deg); } }
+@keyframes talk-beat { 50% { transform: scale(1.2); } }
+@keyframes talk-shake { 25% { transform: translateX(-4px) rotate(-5deg); } 75% { transform: translateX(4px) rotate(5deg); } }
+@keyframes talk-sway { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+/* 좁은 휴대폰에서도 윗줄의 단추 다섯 개가 한 줄에 들어가게 */
+@media (max-width: 420px) { header { gap: 4px; } header .small { padding: 0 8px; } }
+@media (max-width: 345px) { header .small { padding: 0 5px; font-size: 13px; } #roomCode { font-size: 15px; } }
+/* 휴대폰에서 글을 적는 동안에는 자판 위로 대화와 입력칸만 남긴다 */
+@media (max-width: 899px) and (pointer: coarse) {
+  #talk:has(#talkText:focus) :is(.talk-emotes, .talk-quick) { display: none; }
+}

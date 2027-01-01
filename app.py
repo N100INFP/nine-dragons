@@ -17,6 +17,7 @@ from flask_socketio import SocketIO, emit
 import games
 import records
 import store
+import talk
 from games.base import Illegal
 
 MAX_ROOMS = 200
@@ -34,6 +35,8 @@ sessions = {}  # sid -> (방 번호, 기기 토큰)
 
 
 class Room:
+    talk = ()  # 최근 채팅과 감정표현 (talk.py). 예전에 맡겨 둔 방에는 없어서 여기에 기본값을 둔다
+
     def __init__(self, code, game_id):
         self.code = code
         self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}, "bot": NPC의 단계 또는 None}
@@ -364,6 +367,7 @@ def enter(data):
         if new:
             room.sit(token)
             store.save(code, room)
+        emit("talks", [talk.shown(m, token) for m in room.talk])
         broadcast(room)
         records.arrived(token, lambda: show_rank(room))
 
@@ -528,6 +532,27 @@ def leave(room, token, seat):
         if seat is not None:
             room.seats.remove(token)
         del room.members[token]
+
+
+@socketio.on("talk")
+def on_talk(data):
+    """채팅과 감정표현. 판은 그대로이므로 broadcast하지 않고 말만 전한다."""
+    with lock:
+        code, token = sessions.get(request.sid, (None, None))
+        room = rooms.get(code)
+        if room is None or token not in room.members:
+            return "방에 들어와 있지 않아요."
+        try:
+            message = talk.say(room, token, data)
+        except Illegal as e:
+            return str(e)
+        room.touched = time.time()
+        if "text" in message:  # 감정표현은 다음에 맡길 때 함께 간다
+            store.save(code, room)
+        for t, member in room.members.items():
+            for sid in member["sids"]:
+                socketio.emit("talk", talk.shown(message, t), to=sid)
+        return None
 
 
 @socketio.on("disconnect")
