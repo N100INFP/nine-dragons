@@ -82,9 +82,12 @@ function card(c, opts = {}) {
   return b;
 }
 
-function guests(v) {
+function guests(v, mine) {
   return h("section", "t-guests", ...v.guests.map((g) => {
-    const e = h("div", "t-guest", h("b", "t-pt", String(g.points)), h("span", "t-name", g.name),
+    const pick = mine && v.choosing.includes(g.name);
+    const make = (...kids) => (pick
+      ? btn("t-guest pick", () => send({ type: "guest", guest: g.name }), ...kids) : h("div", "t-guest", ...kids));
+    const e = make(h("b", "t-pt", String(g.points)), h("span", "t-name", g.name),
       h("span", "t-cost", ...costs(g.needs)));
     e.dataset.guest = g.name;
     return e;
@@ -111,7 +114,7 @@ function pantry(v, mine) {
     const b = btn(`t-pile ${g}${n ? " on" : ""}${popped === g ? " pop" : ""}`, () => tap(v, g), icon(g),
       h("b", "", String(v.supply[g] - n)), h("small", "", LABEL[g]), n > 0 && h("em", "", `+${n}`));
     b.dataset.pile = g;
-    b.disabled = !mine || g === "moon" || v.returning > 0 || (!canPick(v, g) && !n);
+    b.disabled = !mine || g === "moon" || v.returning > 0 || v.choosing.length > 0 || (!canPick(v, g) && !n);
     box.append(b);
   }
   return box;
@@ -155,7 +158,7 @@ function said(e, ctx) {
   const who = ctx.names[e.seat];
   if (e.type === "gather") return `${who}: ${e.goods.map((g) => LABEL[g]).join(", ")} 가져옴`;
   if (e.type === "keep") return `${who}: ${e.card ?? `${SHELF[e.tier]} 더미에서 한 장`} 찜`;
-  if (e.type === "open") return `${who}: ${e.card} 열기${e.moon ? " (보름달 선물)" : ""}`;
+  if (e.type === "open") return `${who}: ${e.card} 열기`;
   if (e.type === "return") return `${who}: ${e.goods.map((g) => LABEL[g]).join(", ")} 돌려놓음`;
   if (e.type === "guest") return `${who}: ${e.name} 손님이 찾아옴`;
   return `${who}: 쉬어 감`;
@@ -173,10 +176,15 @@ function bar(v, mine, ctx) {
     const b = btn("primary", () => send({ type: "return", goods: giving }), "돌려놓기");
     b.disabled = giving.length !== v.returning;
     act.append(b);
+  } else if (v.choosing.length) {
+    msg = "누구를 맞이할까요?";
+    act.append(...v.choosing.map((name) => btn("primary", () => send({ type: "guest", guest: name }), name)));
   } else if (picked.length) {
     msg = `${picked.map((g) => LABEL[g]).join(", ")}`;
-    act.append(btn("plain", () => { picked = []; redraw(); }, "취소"),
-      btn("primary", () => send({ type: "gather", goods: picked }), "가져오기"));
+    const kinds = Math.min(3, GOODS.filter((g) => v.supply[g]).length);
+    const take = btn("primary", () => send({ type: "gather", goods: picked }), "가져오기");
+    take.disabled = !(picked.length === kinds || (picked.length === 2 && picked[0] === picked[1]));
+    act.append(btn("plain", () => { picked = []; redraw(); }, "취소"), take);
   } else if (v.stuck) {
     msg = "지금은 할 수 있는 일이 없어요.";
     act.append(btn("primary", () => send({ type: "pass" }), "쉬어 가기"));
@@ -184,12 +192,12 @@ function bar(v, mine, ctx) {
   const e = v.log.at(-1);
   const p = h("p", "", msg);
   p.setAttribute("aria-live", "polite");
-  return h("section", `t-bar${mine ? " mine" : ""}`,
+  return h("section", `t-bar${mine ? " mine" : ""}${mine && v.choosing.length ? " many" : ""}`,
     h("div", "t-say", p, e && h("small", "", said(e, ctx))), act);
 }
 
 function sheet(v, mine, ctx) {
-  const free = mine && !v.returning, me = v.players[ctx.seat];
+  const free = mine && !v.returning && !v.choosing.length, me = v.players[ctx.seat];
   const canKeep = free && me.kept.length < 3;
   const close = () => { detail = null; redraw(); };
   const box = h("div", "t-sheet"), act = h("div", "t-act", btn("plain", close, "닫기"));
@@ -225,17 +233,17 @@ function sheet(v, mine, ctx) {
 function render(root, v, ctx) {
   last = { root, view: v, ctx };
   const mine = !v.over && ctx.seat !== null && v.turn === ctx.seat;
-  const key = `${v.round}/${v.turn}/${v.returning}`;
+  const key = `${v.round}/${v.turn}/${v.returning}/${v.choosing.length}`;
   if (key !== turnKey) { turnKey = key; picked = []; giving = []; }
   const there = [...v.shelves.flat(), ...(v.players[ctx.seat]?.kept ?? [])];
   if (detail && detail.deck == null && !there.some((c) => c?.id === detail.id)) detail = null;
   const n = v.players.length, from = ctx.seat ?? 0;
   const others = Array.from({ length: n }, (_, i) => (from + i) % n).filter((s) => s !== ctx.seat);
-  const sky = v.over ? "영업 끝" : v.fullMoon ? "보름달! 메뉴를 열면 달빛 선물" : `보름달까지 ${v.moonIn}라운드`;
-  const box = h("div", `t-game${v.fullMoon && !v.over ? " full" : ""}`,
-    h("div", "t-sky", icon("moon"), h("span", "", sky), h("small", "", `${v.round}라운드 · 목표 ${v.goal}점`)),
+  const sky = v.over ? "영업 끝" : `${v.round}라운드`;
+  const box = h("div", "t-game",
+    h("div", "t-sky", icon("moon"), h("span", "", sky), h("small", "", `목표 ${v.goal}점`)),
     h("div", "t-others", ...others.map((s) => player(v, s, ctx))),
-    h("div", "t-table", guests(v), shelves(v, mine), pantry(v, mine), kept(v, ctx)),
+    h("div", "t-table", guests(v, mine), shelves(v, mine), pantry(v, mine), kept(v, ctx)),
     h("div", "t-dock", ctx.seat !== null && player(v, ctx.seat, ctx), bar(v, mine, ctx)),
     detail && sheet(v, mine, ctx));
   root.replaceChildren(box);
@@ -244,11 +252,10 @@ function render(root, v, ctx) {
 export const rules = `<ul>
   <li>2~4명이 작은 찻집을 꾸려요. 먼저 15점을 넘기면 그 라운드까지만 하고 끝나요.</li>
   <li>차례마다 하나를 골라요: 재료 가져오기, 메뉴 찜하기, 메뉴 열기.</li>
-  <li>재료는 서로 다른 것 3개까지, 또는 4개 이상 남은 한 가지를 2개 가져와요. 차례가 끝날 때 10개까지만 가질 수 있어요.</li>
+  <li>재료는 서로 다른 것 3개, 또는 4개 이상 남은 한 가지를 2개 가져와요. 차례가 끝날 때 10개까지만 가질 수 있어요.</li>
   <li>찜하면 그 메뉴는 나만 열 수 있고 달빛도 하나 받아요. 달빛은 어떤 재료로도 써요. 찜은 3장까지예요.</li>
   <li>열어 둔 메뉴는 오른쪽 위에 그려진 재료를 다음부터 하나씩 아껴 줘요.</li>
-  <li>손님이 바라는 메뉴를 갖추면 찾아와서 3점을 줘요. 한 차례에 한 명씩 와요.</li>
-  <li>네 라운드마다 보름달이 떠요. 그때 메뉴를 열면 달빛을 하나 선물받아요.</li>
+  <li>손님이 바라는 메뉴를 갖추면 찾아와서 3점을 줘요. 한 차례에 한 명만 오고, 여럿이 올 수 있으면 골라요.</li>
   <li>점수가 같으면 메뉴를 적게 연 사람이 이겨요.</li>
 </ul>`;
 export const width = 1140;
@@ -297,7 +304,6 @@ function animate(stage, old, before, v, ctx) {
     if (p.points > before.points[s]) pop(find(`[data-seat="${s}"] strong`));
   });
   if (v.over) return t;  // 이긴 사람을 축하하는 연출은 공통 화면이 맡는다
-  if (v.fullMoon && v.round > before.round) t = motion.moonrise(t);
   if (v.turn === ctx.seat && before.turn !== ctx.seat) {
     find(".t-dock .t-player")?.animate(
       [{ boxShadow: "0 0 0 0 #ffd98a" }, { boxShadow: "0 0 0 14px #ffd98a00" }],
