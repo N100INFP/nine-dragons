@@ -8,12 +8,18 @@
 
 .game-catan .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px; }
 .game-catan .person { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-content: start; background: var(--deep); border: 2px solid transparent; border-left: 8px solid var(--c); border-radius: 9px; padding: 5px 8px; min-width: 0; }
-.game-catan .person.turn { border-color: var(--gold); border-left-color: var(--c); }
+.game-catan .person.turn { border-color: var(--gold); border-left-color: var(--c); box-shadow: 0 0 12px #f0b84a66; }
 .game-catan .person .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-catan .person .score { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .game-catan .person small { grid-column: 1 / -1; font-size: 12px; color: var(--soft); }
 .game-catan .person .honor { color: var(--gold); }
-.game-catan .person .got { color: #b9e29b; }
+.game-catan .person .got { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 7px; margin-top: 2px; font-size: 14px; font-weight: 800; color: #b9e29b; }
+.game-catan .person .got .ic { width: 17px; height: 17px; }
+.game-catan .person { position: relative; overflow: hidden; }
+.game-catan .person::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); transform: scaleX(var(--race)); transform-origin: left; transition: transform .5s; }
+.game-catan .person.me { background: #24504a; }
+.game-catan .person.near .score { color: var(--gold); }
+.game-catan .person.near::after { background: var(--gold); }
 
 .game-catan .map { background: #1f5c78; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
 .game-catan .map svg { display: block; width: 100%; max-height: 78dvh; user-select: none; -webkit-user-select: none; }
@@ -72,7 +78,11 @@
 @keyframes catan-pulse { from { opacity: .55; } to { opacity: 1; } }
 
 .game-catan .piece { transform-box: fill-box; transform-origin: 50% 80%; }
-.game-catan .ring { fill: none; stroke: #fffdf2; stroke-width: 6; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.game-catan .halo { fill: none; stroke: #fffdf2; stroke-width: 8; stroke-linejoin: round; }
+.game-catan .halo.long { stroke-width: 19; }
+.game-catan .halo.fresh { stroke: #ffd24d; animation: catan-pulse 1s ease-in-out infinite alternate; }
+.game-catan .panel.ask { box-shadow: 0 0 0 2px var(--gold), 0 0 16px #f0b84a55; }
+.game-catan .ring { fill: none; stroke-width: 6; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .game-catan .glow { fill: #fff6c955; stroke: #ffe27a; stroke-width: 7; stroke-linejoin: round; pointer-events: none; }
 
 .game-catan .gauge { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; background: var(--deep); border: 2px solid var(--gold); border-radius: 14px; padding: 14px 14px 12px; }
@@ -84,7 +94,7 @@
 .game-catan .gauge:active, .game-catan .gauge.thrown { transform: scale(.98); }
 .game-catan .gauge.thrown .needle { box-shadow: 0 0 0 3px var(--gold); }
 
-.game-catan .fx { position: fixed; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+.game-catan .fx { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
 .game-catan .tray { position: absolute; inset: 0; background: #0a1f1c8c; perspective: 900px; animation: catan-in .2s; transition: opacity .28s; }
 .game-catan .gone { opacity: 0; }
 .game-catan .die { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); perspective: 700px; }
@@ -107,12 +117,16 @@
 .game-catan .token { position: absolute; left: 0; top: 0; width: 34px; height: 42px; display: grid; place-items: center; border-radius: 7px; background: #f8f0dc; box-shadow: 0 3px 9px #0007; }
 .game-catan .token .ic { width: 25px; height: 25px; }
 .game-catan .hidden-card { background: repeating-linear-gradient(45deg, #b5562f 0 5px, #8f3f20 5px 10px); border: 3px solid #f8f0dc; }
+.game-catan .toss { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #1d1a17; box-shadow: 0 0 0 3px #fffdf2, 0 6px 10px #0008; }
+.game-catan .float { position: absolute; translate: -50% -50%; padding: 1px 9px; border-radius: 14px; background: #2c6b34; color: #fff; font-size: 19px; white-space: nowrap; box-shadow: 0 2px 8px #0008; animation: catan-float 1.1s ease-out both; }
+.game-catan .float.loss { background: #a92b1b; }
 .game-catan .banner { position: absolute; left: 50%; top: 38%; translate: -50% -50%; display: grid; justify-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 32px); padding: 18px 34px; border-radius: 16px; background: #0e2b27f2; border: 3px solid var(--gold); text-align: center; animation: catan-slam .32s cubic-bezier(.2, 1.6, .5, 1); transition: opacity .28s; }
 .game-catan .banner b { font-size: 32px; line-height: 1.2; }
 .game-catan .banner span { font-size: 16px; }
 .game-catan .banner.scrolled { background: #f8f0dc; color: #2a241c; border-color: #8c5a33; border-width: 3px 14px; }
 .game-catan .banner.lost { border-color: var(--red); }
 
+@keyframes catan-float { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 20% { transform: translateY(-12px) scale(1.2); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
 @keyframes catan-in { from { opacity: 0; } }
 @keyframes catan-slam { from { scale: 2.4; opacity: 0; } }
 
@@ -124,3 +138,17 @@
   .game-catan .log { align-self: start; }
   .game-catan .map svg { max-height: calc(100dvh - 90px); }
 }
+
+/* 튜토리얼 무대 */
+.game-catan.stage .map { width: 100%; max-width: 420px; align-self: center; }
+.game-catan.stage .map svg { max-height: 44dvh; }
+.game-catan.stage .acts, .game-catan.stage .lines { width: 100%; max-width: 420px; }
+.game-catan .people:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+.game-catan.stage .cards .card { width: 74px; }
+.game-catan .lines { display: grid; gap: 10px; }
+.game-catan .line { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 12px; background: var(--deep); text-align: left; }
+.game-catan .line b { font-size: 17px; }
+.game-catan .line > .soft, .game-catan .line > strong { margin-left: auto; }
+.game-catan .line strong { font-size: 20px; color: var(--gold); }
+.game-catan .line .cost .ic { width: 26px; height: 26px; }
+.game-catan .pic { width: 58px; height: 50px; flex: none; }

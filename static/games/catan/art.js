@@ -43,6 +43,17 @@ export const Y = (y) => y * S / 2;
 const put = (k, x, y, size) => `<g transform="translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})">${ICONS[k]}</g>`;
 const poly = (pts) => pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
 
+// 칸마다 깔리는 풍경: 대숲, 황토 벼랑, 목화밭, 다랑논, 돌산. (0, 0)이 칸 가운데, 반지름 50
+const clump = (x, y, c) => `<path d="M${x} ${y}v-25M${x + 7} ${y + 2}v-29M${x + 14} ${y}v-22" stroke="${c}" stroke-width="3.500"/><path d="M${x} ${y - 20}q-9-2-10 5M${x + 7} ${y - 24}q9-4 11 3M${x + 14} ${y - 17}q8-1 8 5" stroke="${c}" stroke-width="3"/>`;
+const SCENE = {
+  bamboo: `<g fill="none" stroke-linecap="round">${clump(-37, 2, "#4a7a3f")}${clump(22, 4, "#4a7a3f")}${clump(-34, 38, "#477740")}${clump(20, 40, "#477740")}${clump(-8, -24, "#4f8144")}</g>`,
+  clay: `<path d="M-50-14l16-7 14 6 18-8 20 7 14-6 20 8V-2l-18-5-16 6-20-6-14 6-16-5-18 5z" fill="#a85a38"/><path d="M-50 20l20-6 14 6 30-6 14 5 24-5V34l-22 5-18-5-26 6-16-6-20 5z" fill="#a85a38"/><path d="M-50 2l22-4 20 5 24-5 34 4" fill="none" stroke="#d28a62" stroke-width="2.500"/>`,
+  cotton: `<path d="M-50-20Q0-34 50-20M-50-2Q0-16 50-2M-50 18Q0 4 50 18M-50 38Q0 24 50 38" fill="none" stroke="#a9bd7c" stroke-width="5"/><g fill="#eef3de">${[[-33, -11], [30, -11], [-35, 9], [31, 9], [-26, 26], [25, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.800"/><circle cx="${x + 4}" cy="${y + 2}" r="2.200"/>`).join("")}</g>`,
+  rice: `<path d="M-50-24Q-20-38 8-26T50-28V-12Q20-24-6-13T-50-10z" fill="#d3a43a"/><path d="M-50 4Q-16-8 10 3T50 2V18Q22 8-4 18T-50 19z" fill="#d3a43a"/><path d="M-50 33Q-18 22 8 32T50 31V50H-50z" fill="#d3a43a"/><path d="M-50-10Q-32-24-6-13T50-12M-50 19Q-30 8-4 18T50 18" fill="none" stroke="#f6dc8d" stroke-width="2.500"/>`,
+  stone: `<path d="M-50 22L-32-14L-20 2L0-44L20 0L34-16L50 20V50H-50z" fill="#747d89"/><path d="M0-44L-9-23L-2-27L4-20L9-24zM-32-14L-38-2L-32-5L-27-3zM34-16L28-5L34-7L40-4z" fill="#c3cad2"/>`,
+  gold: `<path d="M-50 20q12-8 25 0t25 0 25 0 25 0M-50 36q12-8 25 0t25 0 25 0 25 0" fill="none" stroke="#54b3a8" stroke-width="3"/><g fill="#ffe27a"><path d="M-30-10l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500zM31-16l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`,
+};
+
 // 변하지 않는 바탕: 바다, 땅, 항구, 숫자
 export function ground(board) {
   const { tiles, verts, edges, harbors } = board;
@@ -68,11 +79,15 @@ export function ground(board) {
   for (const t of land) {
     const x = X(t.x), y = Y(t.y);
     out += `<polygon points="${shape(t)}" fill="${LAND[t.kind]}" stroke="#f5e8c4" stroke-width="3" stroke-linejoin="round"/>`;
+    if (SCENE[t.kind]) {
+      out += `<clipPath id="tile${t.x}_${t.y}"><polygon points="${shape(t)}"/></clipPath><g clip-path="url(#tile${t.x}_${t.y})"><g transform="translate(${x} ${y})">${SCENE[t.kind]}</g></g>
+        <polygon points="${shape(t)}" fill="none" stroke="#f5e8c4" stroke-width="3" stroke-linejoin="round"/>`;
+    }
     if (t.kind === "mud") {
       out += `<path d="M${x - 26} ${y - 8}q9-6 18 0t18 0M${x - 14} ${y + 12}q9-6 18 0t18 0" fill="none" stroke="#7d6a52" stroke-width="3" stroke-linecap="round"/>`;
       continue;
     }
-    out += put(t.kind, x, y - 21, 30);
+    out += `<circle cx="${x}" cy="${y - 21}" r="17.500" fill="${LAND[t.kind]}" opacity=".85"/>${put(t.kind, x, y - 21, 31)}`;
     const hot = t.num === 6 || t.num === 8, dots = 6 - Math.abs(7 - t.num);
     out += `<rect x="${x - 16}" y="${y - 3}" width="32" height="31" rx="7" fill="#fffaf0" stroke="${hot ? "#c22f1d" : "#5a4a35"}" stroke-width="${hot ? 2.500 : 1.300}"/>
       <text x="${x}" y="${y + 17}" font-size="20" class="num" fill="${hot ? "#c22f1d" : "#2b2620"}">${t.num}</text>`;
@@ -89,18 +104,21 @@ export function bounds(board) {
 }
 
 const INK = "#1d1a17";
-export function road(a, b, seat, kind, cls = "") {
+// 테두리를 두를 모양을 한 번 더 굵게 깔아, 내 것과 새로 생긴 것을 구별한다
+const edge = (halo, d) => (halo ? `<path class="halo ${halo}" d="${d}"/>` : "");
+export function road(a, b, seat, kind, cls = "", halo = "") {
   const c = SEATS[seat], k = 0.17;
   const p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], q = [b[0] - (b[0] - a[0]) * k, b[1] - (b[1] - a[1]) * k];
   if (kind === "road") {
-    return `<g class="${cls}" stroke-linecap="round"><path d="M${p}L${q}" stroke="${INK}" stroke-width="13"/><path d="M${p}L${q}" stroke="${c}" stroke-width="8.500"/></g>`;
+    return `<g class="${cls}" stroke-linecap="round">${edge(halo && `${halo} long`, `M${p}L${q}`)}<path d="M${p}L${q}" stroke="${INK}" stroke-width="13"/><path d="M${p}L${q}" stroke="${c}" stroke-width="8.500"/></g>`;
   }
   const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
-  return `<g class="${cls}" transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"><path d="M-15 5H15Q12 14 0 14T-15 5z" fill="${c}"/><path d="M-1 3V-16Q14-10 11 3z" fill="${c}"/><path d="M-4 3V-11Q-12-6-11 3z" fill="#fffaf0"/></g>`;
+  return `<g class="${cls}" transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round">${edge(halo, "M-15 5H15Q12 14 0 14T-15 5zM-11 4V-8L-1-16L11-6V4z")}<path d="M-15 5H15Q12 14 0 14T-15 5z" fill="${c}"/><path d="M-1 3V-16Q14-10 11 3z" fill="${c}"/><path d="M-4 3V-11Q-12-6-11 3z" fill="#fffaf0"/></g>`;
 }
-export function house([x, y], h, cls = "") {
+export function house([x, y], h, cls = "", halo = "") {
   const c = SEATS[h.seat];
   let s = `<g class="${cls}" transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round">`;
+  s += edge(halo, h.city ? "M-22-1Q-13-5-10-17H10Q13-5 22-1L14 1V11H-14V1z" : "M-14 1Q-13-13 0-14T14 1L9 2V10H-9V2z");
   if (h.wall) s += `<path d="M-23 7h6v4h6V7h6v4h10V7h6v4h6V7h6v12h-46z" fill="#c9c2b2"/>`;
   if (h.city) {
     s += `<path d="M-14-3h28v14h-28z" fill="#fffaf0"/><path d="M-5 11V2h10v9z" fill="${INK}"/><path d="M-22-1Q-13-5-10-17H10Q13-5 22-1Q0-7-22-1z" fill="${c}"/>`;
@@ -108,9 +126,9 @@ export function house([x, y], h, cls = "") {
   } else s += `<path d="M-9-1H9v11H-9z" fill="#fffaf0"/><path d="M-14 1Q-13-13 0-14T14 1Q0-4-14 1z" fill="${c}"/>`;
   return s + "</g>";
 }
-export function guard([x, y], g, cls = "") {
+export function guard([x, y], g, cls = "", halo = "") {
   const c = SEATS[g.seat];
-  return `<g class="${cls}" transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round" opacity="${g.on ? 1 : 0.72}">
+  return `<g class="${cls}" transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round" opacity="${g.on ? 1 : 0.72}">${edge(halo, "M0-15L13-9V3Q11 12 0 17Q-11 12-13 3V-9z")}
     <path d="M0-15L13-9V3Q11 12 0 17Q-11 12-13 3V-9z" fill="${g.on ? c : "#8b8578"}"/><circle r="7.500" cy="0" fill="${g.on ? "#fffaf0" : c}" stroke-width="1.500"/>
     <text y="4.500" font-size="12" class="num" stroke="none" fill="${INK}">${g.level}</text></g>`;
 }

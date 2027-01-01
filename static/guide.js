@@ -216,7 +216,9 @@ export function setupGuide({ store }) {
     if (tip) {
       const age = now - tip.since, still = yes(tip.tip);
       // 할 일(do)은 하고 나면 바로, 나머지는 읽을 틈을 준 뒤에 걷는다
-      if (tip.tip.do ? !still : age > (still ? 14000 : 5000)) { see(id, tip.tip.id); dropTip(); }
+      // 계속 참인 상황이어도 할 일이 기다리면 5초 뒤에 비켜 준다
+      const pressing = () => { const done = seen(id); return guide.tips.some((t) => t.do && t !== tip.tip && !done.has(t.id) && yes(t)); };
+      if (tip.tip.do ? !still : age > 14000 || (age > 5000 && (!still || pressing()))) { see(id, tip.tip.id); dropTip(); }
       else { placeTip(); return; }
     }
     if (now < game.ready || document.querySelector(".turnSign, dialog[open]") || !$("talk").hidden) return;
@@ -233,7 +235,10 @@ export function setupGuide({ store }) {
     placeTip();
   }
   function placeTip() {
-    const { box, mark, tip: t } = tip, node = find(t.at);
+    const { box, mark, tip: t } = tip;
+    let node = find(t.at);
+    const seenAt = node?.getBoundingClientRect();
+    if (seenAt && (seenAt.bottom < 20 || seenAt.top > innerHeight - 20)) node = null;  // 쓸어 내려 화면 밖에 있으면 아래쪽에 글만 띄운다
     mark.hidden = !node;
     const h = box.offsetHeight, gap = 14, high = innerHeight;
     let top = high - h - 20, x = innerWidth / 2;
@@ -243,7 +248,7 @@ export function setupGuide({ store }) {
       const r = node.getBoundingClientRect();
       x = r.left + r.width / 2;
       if (r.top - h - gap > 56) { top = r.top - h - gap; box.classList.add("down"); }
-      else if (r.bottom + h + gap < high) { top = r.bottom + gap; box.classList.add("up"); }
+      else if (r.bottom + gap > 8 && r.bottom + h + gap < high) { top = r.bottom + gap; box.classList.add("up"); }
       else top = r.top + r.height / 2 > high / 2 ? 60 : high - h - 20;
     }
     const w = box.offsetWidth, left = Math.min(innerWidth - w - 10, Math.max(10, x - w / 2));
