@@ -9,7 +9,7 @@ export function withSubject(name) {
 }
 export const signed = (n) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 
-// 화면 가운데에 크게 외치는 말.
+// 화면 가운데에 외치는 말. cls의 small, middle은 덜 중요한 순간이다.
 export function shout(root, word, cls = "", small = "") {
   const box = el("div", `shout ${cls}`, el("b", "", word), small ? el("span", "", small) : null);
   box.setAttribute("role", "status");

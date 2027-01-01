@@ -289,5 +289,7 @@ class Game(BaseGame):
         return _seotda_bot.choose(self.view(seat), seat, level, rng)
 
     def bot_delay(self):
+        if self.phase == "result" and self.ready:
+            return .2  # 누군가 결과를 다 보고 눌렀으니, NPC끼리 차례로 기다리지 않는다
         # game.js의 연출 시간(duration)보다 조금 길게 둔다.
-        return 1.3 + sum(1.8 + .6 * len(s["hands"]) if s["k"] == "show" else {"deal": 1, "second": .8}.get(s["k"], .5) for s in self.log)
+        return 1.5 + sum(1.8 + .6 * len(s["hands"]) if s["k"] == "show" else {"deal": 1, "second": .8}.get(s["k"], .5) for s in self.log)

@@ -44,6 +44,11 @@ def best(cards):
     return max(ways(cards), key=lambda w: w["total"])
 
 
+def sets(cards):
+    """모아서 난 족보의 이름. 장수로 나는 점수는 뺀다."""
+    return [name for name, _ in tally(cards)["parts"] if "장" not in name]
+
+
 class Game(BaseGame):
     """phase
       join    네 명일 때, turn이 이번 판을 칠지 쉴지 정한다
@@ -319,8 +324,12 @@ class Game(BaseGame):
         self.end_turn(seat)
 
     def gain(self, seat, cards):
+        old = sets(self.took[seat])
         self.took[seat] += cards
         self.log.append({"k": "gain", "seat": seat, "cards": cards})
+        for name in sets(self.took[seat]):
+            if name not in old:
+                self.log.append({"k": "set", "seat": seat, "word": name})
 
     def finished(self):
         """모두 손패를 다 썼는가."""
@@ -474,11 +483,13 @@ class Game(BaseGame):
         return _gostop_bot.choose(self.view(seat), seat, level, rng, self.options)
 
     def bot_delay(self):
+        if self.phase == "result" and self.ready:
+            return .2  # 누군가 결과를 다 보고 눌렀으니, NPC끼리 차례로 기다리지 않는다
         # game.js의 연출 시간(duration)보다 조금 길게 둔다.
-        return .8 + sum(SECONDS.get(s["k"], .5) for s in self.log)
+        return 1.1 + sum(SECONDS.get(s["k"], .5) for s in self.log)
 
 
-SECONDS = {"deal": 1.6, "play": .6, "flip": .6, "call": .6, "gain": .4, "steal": .3, "ppeok": .8, "shake": 1.3, "go": 1, "stop": 1}
+SECONDS = {"deal": 1.6, "play": .7, "flip": .6, "call": .7, "set": 1, "gain": .4, "steal": .3, "ppeok": .8, "shake": 1.3, "go": 1, "stop": 1}
 
 
 def alike(a, b):

@@ -1,6 +1,7 @@
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { fly, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
 import { ready, face, kindOf, monthOf, junkOf, nameOf } from "/static/games/_hwatu/cards.js";
+import { draggable, forceOf } from "/static/games/_cards/drag.js";
 import { withSubject, signed, shout, autoNext } from "/static/games/_hwatu/play.js";
 
 export const width = 1000;
@@ -16,12 +17,14 @@ export const rules = `<ul>
   <li><b>고박</b>: 고를 부르고 다른 사람이 이기면 셋일 때는 남의 몫까지 혼자 내고, 둘일 때는 2배를 내요.</li>
   <li>아무도 못 나면 나가리로, 다음 판이 2배예요. 이긴 사람이 다음 판의 선이에요.</li>
   <li>넷이면 한 명은 쉬어요. 앞의 두 사람이 모두 치면 마지막 사람이 쉬면서 쥔 광 한 장에 한 사람당 칩 1개를 받아요.</li>
-  <li>내 패를 한 번 누르면 고르고, 다시 누르면 내요. <b>꾹 눌렀다 떼면</b> 세게 내리쳐요. 칩은 이 게임 안에서만 쓰는 점수예요.</li>
+  <li><b>패를 끌어다 바닥에 놓거나</b>, 한 번 눌러 고르고 다시 눌러서 내요. 빠르게 던질수록 세게 내리쳐요. 먹은 패를 누르면 크게 볼 수 있어요. 칩은 이 게임 안에서만 쓰는 점수예요.</li>
 </ul>`;
 
-const TIME = { deal: 1600, play: 600, flip: 600, call: 600, gain: 400, steal: 300, ppeok: 800, shake: 1300, go: 1000, stop: 1000, bonus: 500, join: 200, rest: 900 };
+const TIME = { deal: 1600, play: 700, flip: 600, call: 700, set: 1000, gain: 400, steal: 300, ppeok: 800, shake: 1300, go: 1000, stop: 1000, bonus: 500, join: 200, rest: 900 };
 const CELLS = [6, 8, 2, 12, 1, 3, 11, 13, 5, 9, 0, 4];  // 바닥 자리 번호 -> 5칸씩 세 줄에서의 위치. 가운데는 더미
 const GROUPS = [["g", "광"], ["y", "열"], ["t", "띠"], ["p", "피"]];
+const LOUD = { 쪽: "small", 따닥: "small", "뻑 먹기": "small", 자뻑: "middle", 싹쓸이: "middle", 첫뻑: "middle" };  // 나머지는 크게
+const SETS = [["고도리", [4, 12, 29]], ["홍단", [1, 5, 9]], ["청단", [21, 33, 37]], ["초단", [13, 17, 25]]];
 const WHY = { chongtong: "총통! 같은 달 네 장", ppeok: "한 판에 세 번 쌌어요" };
 
 export function mount(root, api) {
@@ -35,7 +38,9 @@ export function mount(root, api) {
   let game = null, room = null;
   let show = null;      // 지금 화면에 그려진 바닥과 먹은 패. 연출 동안 한 걸음씩 game을 따라간다
   let pick = null;      // 고른 손패
-  let busy = false, playing = false, scene = 0, next = null, pressed = 0;
+  let draggedFrom = false;  // 지금 패를 끌고 있는지
+  let busy = false, playing = false, scene = 0, next = null;
+  let fresh = [];       // 이번 차례에 바닥에 나온 패. 남이 무엇을 냈는지 눈에 띄게 한다
 
   const subject = (i) => (i === room.seat ? "내가" : withSubject(room.players[i].name));
   const mine = () => room.seat !== null && game.turn === room.seat && !playing;
@@ -53,12 +58,33 @@ export function mount(root, api) {
   /* 그리기 */
   function strip(seat) {
     const cards = show.took[seat];
-    return el("div", "took", ...GROUPS.map(([k, label]) => {
+    const box = button("", "took", () => zoom(seat));
+    box.setAttribute("aria-label", `${room.players[seat].name} 먹은 패 크게 보기`);
+    box.append(...GROUPS.map(([k, label]) => {
       const list = cards.filter((c) => kindOf(c) === k).sort((a, b) => a - b), n = k === "p" ? list.reduce((s, c) => s + junkOf(c), 0) : list.length;
-      const box = el("div", "group", el("small", "", label, n ? el("b", "", n) : null), el("div", "minis", ...list.map((c) => el("span", "", face(c)))));
+      const box = el("div", `group ${k}`, el("small", "", label, n ? el("b", "", n) : null), el("div", "minis", ...list.map((c) => el("span", "", face(c)))));
       if (list.length) { box.classList.add("some"); box.style.flexGrow = list.length; }
       return box;
     }));
+    return box;
+  }
+  // 먹은 패를 크게 펼쳐 본다. 모두에게 공개된 것만 보인다.
+  function zoom(seat) {
+    root.querySelector(".zoom")?.remove();
+    const cards = show.took[seat], box = el("div", "zoom", el("h2", "", `${room.players[seat].name}님이 먹은 패`));
+    for (const [k, label] of GROUPS) {
+      const list = cards.filter((c) => kindOf(c) === k).sort((a, b) => a - b);
+      if (list.length) box.append(el("div", "zrow", el("b", "", label === "열" ? "열끗" : label), el("div", "zcards", ...list.map((c) => face(c)))));
+    }
+    if (!cards.length) box.append(el("p", "soft", "아직 먹은 패가 없어요."));
+    const near = SETS.map(([name, set]) => [name, set.filter((c) => cards.includes(c)).length]).filter(([, n]) => n);
+    if (near.length) box.append(el("p", "near", ...near.map(([name, n]) => el("i", n === 3 ? "hot" : "", `${name} ${n}/3`))));
+    const close = button("닫기", "primary", () => box.remove());
+    box.append(close);
+    box.onclick = (e) => { if (e.target === box) box.remove(); };
+    sfx("card");
+    root.append(box);
+    close.focus({ preventScroll: true });
   }
   function seatBox(i) {
     const p = room.players[i], rest = game.resting.includes(i), tags = [];
@@ -99,9 +125,10 @@ export function mount(root, api) {
       cell.classList.add(`n${Math.min(4, cards.length + tied.length)}`);
       if (stack) cell.classList.add("stack");
       if (want === +m) cell.classList.add("match");
+      else if (!want && mine() && game.phase === "play" && game.hand.some((c) => monthOf(c) === +m)) cell.classList.add("can");
       const open = mine() && (game.phase === "choose" ? game.choices.includes.bind(game.choices) : want === +m && unlike(cards) ? () => true : () => false);
       for (const c of [...cards, ...tied]) {
-        let node = face(c);
+        let node = face(c, fresh.includes(c) ? "fresh" : "");
         if (open && open(c)) {
           const b = button("", "choice", () => choose(c));
           b.setAttribute("aria-label", `${nameOf(c)} 먹기`);
@@ -121,12 +148,36 @@ export function mount(root, api) {
 
   const same = (c) => game.hand.filter((x) => monthOf(x) === monthOf(c) && x < 48);
   const canBomb = (c) => c < 48 && same(c).length === 3 && piles(monthOf(c)).length === 1;
+  const triple = (c) => canBomb(c) || canShake(c);
   const canShake = (c) => c < 48 && same(c).length === 3 && !game.shakes[room.seat].includes(monthOf(c));
 
   function throwCard(card, force, more = {}) {
     if (!mine() || busy) return;
-    if (unlike(piles(monthOf(card))) && card < 48 && more.take === undefined) { api.toast("바닥에서 먹을 패를 골라 주세요."); return; }
-    send({ type: "play", card, force, ...more });
+    if (unlike(piles(monthOf(card))) && card < 48 && more.take === undefined) { select(card); pop(bar, 1.05); return; }
+    if (triple(card) && !more.plain && !more.shake) { select(card); pop(bar, 1.05); return; }  // 세 장이면 어떻게 낼지 먼저 묻는다
+    const { plain, ...rest } = more;
+    return send({ type: "play", card, force, ...rest });
+  }
+  function select(c) {
+    pick = c;
+    drawFloor(); drawHand(); drawBar();
+  }
+  // 끌어다 놓은 곳. 짝이 둘이면 그중 어느 패 위에 놓았는지 본다.
+  function dropped(c, { dy, speed, tap, x, y }) {
+    if (tap) {
+      if (pick === c && !draggedFrom) throwCard(c, 1);
+      else { select(c); sfx("pick"); }
+      draggedFrom = false;
+      return false;
+    }
+    floor.classList.remove("aim");
+    draggedFrom = false;
+    const options = c < 48 ? piles(monthOf(c)) : [];
+    const on = document.elementsFromPoint(x, y).map((n) => +n.closest?.(".floor [data-card]")?.dataset.card).find((n) => options.includes(n));
+    if (dy > -45) { select(null); return false; }
+    if (triple(c) || (unlike(options) && on === undefined)) { select(c); throwCard(c, 1); return false; }
+    throwCard(c, forceOf(speed), unlike(options) ? { take: on } : {});
+    return true;
   }
 
   function drawHand() {
@@ -134,23 +185,23 @@ export function mount(root, api) {
     const active = mine() && game.phase === "play" && !busy;
     hand.classList.toggle("wide", game.hand.length > 7);
     hand.replaceChildren(...game.hand.map((c) => {
-      const b = button("", `mine ${pick === c ? "picked" : ""} ${active && c < 48 && piles(monthOf(c)).length ? "fits" : ""}`, () => {
-        const held = pressed ? performance.now() - pressed : 0;
-        pressed = 0;
-        b.classList.remove("charge");
-        if (!active) { if (!playing && !game.over) api.toast(game.phase === "play" ? "아직 내 차례가 아니에요." : "지금은 패를 낼 수 없어요."); return; }
-        if (pick === c) { throwCard(c, held > 350 ? 2 : 1); return; }
-        pick = c;
-        sfx("pick");
-        drawFloor(); drawHand(); drawBar();
-        hand.querySelector(`[data-own="${c}"]`)?.focus({ preventScroll: true });
-      });
+      const b = button("", `mine ${pick === c ? "picked" : ""} ${active && c < 48 && piles(monthOf(c)).length ? "fits" : ""}`, null);
       b.append(face(c));
       b.dataset.own = c;
       b.setAttribute("aria-label", nameOf(c));
       b.setAttribute("aria-pressed", pick === c);
-      b.onpointerdown = () => { if (active && pick === c) { pressed = performance.now(); b.classList.add("charge"); } };
-      b.onpointerleave = b.onpointercancel = () => { pressed = 0; b.classList.remove("charge"); };
+      draggable(b, {
+        can: () => active && mine() && !busy,
+        move: (dx, dy) => {
+          if (Math.hypot(dx, dy) > 9 && !draggedFrom) { draggedFrom = true; pick = c; sfx("pick"); drawFloor(); }
+          floor.classList.toggle("aim", dy < -45);
+        },
+        drop: (d) => dropped(c, d),
+      });
+      b.onclick = (e) => {
+        if (!active) { if (!playing && !game.over) api.toast(game.phase === "play" ? "아직 내 차례가 아니에요." : "지금은 패를 낼 수 없어요."); }
+        else if (!e.detail) dropped(c, { tap: true });  // 자판으로 누를 때
+      };
       b.oncontextmenu = (e) => e.preventDefault();
       return b;
     }));
@@ -179,13 +230,14 @@ export function mount(root, api) {
     }
     if (phase === "choose") { bar.replaceChildren(el("p", "", `${nameOf(game.drawn)}와 짝지을 패를 바닥에서 골라 주세요.`)); return; }
     const row = el("div", "row");
-    let text = "내 차례예요. 낼 패를 골라 주세요.";
+    let text = game.hand.length ? "패를 끌어다 바닥에 놓으세요." : "손패를 다 썼어요. 더미에서 뒤집기만 해요.";
     if (pick !== null) {
       const there = pick < 48 ? piles(monthOf(pick)) : [];
-      text = pick >= 48 ? "한 번 더 누르면 가져오고 새 패를 받아요." : unlike(there) ? "바닥에서 먹을 패를 눌러 주세요." : "한 번 더 누르면 내요. 꾹 눌렀다 떼면 세게!";
+      text = pick >= 48 ? "한 번 더 누르면 가져오고 새 패를 받아요." : unlike(there) ? "짝이 둘이에요. 먹을 패를 바닥에서 눌러 주세요." : triple(pick) ? "같은 달이 세 장이에요! 어떻게 낼까요?" : "한 번 더 누르거나 바닥으로 끌면 내요.";
       const take = unlike(there) ? null : undefined;
       if (canBomb(pick)) row.append(button("폭탄! 세 장 한꺼번에", "primary stop", () => send({ type: "play", card: pick, bomb: true })));
       if (canShake(pick) && take === undefined) row.append(button("흔들고 내기 (2배)", "primary", () => throwCard(pick, 2, { shake: true })));
+      if (triple(pick) && take === undefined) row.append(button("그냥 한 장", "plain", () => throwCard(pick, 1, { plain: true })));
     }
     if (game.blanks[room.seat]) row.append(button(`뒤집기만 하기 (${game.blanks[room.seat]}번)`, "plain", () => send({ type: "blank" })));
     bar.replaceChildren(el("p", "", text), row.children.length ? row : "");
@@ -255,12 +307,16 @@ export function mount(root, api) {
       for (const c of s.cards) lay(c, game.spots);
       if (me) hand.querySelectorAll(".mine").forEach((b) => { if (s.cards.includes(+b.dataset.own)) b.style.visibility = "hidden"; });
       drawFloor();
+      fresh = [...s.cards];
       sfx(s.force ? "whoosh" : "card");
-      const ms = [460, 360, 260][s.force];
-      s.cards.forEach((c, i) => send2(c, from[i], onFloor(c), { ms, arc: [20, 50, 90][s.force], spin: [0, 0, 360][s.force] }));
+      // 남이 낸 패는 가운데에서 크게 보이며 내려온다
+      const ms = me ? [300, 240, 170][s.force] : [560, 500, 420][s.force];
+      s.cards.forEach((c, i) => send2(c, from[i], onFloor(c), { ms, arc: me ? 20 : 40, lift: me ? 1.25 : 2.1, spin: !me && s.force === 2 ? 360 : 0 }));
       await wait(ms);
       sfx(s.force === 2 ? "slam" : "place", .9);
-      if (s.force === 2) { buzz(40); shake(floor, s.cards.length > 1 ? 1 : .5); burst(onFloor(s.cards[0]) ?? floor, { colors: ["#f0b429", "#d2322d"], count: 10 }); }
+      for (const c of s.cards) onFloor(c)?.classList.add("fresh");
+      if (s.cards.length > 1) { buzz([50, 40, 90]); shake(root, 1); burst(onFloor(s.cards[0]) ?? floor, { colors: ["#ff7a2e", "#ffd24a", "#d2322d"], count: 30, spread: 170 }); wave(onFloor(s.cards[0]), { color: "#ff7a2e", size: 3.4 }); }
+      else if (s.force === 2) { buzz(25); shake(floor, .3); }
       await wait(t - ms);
     } else if (s.k === "flip") {
       const deck = rect(floor.querySelector(".deck .hw"));
@@ -274,6 +330,7 @@ export function mount(root, api) {
       const stays = before.choosing === s.card;
       if (!stays) {
         show.drawn = null;
+        fresh.push(s.card);
         if (s.card < 48) lay(s.card, game.spots);
         else show.loose.push(s.card);
         drawFloor();
@@ -305,12 +362,22 @@ export function mount(root, api) {
       send2(s.card, from, inStrip(s.seat, s.card), { ms: 400 });
       await wait(t);
     } else if (s.k === "call") {
-      shout(root, `${s.word}!`, "", s.chips ? `칩 ${s.chips}개씩` : "");
-      sfx(s.word === "폭탄" ? "slam" : "good", 1);
-      if (s.word === "폭탄") shake(root, .7);
+      const loud = LOUD[s.word] ?? "";
+      shout(root, `${s.word}!`, loud, s.chips ? `칩 ${s.chips}개씩` : loud === "small" ? "" : subject(s.seat));
+      sfx(loud === "small" ? "pick" : loud ? "good" : "drum", .4);
+      if (loud === "middle") shake(floor, .3);
+      await wait(t);
+    } else if (s.k === "set") {
+      // 족보가 완성된 순간. 모두에게 보이는 일이라 모두에게 크게 알린다
+      shout(root, `${s.word}!`, "gold", subject(s.seat));
+      sfx("good");
+      buzz([30, 40, 60]);
+      const box = boxOf(s.seat);
+      wave(box, { size: 1.25, ms: 800 });
+      if (box) burst(box, { count: s.word === "오광" ? 40 : 18, spread: s.word === "오광" ? 200 : 110 });
       await wait(t);
     } else if (s.k === "ppeok") {
-      shout(root, "뻑!", "bad");
+      shout(root, "뻑!", "bad middle", subject(s.seat));
       sfx("bad");
       shake(floor, .4);
       await wait(t);
@@ -325,7 +392,8 @@ export function mount(root, api) {
       shout(root, s.k === "go" ? `${s.count}고!` : "스톱!", s.k === "go" ? "" : "bad", subject(s.seat));
       sfx("slam", 1);
       buzz([40, 40, 80]);
-      shake(root, s.k === "go" ? .3 + s.count * .15 : .4);
+      shake(root, Math.min(1, s.k === "go" ? .25 + s.count * .2 : .4));
+      if (s.k === "go") wave(boxOf(s.seat), { color: "#ff7a2e", size: 1.3, ms: 800 });
       await wait(t);
     } else if (s.k === "rest") {
       shout(root, "쉬어요", "calm", `${room.players[s.seat].name}${s.gwang.length ? ` · 광 ${s.gwang.length}장 팔기` : ""}`);
@@ -351,26 +419,27 @@ export function mount(root, api) {
 
   return {
     update(view, nextRoom) {
-      const old = game, fresh = old && view.no !== old.no;
-      const newDeal = fresh && (view.round !== old.round || view.log[0]?.k === "deal");
-      const steps = fresh && view.no === old.no + 1 && !newDeal ? view.log : [];
+      const old = game, moved = old && view.no !== old.no;
+      const newDeal = moved && (view.round !== old.round || view.log[0]?.k === "deal");
+      const steps = moved && view.no === old.no + 1 && !newDeal ? view.log : [];
       scene++;
       room = nextRoom;
       busy = false;
-      pressed = 0;
+      draggedFrom = false;
+      floor.classList.remove("aim");
       next?.stop();
       next = null;
-      root.querySelectorAll(".shout").forEach((x) => x.remove());
-      if (!old || fresh) pick = null;
+      root.querySelectorAll(".shout, .zoom").forEach((x) => x.remove());
+      if (!old || moved) pick = null;
+      if (moved || !old) fresh = [];
       const finish = () => {
         playing = false;
         show = snapshot(view);
         drawAll();
         if (newDeal) dealIn();
-        else if (fresh && view.phase !== "result" && view.turn === room.seat && old.turn !== view.turn) { sfx("turn"); buzz(20); }
-        if (fresh && view.phase === "go" && view.turn === room.seat) { sfx("drum", .6); pop(bar, 1.06); }
-        if (fresh && !newDeal) view.chips.forEach((c, i) => { if (c !== old.chips[i]) { const n = boxOf(i)?.querySelector(".chips"); if (n) pop(n); } });
-        if (fresh && view.phase === "result" && old.phase !== "result") sfx(view.result.winner === null ? "bad" : "coin");
+        if (moved && view.phase === "go" && view.turn === room.seat) { sfx("drum", .6); pop(bar, 1.06); }
+        if (moved && !newDeal) view.chips.forEach((c, i) => { if (c !== old.chips[i]) { const n = boxOf(i)?.querySelector(".chips"); if (n) pop(n); } });
+        if (moved && view.phase === "result" && old.phase !== "result") sfx(view.result.winner === null ? "bad" : "coin");
       };
       if (!steps.length) { game = view; finish(); return newDeal ? TIME.deal : 0; }
       // 점수와 차례는 연출이 끝난 뒤에 바뀌도록, 그동안은 지난 상태 위에서 그린다.

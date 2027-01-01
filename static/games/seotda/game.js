@@ -1,6 +1,7 @@
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, burst, flip, sfx, buzz, calm } from "/static/fx.js";
+import { fly, shake, pop, burst, wave, flip, sfx, buzz, calm } from "/static/fx.js";
 import { ready, face, nameOf } from "/static/games/_hwatu/cards.js";
+import { draggable } from "/static/games/_cards/drag.js";
 import { withSubject, signed, shout, autoNext } from "/static/games/_hwatu/play.js";
 
 export const width = 860;
@@ -14,12 +15,67 @@ export const rules = `<ul>
   <li><b>거는 말</b>: 체크(걸지 않고 넘김), 삥(기본 칩만), 따당(앞 사람의 두 배로), 쿼터(판돈의 4분의 1을 더), 하프(판돈의 절반을 더), 콜(따라감), 다이(포기), 올인(가진 칩 모두). 한 번의 베팅에서 한 사람이 두 번까지 올릴 수 있어요.</li>
   <li>칩이 모자라면 가진 만큼만 내고 끝까지 겨뤄요. 이겨도 내가 낸 만큼씩만 가져와요.</li>
   <li>내 패는 위로 밀어서 조금씩 쪼아 보거나, 톡 눌러서 바로 볼 수 있어요.</li>
+  <li>아래 단추를 눌러도 되고, <b>내 칩을 판돈 쪽으로 밀면 콜</b>(아무도 안 걸었으면 삥), <b>판돈을 톡톡 두드리면 체크</b>, <b>본 패를 판돈 쪽으로 던지면 다이</b>예요.</li>
   <li>정한 판이 끝났을 때 칩이 가장 많은 사람이 이겨요. 한 명 남을 때까지 하면 10판마다 기본 판돈이 두 배가 돼요. 칩은 이 게임 안에서만 쓰는 점수예요.</li>
 </ul>`;
 
 const SAY = { check: "체크", call: "콜", die: "다이", bbing: "삥", double: "따당", quarter: "쿼터", half: "하프", allin: "올인" };
 const WHY = { hunter: "땡잡이가 땡을 잡았어요!", agent: "암행어사 출두!", nine: "구사! 다시 쳐요", fool: "멍텅구리 구사! 다시 쳐요", tie: "비겼어요! 다시 쳐요" };
 const time = (s) => (s.k === "show" ? 1800 + 600 * Object.keys(s.hands).length : { deal: 1000, second: 800, say: 500 }[s.k] ?? 300);
+
+// 칩 무더기. 많을수록 높이 쌓인다.
+export function coins(n) {
+  const box = el("span", "coins"), many = n ? Math.min(12, Math.ceil(Math.log2(n + 1) * 1.5)) : 0;
+  for (let i = 0; i < many; i++) {
+    const c = el("i", `c${i % 3}`);
+    c.style.transform = `translate(${[0, 20, -20, 10][i % 4]}px, ${-Math.floor(i / 4) * 5 + (i % 4 === 3 ? 8 : 0)}px)`;
+    box.append(c);
+  }
+  return box;
+}
+
+/**
+ * 위로 밀어 쪼는 패. 톡 누르면 바로 열린다. 소리는 어떤 패든 같다.
+ * 연 뒤에는 fold.drop으로 던져 포기할 수 있다.
+ */
+export function peel(c, { open, reveal, fold }) {
+  const b = button("", "peel", null), cover = face(null, "cover");
+  b.append(face(c), cover);
+  const label = () => b.setAttribute("aria-label", open ? nameOf(c) : "뒤집힌 내 패. 누르면 봐요");
+  label();
+  if (open) cover.remove();
+  let from = null, far = 0;
+  const show = async () => {
+    if (open) return;
+    open = true;
+    sfx("flip");
+    label();
+    reveal();
+    const end = calm() ? null : cover.animate([{ transform: cover.style.transform || "none" }, { transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }], { duration: 220, easing: "ease-in" });
+    await end?.finished.catch(() => {});
+    cover.remove();
+  };
+  b.onpointerdown = (e) => { if (open) return; from = { x: e.clientX, y: e.clientY }; far = 0; b.setPointerCapture?.(e.pointerId); };
+  b.onpointermove = (e) => {
+    if (!from || open) return;
+    const h = b.offsetHeight, last = Math.floor(far / h * 8), within = (v) => Math.max(-h, Math.min(h, v));
+    const dx = within(e.clientX - from.x), dy = within(e.clientY - from.y);
+    far = Math.min(h, Math.hypot(dx, dy));
+    cover.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx * .06}deg)`;
+    if (Math.floor(far / h * 8) !== last) sfx("tick", far / h);
+  };
+  b.onpointerup = () => {
+    if (!from) return;
+    from = null;
+    if (far < 6 || far > b.offsetHeight * .62) show();  // 조금만 밀었다 놓으면 다시 덮인다
+    else { cover.animate([{ transform: cover.style.transform }, { transform: "none" }], { duration: 160 }); cover.style.transform = ""; sfx("card"); }
+  };
+  b.onpointercancel = () => { from = null; cover.style.transform = ""; };
+  b.onclick = (e) => { if (e.detail === 0) show(); };  // 키보드
+  b.oncontextmenu = (e) => e.preventDefault();
+  if (fold) draggable(b, { can: fold.can, move: (dx, dy) => fold.move(dy), drop: ({ dy }) => { if (dy > -60) return false; fold.drop(); return true; } });
+  return b;
+}
 
 export function mount(root, api) {
   ready();
@@ -40,15 +96,34 @@ export function mount(root, api) {
     if (!ok) { busy = false; drawBar(); }
     return ok;
   }
-  // 칩 무더기. 많을수록 높이 쌓인다.
-  function coins(n) {
-    const box = el("span", "coins"), many = n ? Math.min(12, Math.ceil(Math.log2(n + 1) * 1.5)) : 0;
-    for (let i = 0; i < many; i++) {
-      const c = el("i", `c${i % 3}`);
-      c.style.transform = `translate(${[0, 20, -20, 10][i % 4]}px, ${-Math.floor(i / 4) * 5 + (i % 4 === 3 ? 8 : 0)}px)`;
-      box.append(c);
-    }
-    return box;
+  const canBet = (say) => !busy && !playing && game.menu?.[say] !== undefined;
+  async function bet(say) {
+    aim("");
+    if (!canBet(say)) return false;
+    return send({ type: "bet", say });
+  }
+  // 물건을 판돈 위로 가져왔을 때, 놓으면 무엇이 되는지 보여 준다
+  function aim(word) {
+    middle.classList.toggle("aim", !!word);
+    middle.dataset.aim = word;
+  }
+  const push = () => (canBet("call") ? "call" : "bbing");
+  let tapped = 0;
+  middle.onclick = (e) => {  // 톡톡 두드리면 체크
+    if (!canBet("check")) return;
+    sfx("place", .2);
+    pop(middle.querySelector(".pot b") ?? middle, 1.06);
+    if (e.timeStamp - tapped < 600) { tapped = 0; bet("check"); } else tapped = e.timeStamp;
+  };
+  function tray(i) {
+    const t = coins(game.chips[i]);
+    t.classList.add("tray");
+    draggable(t, {
+      can: () => canBet(push()),
+      move: (dx, dy) => aim(dy < -60 ? `${SAY[push()]} ${game.menu[push()]}` : ""),
+      drop: ({ dy }) => { if (dy > -60) return false; bet(push()); return true; },
+    });
+    return t;
   }
 
   function seatBox(i) {
@@ -59,7 +134,7 @@ export function mount(root, api) {
     const box = el("div", cls,
       el("div", "who", el("b", "name", p.name), p.bot ? el("small", "", `${p.bot}단계`) : null, game.dealer === i ? el("small", "sun", "선") : null),
       cards,
-      el("div", "note", s ? el("b", "", s.name) : out ? el("small", "", game.chips[i] ? "" : "칩을 다 썼어요") : said ? el("b", `say ${said}`, SAY[said]) : el("small", "", game.turn === i && !playing ? "생각 중…" : " ")),
+      el("div", "note", s ? el("b", "", s.name) : out ? el("small", "", game.chips[i] ? "" : "칩을 다 썼어요") : said ? el("b", `say ${said}`, SAY[said], game.bet[i] && said !== "die" && said !== "check" ? ` ${game.bet[i]}` : "") : el("small", "", game.turn === i && !playing ? "생각 중…" : " ")),
       el("div", "chips", `칩 ${game.chips[i]}`, game.bet[i] ? el("small", "", ` 건 칩 ${game.bet[i]}`) : null));
     box.dataset.seat = i;
     return box;
@@ -87,50 +162,19 @@ export function mount(root, api) {
     return code >= 0 && code < 11172 && code % 28 !== 0 && code % 28 !== 8;
   }
 
-  // 위로 밀어 쪼는 패. 톡 누르면 바로 열린다.
-  function peel(c, k) {
-    const b = button("", "peel", null), cover = face(null, "cover");
-    b.append(face(c), cover);
-    const label = () => b.setAttribute("aria-label", open[k] ? nameOf(c) : "뒤집힌 내 패. 누르면 봐요");
-    label();
-    if (open[k]) { cover.remove(); return b; }
-    let from = null, far = 0;
-    const reveal = async () => {
-      if (open[k]) return;
-      open[k] = true;
-      sfx("flip");
-      label();
-      const end = calm() ? null : cover.animate([{ transform: cover.style.transform || "none" }, { transform: "translateY(-130%) rotate(-14deg)", opacity: 0 }], { duration: 220, easing: "ease-in" });
-      await end?.finished.catch(() => {});
-      cover.remove();
-      drawName();
-    };
-    b.onpointerdown = (e) => { if (open[k]) return; from = { x: e.clientX, y: e.clientY }; far = 0; b.setPointerCapture?.(e.pointerId); };
-    b.onpointermove = (e) => {
-      if (!from || open[k]) return;
-      const h = b.offsetHeight, last = Math.floor(far / h * 8);
-      far = Math.max(0, Math.min(h, Math.hypot(e.clientX - from.x, e.clientY - from.y)));
-      const dx = Math.max(-h, Math.min(h, e.clientX - from.x)), dy = Math.max(-h, Math.min(h, e.clientY - from.y));
-      cover.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx * .06}deg)`;
-      if (Math.floor(far / h * 8) !== last) sfx("tick", far / h);
-    };
-    b.onpointerup = () => {
-      if (!from) return;
-      from = null;
-      if (far < 6 || far > b.offsetHeight * .62) reveal();  // 조금만 밀었다 놓으면 다시 덮인다
-      else { cover.animate([{ transform: cover.style.transform }, { transform: "none" }], { duration: 160 }); cover.style.transform = ""; sfx("card"); }
-    };
-    b.onpointercancel = () => { from = null; cover.style.transform = ""; };
-    b.onclick = (e) => { if (e.detail === 0) reveal(); };  // 키보드
-    b.oncontextmenu = (e) => e.preventDefault();
-    return b;
-  }
+  const seen = (c, k) => peel(c, { open: open[k], reveal: () => { open[k] = true; drawName(); }, fold: {
+    can: () => open[k] && !busy && !playing && game.menu?.die !== undefined,
+    move: (dy) => aim(dy < -60 ? "다이" : ""),
+    drop: () => bet("die"),
+  } });
   function drawName() {
     const node = me.querySelector(".hint");
     if (!node) return;
     const all = game.hand.every((_, k) => open[k]);
     node.textContent = !game.hand.length ? "" : all && game.name ? game.name : all ? "한 장 더 받아요" : "밀어서 쪼거나, 눌러서 보세요";
     node.classList.toggle("known", !!(all && game.name));
+    // 좋은 패의 반짝임은 내 화면에만, 소리 없이
+    me.classList.toggle("great", !!(all && /땡$/.test(game.name ?? "")));
   }
   function drawMe() {
     if (room.seat === null) { me.replaceChildren(); return; }
@@ -139,8 +183,8 @@ export function mount(root, api) {
     me.className = `me ${game.turn === i && !playing ? "turn" : ""} ${dead ? "dead" : ""} ${shown[i]?.won ? "won" : ""}`;
     me.dataset.seat = i;
     me.replaceChildren(
-      el("div", "side", el("b", "name", room.players[i].name), el("b", "chips", `칩 ${game.chips[i]}`), game.bet[i] ? el("small", "", `건 칩 ${game.bet[i]}`) : null, game.dealer === i ? el("small", "sun", "선") : null),
-      el("div", "cards", ...game.hand.map((c, k) => peel(c, k))),
+      el("div", "side", el("b", "name", room.players[i].name), el("b", "chips", `칩 ${game.chips[i]}`), tray(i), game.bet[i] ? el("small", "", `건 칩 ${game.bet[i]}`) : null, game.dealer === i ? el("small", "sun", "선") : null),
+      el("div", "cards", ...game.hand.map(seen)),
       el("div", "side right", el("b", "hint", ""), dead ? el("small", "", "다이") : out ? el("small", "", "구경하는 중") : game.said[i] ? el("small", "", SAY[game.said[i]]) : null));
     drawName();
   }
@@ -161,7 +205,15 @@ export function mount(root, api) {
     for (const say of ["die", "check", "call", "bbing", "double", "quarter", "half", "allin"]) {
       const cost = game.menu[say];
       if (cost === undefined) continue;
-      const b = button("", `say ${say}`, () => { sfx("tap"); send({ type: "bet", say }); });
+      const b = button("", `say ${say}`, () => {
+        if (say === "allin" && !b.classList.contains("sure")) {  // 잘못 눌러 다 잃지 않게 한 번 더 묻는다
+          b.classList.add("sure");
+          b.querySelector("small").textContent = "한 번 더!";
+          sfx("pick");
+          return;
+        }
+        bet(say);
+      });
       b.append(el("b", "", SAY[say]), el("small", "", cost ? `칩 ${cost}` : say === "die" ? "포기" : "넘기기"));
       b.disabled = busy;
       grid.append(b);
@@ -190,7 +242,7 @@ export function mount(root, api) {
       game.turn = null;
       if (s.say === "die") game.folded = [...game.folded, s.seat];
       drawFoes(); drawMiddle(); drawMe();
-      if (s.say === "allin") { shout(root, "올인!", "", subject(s.seat)); sfx("slam", 1); shake(root, .7); buzz([40, 40, 80]); }
+      if (s.say === "allin") { shout(root, "올인!", "", subject(s.seat)); sfx("slam", 1); shake(root, .8); buzz([40, 40, 80]); wave(boxOf(s.seat), { color: "#ff7a2e", size: 1.5, ms: 800 }); }
       else if (s.say === "die") sfx("card");
       else if (s.chips) sfx("coin");
       else sfx("tap");
@@ -199,13 +251,14 @@ export function mount(root, api) {
       if (s.chips) {
         toss(small(spot(s.seat)), pot(), Math.min(9, 1 + Math.ceil(Math.log2(s.chips + 1))));
         await wait(330);
-        sfx(loud ? "slam" : "place", .4);
+        sfx(s.say === "allin" ? "slam" : "place", loud ? .6 : .2);
+        if (loud) wave(middle.querySelector(".pot b"), { size: s.say === "allin" ? 3 : 2 });
         game.pot += s.chips;
         game.chips = game.chips.map((c, i) => (i === s.seat ? c - s.chips : c));
         game.bet = game.bet.map((c, i) => (i === s.seat ? c + s.chips : c));
         drawMiddle(); drawFoes(); drawMe();
         const total = middle.querySelector(".pot b");
-        if (total) pop(total, 1.25);
+        if (total) pop(total, loud ? 1.45 : 1.15);
         await wait(t - 330);
       } else await wait(t);
     } else if (s.k === "show") {
@@ -230,7 +283,7 @@ export function mount(root, api) {
       drawFoes(); drawMe();
       for (const [n, i] of s.wins) {
         toss(pot(), small(spot(i)), Math.min(12, 2 + Math.ceil(Math.log2(n + 1) * 1.4)));
-        if (!again.size && boxOf(i)) burst(boxOf(i), { count: 16 });
+        if (!again.size && boxOf(i)) { wave(boxOf(i), { size: 1.3, ms: 800 }); burst(boxOf(i), { count: /땡$/.test(shown[i].name) ? 30 : 14, spread: 130 }); }
       }
       if (s.wins.length) sfx("coin");
       await wait(1300);
@@ -268,6 +321,7 @@ export function mount(root, api) {
       busy = false;
       next?.stop();
       next = null;
+      aim("");
       root.querySelectorAll(".shout").forEach((x) => x.remove());
       if (!old) { open = [false, false]; shown = {}; }
       const finish = () => {
@@ -279,7 +333,6 @@ export function mount(root, api) {
         }
         drawAll();
         if (dealt) { dealCards(view.alive, 0); if (view.log.at(-1).ante) { view.alive.forEach((i) => toss(small(spot(i)), pot(), 1)); sfx("coin"); } }
-        else if (fresh && view.turn === room.seat && room.seat !== null && view.phase !== "result") { sfx("turn"); buzz(20); pop(bar, 1.04); }
         if (fresh && view.phase === "result" && old.phase !== "result" && !Object.keys(view.result.shown).length) { toss(pot(), small(spot(view.result.winner)), 8); sfx("coin"); }
       };
       if (!steps.length) { finish(); return dealt ? 900 : 0; }

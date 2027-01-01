@@ -75,3 +75,36 @@
   .game-seotda .me { --w: 112px; }
   .game-seotda .hint { font-size: 15px; }
 }
+
+.game-seotda .middle { position: relative; border-radius: 16px; transition: background .15s, box-shadow .15s; user-select: none; -webkit-user-select: none; }
+.game-seotda .middle.aim { background: #f0b84a22; box-shadow: 0 0 0 3px var(--gold); }
+.game-seotda .middle.aim::after { content: attr(data-aim); position: absolute; inset: auto 0 8px; font-size: 21px; font-weight: 800; color: var(--gold); text-shadow: 0 2px 6px #000; }
+.game-seotda .tray { width: 78px; height: 44px; margin-top: 6px; cursor: grab; touch-action: none; }
+.game-seotda .tray i { left: 24px; }
+.game-seotda .tray.held, .game-seotda .peel.held { z-index: 7; }
+.game-seotda .tray.held { filter: drop-shadow(0 10px 8px #000a); }
+.game-seotda .me.turn .tray { animation: seotda-tray 1.2s ease-in-out infinite; }
+.game-seotda .me.turn .tray.held { animation: none; }
+@keyframes seotda-tray { 50% { filter: drop-shadow(0 0 7px #f0b84a); } }
+.game-seotda .me.great { background: linear-gradient(100deg, #5d4713, #8a6a1c 45%, #5d4713); box-shadow: 0 0 20px #f0b84a66; }
+.game-seotda .me.great .hint { text-shadow: 0 0 14px #ffd257; }
+.game-seotda .menu .sure { box-shadow: 0 0 0 4px #ffd257; }
+
+/* 튜토리얼 */
+.game-seotda .lesson { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px; --w: 46px; }
+.game-seotda .lesson figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.game-seotda .lesson figcaption { font-size: 15px; font-weight: 800; color: var(--gold); }
+.game-seotda .lesson figcaption small { display: block; font-weight: 400; }
+.game-seotda .lesson.big { --w: 92px; }
+.game-seotda .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; width: min(330px, 100%); --w: 20px; }
+.game-seotda .ladder li { display: flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 9px; background: var(--deep); }
+.game-seotda .ladder b { flex: 1; text-align: left; }
+.game-seotda.stage .middle { width: 100%; flex: none; min-height: 140px; background: var(--deep); }
+.game-seotda .who3 { display: flex; gap: 10px; align-items: end; justify-content: center; }
+.game-seotda .who3 figure, .game-seotda .stage-tray { margin: 0; display: grid; justify-items: center; gap: 14px; }
+@media (max-width: 719px) { .game-seotda .tray { width: 66px; } .game-seotda .tray i { left: 21px; } }
+
+/* 패를 끌 때 글자가 파랗게 선택되거나 길게 눌러 메뉴가 뜨지 않게 */
+.game-seotda { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* 크게 외치는 말이 커졌다 줄어드는 동안 화면이 옆으로 밀리지 않게 */
+html:has(.game-seotda .shout) { overflow-x: clip; }
