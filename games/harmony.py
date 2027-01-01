@@ -293,8 +293,8 @@ class Game(BaseGame):
     def bot_delay(self):
         """화면(game.js)의 연출보다 조금 길게. 토큰을 놓는 동안은 짧게 끊어 지루하지 않게 한다."""
         last = self.log[-1] if self.log else {"type": ""}
-        return {"tokens": 1.2, "place": 1.0, "end": 2.0, "card": 1.4, "shrine": 1.4,
-                "settle": 1.9}.get(last["type"], 1.6) + (0.8 if last.get("shrine") else 0)
+        return {"tokens": 1.7, "place": 1.0, "end": 2.0, "card": 2.0, "shrine": 2.0,
+                "settle": 1.9}.get(last["type"], 1.6) + (0.8 if last.get("shrine") or last.get("done") else 0)
 
     # ── 화면 ─────────────────────────────────────────
     def view(self, seat):
