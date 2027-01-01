@@ -1,11 +1,12 @@
 // 어울숲 화면. 서버가 놓을 수 있는 칸(spots, homes)을 알려 주므로 화면은 규칙을 계산하지 않는다.
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, flip, burst, sfx, buzz, calm } from "/static/fx.js";
-import { NAMES, COLORS, HEX, HEX_IN, SQUASH, stackArt, topOf, tokenSvg, animal, note, patternSvg, patternText } from "./art.js";
+import { fly, shake, pop, flip, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { NAMES, COLORS, HEX, HEX_IN, SQUASH, stackArt, topOf, tokenSvg, animal, note, patternSvg, patternText, cardFace, html } from "./art.js";
+import { grabber, inside } from "./drag.js";
 
 export const width = 1240;
 export const rules = `<ul>
-<li>차례가 오면 가운데 접시 하나에서 <b>토큰 3개를 모두</b> 가져와 내 땅에 놓아요. 한 차례에 한 번, 카드도 1장 고를 수 있어요(최대 4장).</li>
+<li>차례가 오면 가운데 접시 하나에서 <b>토큰 3개를 모두</b> 가져와 내 땅에 놓아요. 한 차례에 한 번, 카드도 1장 고를 수 있어요(최대 4장). 카드를 꾹 눌러 끌어오거나, 눌러서 자세히 보고 골라요.</li>
 <li><b>쌓기</b>: 바위는 바위 위에 3층까지, 줄기는 2층까지, 잎은 줄기 위에, 벽돌은 줄기·바위·벽돌 하나 위에 올려요. 물과 꽃밭은 빈칸에만 놓아요.</li>
 <li>땅의 모습이 카드 무늬와 같아지면(돌리거나 뒤집어도 돼요) 흰 칸 자리에 <b>동물</b>을 놓아요. 동물이 있는 칸에는 더 쌓을 수 없지만, 다른 무늬에는 다시 써도 돼요.</li>
 <li><b>나무</b> 키 1·2·3에 1·3·7점 (잎이 있어야 해요)</li>
@@ -25,16 +26,16 @@ export const rules = `<ul>
 </ul>`;
 
 const NS = "http://www.w3.org/2000/svg";
-const PARTS = [["tree", "나무"], ["rock", "바위산"], ["field", "꽃밭"], ["house", "집"], ["water", "물"], ["animals", "동물"], ["spirits", "정령"], ["shrines", "샘터"], ["whispers", "속삭임"]];
+export const PARTS = [["tree", "나무"], ["rock", "바위산"], ["field", "꽃밭"], ["house", "집"], ["water", "물"], ["animals", "동물"], ["spirits", "정령"], ["shrines", "샘터"], ["whispers", "속삭임"]];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const html = (cls, inner, tag = "div") => { const e = el(tag, cls); e.innerHTML = inner; return e; };
 
 export function mount(root, api) {
   let v = null, room = null;
   let pinned = null;    // 손으로 고른, 들여다볼 사람
   let picked = null;    // 손에서 고른 토큰
   let chosen = null;    // 놓으려고 고른 카드
-  let busy = false, power = 0.35, charge = null, scores = [];
+  let stale = false;    // 무언가를 들고 있는 동안 미뤄 둔 다시 그리기
+  let power = 0.35, charge = null, scores = [];
   const timers = new Set();
   const people = el("div", "people"), market = el("div", "market"), tally = el("div", "tally");
   const map = el("div", "map"), held = el("div", "cards held"), shelf = el("div", "shelf");
@@ -43,7 +44,7 @@ export function mount(root, api) {
   root.append(people, market, el("div", "field", map, tally), el("div", "side", held, shelf, minis), result, dock, sheet);
 
   const later = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
-  const mine = () => !busy && !v.over && !v.choosing && room.seat !== null && v.turn === room.seat;
+  const mine = () => !v.over && !v.choosing && room.seat !== null && v.turn === room.seat;
   const nameOf = (s) => room.players[s].name;
   const card = (id) => v.cards[id];
   const watched = () => pinned ?? (v.over ? room.seat ?? 0 : v.turn);
@@ -84,9 +85,14 @@ export function mount(root, api) {
     const s = watched();
     map.innerHTML = boardSvg(s, true);
     map.style.setProperty("--seat", `var(--s${s})`);
+    map.classList.toggle("mine", s === room.seat);
     if (s !== room.seat) map.append(el("span", "whose", `${nameOf(s)}님의 땅`));
     const part = v.players[s].score;
-    tally.replaceChildren(...PARTS.filter(([k]) => k in part).map(([k, name]) => el("span", part[k] ? "" : "zero", `${name} `, el("b", "", part[k]))));
+    tally.replaceChildren(...PARTS.filter(([k]) => k in part).map(([k, name]) => {
+      const e = el("span", part[k] ? "" : "zero", `${name} `, el("b", "", part[k]));
+      e.dataset.k = k;
+      return e;
+    }));
     markCells();
   }
   // 지금 누를 수 있는 칸: 토큰을 놓을 칸, 또는 동물을 놓을 칸
@@ -165,6 +171,7 @@ export function mount(root, api) {
       b.setAttribute("aria-label", `${nameOf(s)}, ${p.score.total}점, 땅 보기`);
       return b;
     }));
+    minis.hidden = v.over;
     minis.replaceChildren(...v.players.map((p, s) => {
       const b = button("", "mini", () => { pinned = s; draw(); });
       b.innerHTML = boardSvg(s, false);
@@ -180,6 +187,7 @@ export function mount(root, api) {
     market.classList.toggle("open", can);
     market.replaceChildren(...v.market.map((tokens, i) => {
       const b = button("", "dish", () => act("tokens", { spot: i }));
+      b.dataset.dish = i;
       b.innerHTML = tokens.map(tokenSvg).join("");
       b.disabled = !can || !tokens.length;
       b.setAttribute("aria-label", tokens.length ? `${tokens.map((t) => NAMES[t]).join(", ")} 가져오기` : "빈 접시");
@@ -189,19 +197,7 @@ export function mount(root, api) {
   }
 
   /* 카드 */
-  function face(id, placed = 0, cls = "") {
-    const c = card(id), b = button("", `card ${c.group} ${cls}`);
-    b.dataset.card = id;
-    b.append(el("span", "title", c.name), html("pattern", patternSvg(c)));
-    const foot = el("span", "foot");
-    if (c.group === "shrine") foot.append(...[...c.pair].map((t) => dot(t)), el("b", "", "+3"));
-    else if (c.group === "spirit") foot.append(el("span", "", "보너스"));
-    else if (c.group === "whisper") foot.append(el("span", "", `♪ ${placed}/2`));
-    else foot.classList.toggle("many", c.values.length > 4), foot.append(...c.values.map((n, i) => el("b", i < placed ? "got" : "", n)));
-    b.append(foot);
-    return b;
-  }
-  const dot = (t) => { const i = el("i", "dot"); i.style.background = COLORS[t]; i.title = NAMES[t]; return i; };
+  const face = (id, placed = 0, cls = "") => cardFace(card(id), placed, cls);
   function drawHeld() {
     const s = watched(), me = v.players[s];
     const slots = me.held.map(([id, placed]) => {
@@ -218,24 +214,29 @@ export function mount(root, api) {
       return b;
     });
     if (slots.length < 4 && mine() && s === room.seat && !v.drafted && v.row.some(Boolean)) {
-      slots.push(button("+ 카드 고르기", "slot add", () => shelf.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" })));
+      slots.push(button("+ 카드 고르기", "slot add", toShelf));
     }
     while (slots.length < 4) slots.push(el("div", "slot", "빈자리"));
     held.replaceChildren(...slots);
     held.hidden = v.over;
   }
+  // 휴대폰에서 아래 조작판에 가린 동물 카드를 끌어올린다
+  const toShelf = () => shelf.scrollIntoView({ block: "end", behavior: calm() ? "auto" : "smooth" });
+  const takes = (kind) => mine() && !(kind === "card" ? v.drafted : v.shrined) && v.players[room.seat].held.length < 4;
   function drawShelf() {
     shelf.hidden = v.over;
     const row = (ids, kind) => el("div", `cards row-${kind}`, ...ids.map((id, i) => {
       if (!id) return el("div", "slot", "");
       const b = face(id);
+      b.dataset.spot = i;
+      b.dataset.kind = kind;
       b.onclick = () => open(id, 0, kind, i);
       return b;
     }));
-    const can = mine() && !v.drafted && v.players[room.seat].held.length < 4;
-    shelf.replaceChildren(el("div", "label", "숲의 동물들", el("small", "", can ? "한 장 고를 수 있어요" : `남은 카드 ${v.pile}장`)), row(v.row, "card"));
+    const can = takes("card");
+    shelf.replaceChildren(el("div", "label", "숲의 동물들", el("small", "", can ? "한 장을 꾹 눌러 끌어오세요" : `남은 카드 ${v.pile}장`)), row(v.row, "card"));
     shelf.classList.toggle("open", can);
-    if (v.shrines.length) shelf.append(el("div", "label", "샘터", el("small", "", mine() && !v.shrined ? "따로 한 장 고를 수 있어요" : "")), row(v.shrines, "shrine"));
+    if (v.shrines.length) shelf.append(el("div", "label", "샘터", el("small", "", takes("shrine") ? "따로 한 장 더 끌어올 수 있어요" : "")), row(v.shrines, "shrine"));
   }
   // 카드를 크게 보고 고른다
   function open(id, placed, kind, i) {
@@ -279,12 +280,12 @@ export function mount(root, api) {
     }
     if (watched() !== room.seat) { dock.append(el("p", "say", "내 차례예요"), button("내 땅으로", "primary", () => { pinned = null; draw(); })); return; }
     const hand = el("div", "hand");
-    v.hand.forEach((t) => {
-      const b = button("", `tok${t === picked && !chosen ? " on" : ""}`, () => { picked = t; chosen = null; sfx("pick"); draw(); });
+    v.hand.forEach((t, i) => {
+      const b = button("", `tok${t === picked && !chosen && v.hand.indexOf(t) === i ? " on" : ""}`, () => { picked = t; chosen = null; sfx("pick"); draw(); });
       b.innerHTML = tokenSvg(t);
       b.setAttribute("aria-label", `${NAMES[t]} 토큰`);
       b.setAttribute("aria-pressed", t === picked);
-      drag(b, t);
+      b.dataset.t = t;
       hand.append(b);
     });
     const homes = Object.keys(v.homes).length;
@@ -292,48 +293,54 @@ export function mount(root, api) {
     const say = el("p", "say");
     if (chosen) say.append(el("b", "", `${card(chosen).name}, 어디에 놓을까요?`), el("span", "soft", "빛나는 칸을 눌러 주세요"));
     else if (v.hand.length) say.append(el("b", "", `${text}${NAMES[picked]} 놓기`), el("span", "soft", "빛나는 칸을 꾹 누르면 쿵!"));
-    else if (v.took === null) say.append(el("b", "", `${text}내 차례예요`), el("span", "soft", "위에서 접시 하나를 골라 주세요"));
-    else say.append(el("b", "", homes ? "동물을 놓을 수 있어요!" : "다 놓았어요"), el("span", "soft", homes ? "빛나는 칸을 누르세요" : v.drafted || v.players[room.seat].held.length > 3 ? "차례를 마쳐 주세요" : "카드도 한 장 고를 수 있어요"));
+    else if (v.took === null) say.append(el("b", "", `${text}내 차례예요`), el("span", "soft", "접시 하나를 누르거나 땅으로 끌어오세요"));
+    else say.append(el("b", "", homes ? "동물을 놓을 수 있어요!" : "다 놓았어요"), el("span", "soft", homes ? "카드를 땅으로 끌거나 빛나는 칸을 눌러요" : v.drafted || v.players[room.seat].held.length > 3 ? "차례를 마쳐 주세요" : "카드도 한 장 데려올 수 있어요"));
     const undo = v.canUndo && button("↶", "plain undo", () => act("undo"));
     if (undo) { undo.setAttribute("aria-label", "되돌리기"); undo.append(el("span", "", "되돌리기")); }
     if (v.hand.length) dock.append(hand);
     dock.append(say, el("div", "acts", undo,
       v.took !== null && !v.hand.length ? button("차례 마치기", `primary${homes ? "" : " glow"}`, () => act("end")) : null));
   }
-  // 손의 토큰을 땅으로 끌어다 놓기
-  function drag(b, t) {
-    let from = null, copy = null, over = null;
-    b.onpointerdown = (e) => { from = [e.clientX, e.clientY]; b.setPointerCapture(e.pointerId); };
-    b.onpointermove = (e) => {
-      if (!from || (!copy && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 9)) return;
-      if (!copy) {
-        picked = t;
-        chosen = null;
-        markCells();
-        copy = html("drag", tokenSvg(t));
-        root.append(copy);
-        b.classList.add("lifted");
-        sfx("pick");
-      }
-      const up = e.pointerType === "touch" ? 44 : 6;
-      copy.style.transform = `translate(${e.clientX - 32}px,${e.clientY - 32 - up}px)`;
-      const n = document.elementFromPoint(e.clientX, e.clientY - up)?.closest?.(".cell.on");
-      over?.classList.remove("near");
-      over = n && map.contains(n) ? n : null;
-      over?.classList.add("near");
+  /* 들어서 옮기기: 토큰은 땅으로, 접시는 내 쪽으로, 카드는 내 카드 자리로, 동물은 카드에서 땅으로 */
+  const onCell = (x, y) => { const n = document.elementFromPoint(x, y)?.closest?.(".cell.on"); return n && map.contains(n) ? n : null; };
+  const zone = el("div", "zone");
+  const grab = grabber(root, (target) => {
+    if (!mine() || locked || !sheet.hidden) return null;
+    const tok = target.closest(".hand .tok"), dish = target.closest(".dish"), pick = target.closest(".shelf .card"), own = target.closest(".held .card.ready");
+    const end = (done) => { if (!done) chosen = null; zone.remove(); held.classList.remove("zoned"); if (stale) { stale = false; draw(); } };
+    // 아래 조작판은 늘 보이므로 그 위에 놓을 곳을 펼친다
+    const openZone = (words) => {
+      const r = dock.getBoundingClientRect();
+      zone.textContent = words;
+      zone.style.cssText = `left:${r.left}px;width:${r.width}px;height:${Math.max(r.height, 92)}px`;
+      root.append(zone);
     };
-    b.onpointerup = b.onpointercancel = (e) => {
-      from = null;
-      if (!copy) return;
-      copy.remove();
-      copy = null;
-      b.classList.remove("lifted");
-      const c = over ? +over.dataset.cell : null;
-      over = null;
-      if (c !== null && e.type === "pointerup") useCell(c, 0.5);
-      else later(0, draw);
+    if (tok) return {
+      from: tok, ghost: html("", tokenSvg(tok.dataset.t)), size: [64, 64], quick: true, up: 44,
+      start: () => { picked = tok.dataset.t; chosen = null; markCells(); stale = true; },
+      over: onCell, drop: (n) => useCell(+n.dataset.cell, 0.5), end,
     };
-  }
+    if (own) return {
+      from: own, ghost: html("runner", card(own.dataset.card).face), size: [64, 64], up: 44,
+      start: () => { chosen = own.dataset.card; markCells(); stale = true; },
+      over: onCell, drop: (n) => act("settle", { card: own.dataset.card, cell: +n.dataset.cell }), end,
+    };
+    if (dish && v.took === null && !dish.disabled) {
+      const ghost = dish.cloneNode(true), w = dish.offsetWidth;
+      return {
+        from: dish, ghost, size: [w, w], up: w * 0.6, start: () => openZone("여기에 놓으면 토큰 3개를 가져와요"),
+        over: (x, y, finger) => (inside(zone, x, finger) ? zone : inside(map, x, y, 0) ? map : null),
+        drop: () => act("tokens", { spot: +dish.dataset.dish }), end,
+      };
+    }
+    if (pick && takes(pick.dataset.kind)) return {
+      from: pick, ghost: pick.cloneNode(true), size: [pick.offsetWidth, pick.offsetHeight],
+      start: () => { openZone("여기에 놓으면 내 카드가 돼요"); held.classList.add("zoned"); },
+      over: (x, y, finger) => (inside(zone, x, finger) ? zone : inside(held, x, y) ? held : null),
+      drop: () => act(pick.dataset.kind, { spot: +pick.dataset.spot }), end,
+    };
+    return null;
+  });
 
   function draw() {
     if (picked === null || !v.hand.includes(picked)) picked = v.hand[0] ?? null;
@@ -361,10 +368,29 @@ export function mount(root, api) {
       if (p.score.total !== was) { const b = chip(s).querySelector(".score"); b.textContent = p.score.total; pop(b); }
     });
   }
+  /** 남이 가져가는 것이나 완성한 카드를 가운데로 크게 들어 보였다가 제자리로 보낸다. 걸리는 시간을 돌려준다. */
+  function present(node, [w, h], from, to, { words, seat, hold = 480, cls = "" } = {}) {
+    const box = el("div", `present ${cls}`, node, el("b", "", words)), m = map.getBoundingClientRect(), high = h + 30;
+    box.style.cssText = `width:${w}px`;
+    box.style.setProperty("--c", `var(--s${seat})`);
+    root.append(box);
+    const x = clamp(m.left + m.width / 2, w / 2 + 8, innerWidth - w / 2 - 8), y = clamp(m.top + m.height / 2, high / 2 + 60, innerHeight - high / 2 - 80);
+    const at = (r) => `translate(${r.left + r.width / 2 - w / 2}px,${r.top + r.height / 2 - h / 2}px) scale(${Math.max(0.15, Math.min(r.width / w, r.height / h))})`;
+    const mid = `translate(${x - w / 2}px,${y - high / 2}px) scale(1)`, all = 700 + hold;
+    if (calm()) { box.style.transform = mid; later(all, () => box.remove()); return all; }
+    const a = from?.width ? at(from) : mid, r = to.getBoundingClientRect();
+    box.animate([
+      { transform: a, opacity: from?.width ? 1 : 0, easing: "cubic-bezier(.2,1.2,.4,1)" }, { transform: mid, opacity: 1, offset: 380 / all },
+      { transform: mid, opacity: 1, offset: (380 + hold) / all, easing: "ease-in" }, { transform: at(r), opacity: 0.6 },
+    ], { duration: all, fill: "both" }).finished.then(() => box.remove(), () => box.remove());
+    return all;
+  }
+  // 어느 풍경에서 몇 점이 늘었는지
+  const gains = (before, s) => PARTS.map(([k, name]) => [name, (v.players[s].score[k] ?? 0) - (before.players[s].score[k] ?? 0)]).filter(([, n]) => n > 0);
   // 휴대폰에서 카드를 보려고 내렸던 화면을 접시가 보이는 곳으로 올린다
   const home = () => scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
   function play(before, e) {
-    const own = e.seat === room.seat;
+    const own = e.seat === room.seat, landed = grab.take();  // 끌어다 놓았으면 그 자리에서 이어진다
     const old = {
       dish: market.children[e.spot]?.getBoundingClientRect(),
       row: shelf.querySelector(`.row-${e.type === "shrine" ? "shrine" : "card"}`)?.children[e.spot]?.getBoundingClientRect(),
@@ -376,16 +402,23 @@ export function mount(root, api) {
     draw();
     scores = [];
     const seen = watched() === e.seat;
-    const step = {
+    const steps = {
       tokens() {
         sfx("whoosh");
         const to = [...dock.querySelectorAll(".hand .token")];
+        if (!own) {
+          const goal = dock.querySelector(".hand") ?? chip(e.seat);
+          to.forEach((t) => (t.style.visibility = "hidden"));
+          const ms = present(html("taken", e.tokens.map(tokenSvg).join("")), [228, 76], old.dish, goal, { words: nameOf(e.seat), seat: e.seat });
+          e.tokens.forEach((_, i) => later(200 + i * 90, () => sfx("tick", 0.3 + i * 0.3)));
+          later(ms - 40, () => to.forEach((t) => (t.style.visibility = "")));
+          return ms;
+        }
         e.tokens.forEach((t, i) => {
-          const goal = to[i] ?? chip(e.seat);
-          fly(html("", tokenSvg(t)).firstChild, old.dish, goal, { ms: 380, delay: i * 70, arc: 50, spin: 360, scope: root, hide: to[i] });
+          fly(html("", tokenSvg(t)).firstChild, landed ?? old.dish, to[i], { ms: 380, delay: i * 70, arc: 50, spin: 360, scope: root, hide: to[i] });
           later(380 + i * 70, () => sfx("tick", 0.3 + i * 0.3));
         });
-        return own ? 380 : 620;
+        return 380;
       },
       place() {
         if (!seen) { sfx("tick"); countUp(before); return 200; }
@@ -405,7 +438,12 @@ export function mount(root, api) {
           const leafy = pile.querySelector(".leafy");
           if (leafy && !calm()) leafy.animate([{ transform: "scale(.1)" }, { transform: "scale(1.25,1.15)", offset: 0.6 }, { transform: "scale(1)" }], { duration: 480, easing: "ease-out" });
           countUp(before);
-          if (e.shrine) { tag(n, `${card(e.shrine).name} 완성!`, "big"); sfx("good"); burst(n, { colors: ["#8fe3ff", "#fff"], count: 24, spread: 120 }); }
+          const got = gains(before, e.seat), sum = got.reduce((a, [, k]) => a + k, 0);
+          if (e.shrine) { tag(n, `${card(e.shrine).name} 완성!`, "big"); sfx("good"); wave(n, { color: "#8fe3ff", size: 2.6 }); burst(n, { colors: ["#8fe3ff", "#fff"], count: 24, spread: 120 }); }
+          else if (got.length) {  // 큰 점수일 때만 크게
+            tag(n, `${got.map(([name]) => name).join(", ")} +${sum}`, sum > 4 ? "big" : "");
+            if (sum > 4) { sfx("coin"); wave(n); }
+          }
         };
         if (!calm()) for (const p of parts) {
           const base = p.getAttribute("transform")?.match(/-?[\d.]+/g)?.map(Number) ?? [0, 0];
@@ -413,18 +451,32 @@ export function mount(root, api) {
           p.animate([{ ...y(own ? 40 + force * 60 : 130), easing: "ease-in", opacity: own ? 1 : 0.2 }, { ...y(0, " scale(1.12,.8)"), offset: 0.6, opacity: 1 }, { ...y(5), offset: 0.8 }, y(0)], { duration: 330 });
         }
         later(calm() ? 0 : 190, land);
+        if (own && !v.hand.length && takes("card") && !Object.keys(v.homes).length) later(700, () => { if (takes("card") && !grab.active()) toShelf(); });
         return e.shrine ? 1100 : own ? 330 : 520;
       },
       card() {
         if (own) home();
         const goal = (seen && held.querySelector(`[data-card="${e.card}"]`)) || chip(e.seat);
         sfx("card");
-        fly(face(e.card), old.row, goal, { ms: 480, arc: 70, spin: own ? 0 : 360, scope: root, wrap: "cards", hide: seen ? goal : null }).then(() => { sfx("place", 0.2); if (seen) pop(goal, 1.12); });
-        return own ? 420 : 700;
+        if (!own) {
+          if (seen) goal.style.visibility = "hidden";
+          const ms = present(face(e.card), [128, 150], old.row, goal, { words: nameOf(e.seat), seat: e.seat, hold: 650 });
+          later(ms - 40, () => { goal.style.visibility = ""; sfx("place", 0.2); pop(goal, 1.12); });
+          return ms;
+        }
+        fly(face(e.card), landed ?? old.row, goal, { ms: landed ? 260 : 480, arc: landed ? 20 : 70, scope: root, wrap: "cards", hide: goal }).then(() => { sfx("place", 0.2); pop(goal, 1.12); });
+        return 420;
       },
+      shrine: () => steps.card(),
       settle() {
         const c = card(e.card), n = seen ? cellNode(e.cell) : null;
-        if (!n) { sfx("good"); countUp(before); return 300; }
+        // 카드 완성은 이 게임에서 가장 기쁜 순간. 모두에게 카드를 들어 보인다
+        const cheer = () => {
+          const ms = present(face(e.card, c.values.length), [128, 150], old.card, chip(e.seat), { words: "완성!", seat: e.seat, hold: 620, cls: "win" });
+          later(330, () => { sfx("win", 0.6); const b = root.querySelector(".present.win"); if (b) { wave(b, { size: 1.7 }); burst(b, { count: 26, spread: 150 }); } });
+          later(ms, () => { sfx("coin"); pop(chip(e.seat), 1.12); });
+        };
+        if (!n) { sfx("good"); countUp(before); if (e.done) cheer(); return e.done ? 1400 : 300; }
         const pet = c.group === "whisper" ? n.querySelector(".note") : [...n.querySelectorAll(":scope > .pet")].at(-1);
         const runner = html("runner", c.group === "whisper" ? "🎵" : c.face);
         const land = () => {
@@ -432,16 +484,16 @@ export function mount(root, api) {
           buzz([15, 30, 25]);
           burst(pet, { colors: ["#ffd44d", "#ff9d7a", "#fff"], count: 16, spread: 75 });
           if (!calm()) pet.querySelector(".petin")?.animate([{ transform: "scale(1.4,.6)" }, { transform: "translateY(-22px) scale(.9,1.15)", offset: 0.4 }, { transform: "scale(1.12,.88)", offset: 0.75 }, { transform: "none" }], { duration: 480 });
+          if (e.done) cheer();
           const gain = v.players[e.seat].score.total - before.players[e.seat].score.total;
-          tag(pet, e.done ? `${c.name} 완성! +${gain}` : gain ? `+${gain}` : "안녕!", e.done ? "big" : "");
-          if (e.done) later(120, () => { sfx("coin"); burst(chip(e.seat), { count: 18 }); });
+          if (gain || !e.done) tag(pet, gain ? `+${gain}` : "안녕!", e.done ? "big" : "");
           countUp(before);
         };
         pet.style.visibility = "hidden";
         sfx("whoosh");
-        const c0 = old.card ?? chip(e.seat).getBoundingClientRect(), size = pet.getBoundingClientRect().width;
-        fly(runner, { left: c0.left + (c0.width - size) / 2, top: c0.top + 20, width: size, height: size }, pet, { ms: 520, arc: 90, spin: 360, scope: root }).then(() => { pet.style.visibility = ""; land(); });
-        return e.done ? 1250 : own ? 700 : 1000;
+        const c0 = landed ?? old.card ?? chip(e.seat).getBoundingClientRect(), size = pet.getBoundingClientRect().width;
+        fly(runner, { left: c0.left + (c0.width - size) / 2, top: c0.top + 20, width: size, height: size }, pet, { ms: landed ? 240 : 520, arc: landed ? 16 : 90, spin: landed ? 0 : 360, scope: root }).then(() => { pet.style.visibility = ""; land(); });
+        return e.done ? (own ? 1300 : 1850) : own ? 700 : 1000;
       },
       end() {
         const dishes = v.players.length === 1 ? v.market.map((_, i) => i) : [e.spot];
@@ -460,15 +512,15 @@ export function mount(root, api) {
           later(300, () => flip(node, () => { node.classList.remove("back"); node.replaceChildren(...inner); }));
           later(300, () => sfx("flip"));
         });
-        if (v.last && !before.last) { api.toast("곧 끝나요! 이번이 마지막 라운드예요."); sfx("drum", 0.6); }
-        if (mine() || v.turn === room.seat) later(620, () => { sfx("turn"); buzz(30); home(); });
+        if (v.turn === room.seat) later(620, home);
         if (!calm()) map.animate([{ opacity: 0.2, transform: "translateX(24px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "ease-out" });
         return v.turn === room.seat ? 350 : 900;
       },
       undo() { sfx("flip"); countUp(before); return 150; },
       swap() { sfx("flip"); fly(face(e.card), old.row, market.querySelector(".bag span"), { ms: 380, spin: 200, scope: root, wrap: "cards" }); return 300; },
       spirit() { sfx("good"); burst(chip(e.seat), { colors: ["#c9f5a8", "#fff"], count: 14 }); return 350; },
-    }[e.type];
+    };
+    const step = steps[e.type];
     const ms = step ? step() : 0;
     chip(0) && v.players.forEach((_, s) => { if (e.type === "end" || e.type === "tokens" || e.type === "card") chip(s).querySelector(".score").textContent = v.players[s].score.total; });
     return ms;
@@ -524,16 +576,18 @@ export function mount(root, api) {
       updates++;
       locked = false;
       letGo();
+      if (same && grab.active()) { stale = true; return 0; }
       if (same) { drawPeople(); drawMap(); drawHeld(); drawDock(); return 0; }  // 접속 상태만 바뀜
       if (last?.seat === r.seat || v.over) close();
       if (v.turn === r.seat && pinned !== r.seat) pinned = null;
-      if (v.over) return finish(!!before);
+      if (v.over) { grab.take(); return finish(!!before); }
       result.replaceChildren();
       if (fresh) return play(before, last);
+      grab.take();
       draw();
       if (!before) scrollTo(0, 0);
       return 0;
     },
-    destroy() { letGo(); timers.forEach(clearTimeout); },
+    destroy() { letGo(); grab.destroy(); timers.forEach(clearTimeout); },
   };
 }

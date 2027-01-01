@@ -1,4 +1,7 @@
-// 어울숲 그림: 토큰, 쌓은 풍경, 무늬. 좌표는 육각형 한 변이 50인 크기.
+// 어울숲 그림: 토큰, 쌓은 풍경, 무늬, 카드. 좌표는 육각형 한 변이 50인 크기.
+import { el, button } from "/static/ui.js";
+
+export const html = (cls, inner, tag = "div") => { const e = el(tag, cls); e.innerHTML = inner; return e; };
 export const NAMES = { W: "물", F: "꽃밭", R: "바위", T: "줄기", L: "잎", H: "벽돌" };
 const TOP = { W: "#58b4e6", F: "#ffd44d", R: "#b4b9c0", T: "#a8744a", L: "#74bf4d", H: "#e4694c" };
 const SIDE = { W: "#2f7fb3", F: "#cf9a1c", R: "#7d838c", T: "#74492a", L: "#4a8a2f", H: "#a83f2a" };
@@ -53,3 +56,18 @@ export function patternSvg(card) {
 }
 const KO = { W: "물", F: "꽃밭", R1: "높이 1 바위", R2: "높이 2 바위", R3: "높이 3 바위", L1: "키 1 나무", L2: "키 2 나무", L3: "키 3 나무", H: "집(두 층)", H1: "벽돌 하나", T1: "줄기 하나" };
 export const patternText = (card) => card.pattern.map(([, k], i) => KO[k] + (i ? "" : "(여기에 놓기)")).join(", ");
+const dot = (t) => { const i = el("i", "dot"); i.style.background = COLORS[t]; i.title = NAMES[t]; return i; };
+/** 카드 한 장. 이름 띠의 색은 동물이 사는 풍경의 색이다. placed는 이미 놓은 수 */
+export function cardFace(c, placed = 0, cls = "") {
+  const b = button("", `card ${c.group} ${cls}`), title = el("span", "title", c.name);
+  if (c.id) b.dataset.card = c.id;
+  if (c.pattern) title.style.background = COLORS[c.pattern[0][1][0]];
+  b.append(title, html("pattern", patternSvg(c)));
+  const foot = el("span", "foot");
+  if (c.group === "shrine") foot.append(...[...c.pair].map(dot), el("b", "", "+3"));
+  else if (c.group === "spirit") foot.append(el("span", "", "보너스"));
+  else if (c.group === "whisper") foot.append(el("span", "", `♪ ${placed}/2`));
+  else { foot.classList.toggle("many", c.values.length > 4); foot.append(...c.values.map((n, i) => el("b", i < placed ? "got" : "", n))); }
+  b.append(foot);
+  return b;
+}
