@@ -14,8 +14,8 @@ PREY = {"deputy": "renegade", "renegade": "outlaw", "outlaw": "deputy"}  # 셋�
 
 # 화면이 각 사건을 보여 주는 시간(ms). NPC의 틈도 이 값으로 잰다.
 MS = {
-    "turn": 350, "draw": 420, "play": 650, "check": 1500, "dodge": 700, "block": 500, "hit": 750, "heal": 450,
-    "steal": 650, "drop": 650, "take": 450, "pass": 700, "die": 1700, "discard": 400, "shuffle": 300, "blast": 900,
+    "turn": 350, "draw": 420, "play": 1000, "check": 1500, "dodge": 700, "block": 500, "hit": 850, "heal": 450,
+    "steal": 700, "drop": 650, "take": 450, "pass": 700, "die": 1700, "discard": 400, "shuffle": 300, "blast": 900,
     "skip": 600, "look": 500,
 }
 
@@ -625,4 +625,6 @@ class Game(BaseGame):
         return _bang_bot.choose(self.view(seat), seat, level, rng, self.feud)
 
     def bot_delay(self):
-        return self.beat / 1000 + (0.5 if self.ask else 0.6)
+        # 차례가 막 바뀌었으면 공통 틀의 "○○님 차례"가 지나갈 틈을 더 둔다.
+        last = next((e["type"] for e in reversed(self.events) if e["type"] in ("turn", "play")), None)
+        return self.beat / 1000 + (0.5 if self.ask else 1.3 if last == "turn" else 0.6)

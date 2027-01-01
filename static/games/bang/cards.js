@@ -53,3 +53,18 @@ export const PEOPLE = {
   crow: ["까마귀 노인", "누가 쓰러지면 그 사람의 카드를 모두 가져요."],
   twin: ["쌍권총 달래", "탕!을 몇 장이든 낼 수 있어요."],
 };
+
+export const KEEP = new Set(["barrel", "scope", "horse", "jail", "dynamite", ...Object.keys(GUNS)]);
+// 카드의 색: 공격은 빨강, 지키고 낫는 것은 초록, 뽑기는 금색, 방해는 보라, 앞에 놓는 것은 파랑
+const GROUPS = { attack: ["bang", "duel", "wolves", "gatling"], guard: ["miss", "beer", "feast"], gain: ["wagon", "safe", "store"], trick: ["panic", "kick"] };
+export const groupOf = (kind) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(kind)) ?? "keep";
+
+// 이번에 새로 일어난 일. 너무 밀리면 뒤쪽만 보여 준다. guide.js도 같은 시간표를 쓴다.
+export function freshEvents(before, view) {
+  const last = before?.events.at(-1)?.no ?? 0;
+  const fresh = before ? view.events.filter((e) => e.no > last) : [];
+  let total = 0;
+  return fresh.slice(fresh.findLastIndex((e) => (total += e.ms) > 9000) + 1);
+}
+// 내가 낸 카드는 이미 아는 것이라 짧게 보여 준다.
+export const lengthOf = (e, seat) => (e.type === "play" && e.seat === seat ? Math.min(e.ms, 650) : e.ms);
