@@ -94,6 +94,7 @@ export function mount(root, api) {
     me.hidden = hand.hidden = panel.hidden = my() === null;
     if (my() === null) return;
     const p = game.players[my()];
+    me.getAnimations().forEach((a) => a.cancel());  // 쓰러지는 연출이 남긴 기울기
     me.className = `me ${classes(my())}`;
     me.dataset.seat = my();
     const face = portrait(p.person), [who, skill] = PEOPLE[p.person];
@@ -211,7 +212,7 @@ export function mount(root, api) {
     } else if (game.over) {
       out.push(say("모두의 정체가 공개됐어요."));
     } else if (!p.alive) {
-      out.push(say(`쓰러졌어요. ${game.trio ? "" : "우리 편이 이기면 나도 이겨요."}`));
+      out.push(say(game.trio || p.role === "renegade" ? "쓰러졌어요. 남은 승부를 지켜봐요." : "쓰러졌어요. 우리 편이 이기면 나도 이겨요."));
     } else if (mode) {
       const need = mode === "herb" ? 2 : game.extra;
       out.push(say(`버릴 카드 ${need}장을 골라 주세요. (${picked.length}/${need})`),
@@ -421,7 +422,7 @@ export function mount(root, api) {
         buzz([80, 40, 120]);
         shout(e.seat, "콰앙!", 600);
         if (at) burst(at, { colors: ["#ff6a2b", "#ffd257", "#3a2114"], count: 34, spread: 190, size: 13 });
-        shake(root, 1);
+        shake(seats, 1); shake(street, 1);
         break;
       case "hit":
         setHp(e.seat, hp[e.seat] - e.hits);
@@ -456,7 +457,7 @@ export function mount(root, api) {
         box.animate([{ scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 200, easing: "ease-in" });
         sfx("slam", 1);
         buzz(60);
-        shake(root, .5);
+        shake(seats, .5);
         await wait(1150);
         box.remove();
         break;

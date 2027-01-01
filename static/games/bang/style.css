@@ -1,4 +1,4 @@
-.game-bang { flex: 1; display: flex; flex-direction: column; gap: 10px; --paper: #f3e2bd; --ink: #2c1a11; --wood: #4a2a1a; --dusk: #2a1712; margin: 0 -14px; padding: 10px 12px 8px; background: linear-gradient(#5a2a22, #8a4628 38%, #a8683a 62%, #3b2017 62.1%, #2a1712); border-radius: 14px; }
+.game-bang { flex: 1; display: flex; flex-direction: column; gap: 10px; --paper: #f3e2bd; --ink: #2c1a11; --wood: #4a2a1a; --dusk: #2a1712; margin: 0 -14px; padding: 10px 12px 8px; background: linear-gradient(#5a2a22, #8a4628 38%, #a8683a 62%, #3b2017 62.1%, #2a1712); border-radius: 14px; overflow-x: clip; }
 .game-bang .posse { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 7px; }
 .game-bang .seat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; width: 100%; min-height: 0; padding: 5px 6px 6px; border-radius: 6px; background: var(--paper); color: var(--ink); text-align: left; box-shadow: 0 3px 0 #0006; align-content: start; }
 .game-bang .posse li { display: grid; min-height: 0; padding: 0; background: none; border-radius: 6px; gap: 0; font-weight: 400; }
