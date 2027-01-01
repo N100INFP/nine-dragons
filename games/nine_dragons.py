@@ -48,6 +48,7 @@ class Game(BaseGame):
     title = "아홉 용"
     based_on = "구룡투"
     summary = "1부터 9까지 한 장씩, 아홉 번의 눈치 싸움이에요."
+    category, minutes = "bluff", 10
     min_players = max_players = 2
     options = [{"id": "clock", "label": "제한 시간 (30초 + 초읽기 10초)", "type": "bool", "default": True}]
 

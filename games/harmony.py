@@ -19,6 +19,7 @@ class Game(BaseGame):
     title = "어울숲"
     based_on = "하모니즈"
     summary = "토큰을 쌓아 풍경을 만들고 동물 친구를 불러와요."
+    category, minutes = "light", 40
     min_players = 1
     max_players = 4
     options = [

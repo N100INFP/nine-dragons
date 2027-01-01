@@ -67,6 +67,7 @@ class Game(StoneGame):
     title = "바둑"
     based_on = "바둑"
     summary = "돌로 땅을 둘러싸 더 넓은 집을 지어요."
+    category, minutes = "classic", 40
     options = [
         {"id": "size", "label": "판 크기", "type": "choice", "default": 9, "choices": [
             {"value": 9, "label": "9줄 (짧게)"}, {"value": 13, "label": "13줄"}, {"value": 19, "label": "19줄 (정식)"},

@@ -100,6 +100,7 @@ class Game(BaseGame):
     title = "온누리 동물원"
     based_on = "아크노바"
     summary = "우리를 짓고 동물을 맞이하며, 자연을 지키는 동물원을 가꿔요."
+    category, minutes = "strategy", 120
     min_players = 2
     max_players = 4
     options = [

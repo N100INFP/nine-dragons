@@ -22,6 +22,7 @@ def test_contract(id, monkeypatch):
     monkeypatch.setattr("time.time", lambda: 1000.0)  # 남은 시간을 보여 주는 게임도 같은 화면이 나오게
     cls = games.GAMES[id]
     assert cls.title and cls.summary
+    assert cls.category in games.CATEGORIES and cls.minutes > 0  # 게임 목록을 나누는 기준
     for file in ("game.js", "style.css", "icon.svg"):
         assert (STATIC / id / file).is_file(), file
     options = {o["id"]: o["default"] for o in cls.options}

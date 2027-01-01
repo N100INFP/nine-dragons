@@ -12,6 +12,7 @@ class Game(BaseGame):
     title = "고을 잇기"
     based_on = "카르카손"
     summary = "타일을 이어 성과 길을 만들고 일꾼을 세워 점수를 얻어요."
+    category, minutes = "light", 40
     min_players = 2
     max_players = 5
     options = [

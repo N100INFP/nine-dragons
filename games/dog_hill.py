@@ -172,6 +172,7 @@ class Game(BaseGame):
     title = "살랑 언덕"
     based_on = "윙스팬"
     summary = "개를 입양해 줄 세우고, 산책 묘기를 이어 가요."
+    category, minutes = "strategy", 70
     min_players = 2
     max_players = 5
     options = [

@@ -67,6 +67,7 @@ class Game(BaseGame):
     title = "굴뚝골"
     based_on = "브라스: 버밍엄"
     summary = "골짜기에 공방과 길을 놓고 장터의 주문을 채워요."
+    category, minutes = "strategy", 120
     min_players = 2
     max_players = 4
     options = [
