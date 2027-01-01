@@ -53,6 +53,9 @@ function cube(red) {
     el("div", `face f${n}`, ...Array.from({ length: 9 }, (_, i) => el("i", PIPS[n].includes(i + 1) ? "pip" : "")))));
 }
 
+// 주사위를 다 보여 주는 데 걸리는 시간(ms)
+export const rollTime = (power) => 1850 + 9 * power;
+
 export function stageFor(root) {
   const layer = el("div", "fx");
   layer.setAttribute("aria-hidden", "true");
@@ -112,7 +115,7 @@ export function stageFor(root) {
     });
     later(roll + 950, () => tray.classList.add("gone"));
     later(roll + 1250, () => tray.remove());
-    return roll + 1000;
+    return rollTime(power);
   }
 
   // 그림 하나가 from에서 to까지 포물선으로 날아간다. 좌표는 화면 기준.
@@ -131,6 +134,27 @@ export function stageFor(root) {
     a.oncancel = () => card.remove();
   }
 
+  // 말 하나가 사람 칸에서 지도로 날아간다
+  function toss(color, from, to, ms) {
+    if (!from || !to) return;
+    const dot = el("i", "toss");
+    dot.style.background = color;
+    layer.append(dot);
+    const at = ([x, y], s) => `translate(${x - 11}px, ${y - 11}px) scale(${s})`;
+    const top = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - 30];
+    dot.animate([{ transform: at(from, 0.6) }, { transform: at(top, 1.5) }, { transform: at(to, 1) }], { duration: ms, easing: "ease-in-out", fill: "both" }).onfinish = () => dot.remove();
+  }
+
+  // 늘거나 준 만큼이 떠오르는 작은 글
+  function float(text, at, cls = "") {
+    if (!at) return;
+    const b = el("b", `float ${cls}`, text);
+    b.style.left = `${Math.min(innerWidth - 42, Math.max(42, at[0]))}px`;
+    b.style.top = `${at[1]}px`;
+    layer.append(b);
+    later(1100, () => b.remove());
+  }
+
   // 가운데에 잠깐 크게 뜨는 알림
   function banner(title, text = "", cls = "", ms = 1100) {
     const box = el("div", `banner ${cls}`, el("b", "", title), text && el("span", "", text));
@@ -141,7 +165,7 @@ export function stageFor(root) {
   }
 
   return {
-    dice, fly, banner, later,
+    dice, fly, toss, float, banner, later,
     stop() { timers.forEach(clearTimeout); timers.clear(); layer.replaceChildren(); },
   };
 }
