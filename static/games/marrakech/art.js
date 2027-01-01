@@ -11,12 +11,15 @@ const svg = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 
 export const RUG_IMAGE = RUGS.map(({ base, dark, light, mark }) => svg(200, 100, `
+  <defs><linearGradient id="s" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient></defs>
   <g stroke="${light}" stroke-width="2.4">${range(13).map((i) => `<path d="M2 ${8 + i * 7}H12M188 ${8 + i * 7}H198"/>`).join("")}</g>
   <rect x="9" y="3" width="182" height="94" rx="2" fill="${dark}"/>
-  <rect x="15" y="9" width="170" height="82" fill="none" stroke="${light}" stroke-width="2.5" stroke-dasharray="6 4"/>
-  <rect x="21" y="15" width="158" height="70" fill="${base}"/>
-  ${[55, 145].map((x) => `<g transform="translate(${x} 50)"><path d="${mark}" fill="${light}" fill-rule="evenodd"/></g>`).join("")}
-  <path d="M100 20 108 35 100 50 92 35ZM100 50 108 65 100 80 92 65Z" fill="${dark}"/>`));
+  <rect x="12" y="6" width="176" height="88" fill="none" stroke="#f3c95c" stroke-width="2.5"/>
+  <g fill="${light}">${range(21).map((i) => `<path d="M${20 + i * 8} 9l3.500 3.500-3.500 3.500-3.500-3.500ZM${20 + i * 8} 84l3.500 3.500-3.500 3.500-3.500-3.500Z"/>`).join("")}${range(8).map((i) => `<path d="M17 ${18 + i * 9}l3.500 3.500-3.500 3.500-3.500-3.500ZM183 ${18 + i * 9}l3.500 3.500-3.500 3.500-3.500-3.500Z"/>`).join("")}</g>
+  <rect x="23" y="18" width="154" height="64" fill="${base}" stroke="#f3c95c" stroke-width="1.5"/>
+  ${[55, 145].map((x) => `<g transform="translate(${x} 50)"><path d="M-27-28q10 2 10 10q-9 0-10-10ZM27-28q-10 2-10 10q9 0 10-10ZM-27 28q10-2 10-10q-9 0-10 10ZM27 28q-10-2-10-10q9 0 10 10Z" fill="#f3c95c"/><path d="${mark}" fill="${light}" stroke="${dark}" stroke-width="1.5" fill-rule="evenodd"/></g>`).join("")}
+  <path d="M100 20 108 35 100 50 92 35ZM100 50 108 65 100 80 92 65Z" fill="#f3c95c" stroke="${dark}" stroke-width="2"/>
+  <rect x="9" y="3" width="182" height="94" rx="2" fill="url(#s)"/>`));
 
 // 위에서 내려다본 낙타. 위쪽을 보고 있다.
 export const CAMEL = `<svg viewBox="0 0 100 100" aria-hidden="true">
@@ -27,7 +30,7 @@ export const CAMEL = `<svg viewBox="0 0 100 100" aria-hidden="true">
   <ellipse cx="50" cy="65" rx="17" ry="28" fill="#d69a57" stroke="#5d3513" stroke-width="3"/>
   <ellipse cx="50" cy="51" rx="9" ry="8" fill="#edc084" stroke="#5d3513" stroke-width="2"/>
   <ellipse cx="50" cy="80" rx="9" ry="8" fill="#edc084" stroke="#5d3513" stroke-width="2"/>
-  <path d="M29 58H71V73H29Z" fill="#7b2d5b" stroke="#ffe0a0" stroke-width="2.5"/>
+  <path d="M29 58H71V73H29Z" class="saddle" stroke="#ffe0a0" stroke-width="2.5"/>
   <path d="M29 65.500H71" stroke="#ffe0a0" stroke-width="2.5" stroke-dasharray="5 4"/>
   <path d="M43 20 38 24M57 20 62 24" stroke="#5d3513" stroke-width="4" stroke-linecap="round"/>
   <path d="M42 18Q42 12 45 9L46 1Q50-3 54 1L55 9Q58 12 58 18 56 25 50 25 44 25 42 18Z" fill="#dba663" stroke="#5d3513" stroke-width="2.6"/>

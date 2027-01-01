@@ -6,9 +6,17 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];  // x, y. 0위 1오른쪽 2아�
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // 연출 시간(ms). games/marrakech.py의 bot_delay와 맞춘다.
-export const TURN = 400, STEP = 300, AROUND = 350, SETTLE = 500, LAY = 850;
+export const TURN = 400, STEP = 300, AROUND = 350, SETTLE = 500, LAY = 850, GROW = 700;
+export const BIG = 7;  // 이만큼부터는 큰 자릿값으로 크게 보여 준다
 export const dieTime = (power) => 800 + 6 * power;
-export const payTime = (n) => 1000 + 90 * Math.min(n, 12);
+export const payTime = (n) => 1000 + 90 * Math.min(n, 12) + (n >= BIG ? 500 : 0);
+export const grows = (e) => (e.area ?? 0) >= 4;
+/** 일어난 일 하나를 보여 주는 시간. turned는 낙타가 먼저 도는지. */
+export function timeOf(e, turned) {
+  if (e.type === "lay") return LAY + (grows(e) ? GROW : 0);
+  const walk = e.path.reduce((sum, p) => sum + STEP + (p[3] ? AROUND : 0), 0);
+  return (turned ? TURN : 0) + dieTime(e.power) + SETTLE + walk + (e.to !== null ? payTime(e.cells.length) : 250);
+}
 
 /** 가장자리 샛길. 칸 단위 좌표와 방향(도)의 점들, 그리고 도는 각도. */
 export function sidePath([r, c, h], [r2, c2, h2]) {
@@ -109,7 +117,7 @@ export function throwDie(layer, value, power, later) {
 }
 
 /** 말아 둔 양탄자가 툭 떨어진 뒤 주르륵 펼쳐진다. */
-export function unroll(rug, later) {
+export function unroll(rug, later, mine = false) {
   const [cloth, roll] = rug.children, drop = 230, ms = 430;
   roll.style.display = "block";
   roll.animate([{ transform: "translate(-50%,0) scale(2.1)", opacity: 0 }, { transform: "translate(-50%,0) scale(1)", opacity: 1 }], { duration: drop, easing: "ease-in", fill: "backwards" });
@@ -120,6 +128,7 @@ export function unroll(rug, later) {
   later(drop + ms, () => {
     roll.style.display = "none";
     sfx("card");
+    if (mine) cloth.append(el("i", "glint"));  // 내가 깐 것은 비단처럼 한 번 반짝인다
     cloth.animate([{ transform: "none" }, { transform: "scale(1.05, .95)" }, { transform: "scale(.98, 1.03)" }, { transform: "none" }], { duration: 190 });
   });
 }
