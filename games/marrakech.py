@@ -188,7 +188,7 @@ class Game(BaseGame):
         color = self.piles[seat].pop()
         self.top[a] = self.top[b] = len(self.rugs)
         self.rugs.append((color, a, b))
-        self.note(type="lay", seat=seat, color=color, cells=[a, b])
+        self.note(type="lay", seat=seat, color=color, cells=[a, b], area=len(self.area(a)))
         self.advance()
 
     def advance(self):
@@ -216,9 +216,9 @@ class Game(BaseGame):
             return 2.4  # 시작 화면이 지나가도록
         e = self.events[-1]
         if e["type"] == "lay":
-            return 1.9
+            return 2.7 if e.get("area", 0) >= 4 else 1.9
         turns = sum(p[3] for p in e["path"])
-        pay = 1.0 + 0.09 * min(len(e["cells"]), 12) if e["to"] is not None else 0
+        pay = 1.0 + 0.09 * min(len(e["cells"]), 12) + (0.5 if len(e["cells"]) >= 7 else 0) if e["to"] is not None else 0
         return 0.4 + 0.8 + 0.006 * e["power"] + 0.5 + 0.3 * e["steps"] + 0.35 * turns + pay + 0.9
 
     def view(self, seat):
