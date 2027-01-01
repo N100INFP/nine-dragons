@@ -296,7 +296,8 @@ export function news(before, view, { who, name, seat }) {
   for (const t of tips) if (t.saw?.({ view, seat })) happened.add(t.id);
   const out = [], seen = view.ev.filter((e) => e.s !== undefined && SAY[e.k]);
   for (const s of new Set(seen.map((e) => e.s))) {
-    const mine = seen.filter((e) => e.s === s).sort((a, b) => WEIGHT.indexOf(a.k) - WEIGHT.indexOf(b.k)).slice(0, 2);
+    const all = seen.filter((e) => e.s === s), real = all.filter((e) => e.k !== "move");  // 무엇을 했는지 보이면 행동 이름은 뺀다
+    const mine = (real.length ? real : all).sort((a, b) => WEIGHT.indexOf(a.k) - WEIGHT.indexOf(b.k)).slice(0, 2);
     mine.reverse().forEach((e, i) => out.push({ seat: s, text: `${who(s)} ${SAY[e.k](e)}`, at: PLACE[e.k] === ".shelf" ? ".shelf" : `[data-who="${s}"]`, after: 150 + i * 700 }));
   }
   const lines = out.slice(0, 4);

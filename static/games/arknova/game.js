@@ -459,7 +459,7 @@ export function mount(root, api) {
     if (e.rooms) return [title(e.k === "move" ? "옮길 건물을 지도에서 눌러 주세요" : "없앨 빈 우리를 지도에서 눌러 주세요"), bar(skip("그만두기"))];
     const g = ghostNow();
     if (e.grow) return [title("1칸 키울 우리를 지도에서 골라 주세요"), bar(skip("그만두기"), main("키우기", g?.cells, () => choose({ v: e.grow.findIndex((x) => x[1].join() === g.cells.join()) })))];
-    return [title(`${josa(KINDS[e.kind].name, "을", "를")} ${e.k === "put" ? "놓을 곳을 눌러 주세요" : "무료로 지어요. 지도를 눌러 주세요"}`), bar(!e.must && skip("건너뛰기"), spinner(), main("짓기", g?.cells, () => choose({ cells: mode.cells })))];
+    return [title(`${josa(KINDS[e.kind].name, "을", "를")} ${e.k === "put" ? "놓을 곳을 눌러 주세요" : "무료로 지어요. 그림자를 끌어 옮기세요"}`), bar(!e.must && skip("건너뛰기"), spinner(), main("짓기", g?.cells, () => choose({ cells: mode.cells })))];
   }
 
   /* 카드 크게 보기 */
