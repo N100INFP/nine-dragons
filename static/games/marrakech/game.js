@@ -335,6 +335,7 @@ export function mount(root, api) {
   }
 
   function settle(played) {
+    market.clear();  // 남은 연출의 뒷정리가 새로 그린 표시를 지우지 않게
     shown = { ...copy(view), ready: true };
     busy = false;
     way = 0;

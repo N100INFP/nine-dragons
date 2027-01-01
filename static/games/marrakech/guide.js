@@ -144,23 +144,23 @@ export const tips = [
   { id: "outother", at: ".who.out", when: (c) => playing(c) && c.view.out.some(Boolean), text: "자릿값을 다 못 낸 사람은 탈락해요. 그 사람의 양탄자에 멈춰도 이제 공짜예요." },
   { id: "paid", at: ".me .money", when: (c) => playing(c) && rolled1(c) && last(c).seat === c.seat && last(c).to !== null, text: (c) => `남의 양탄자에 멈췄어요. 이어진 ${last(c).cells.length}칸만큼 자릿값을 냈어요.` },
   { id: "earned", at: ".me .money", when: (c) => playing(c) && rolled1(c) && last(c).to === c.seat, text: (c) => `자릿값 ${last(c).paid}닢을 받았어요! 내 양탄자를 넓게 이을수록 더 많이 받아요.` },
-  { id: "own", at: ".camel", when: (c) => playing(c) && rolled1(c) && last(c).seat === c.seat && last(c).own, text: "내 양탄자에 멈췄어요. 돈을 내지 않아요." },
-  { id: "around", at: ".camel", when: (c) => playing(c) && rolled1(c) && last(c).path.some((p) => p[3]), text: "시장 끝에서는 샛길을 따라 옆줄로 돌아 들어와요. 샛길은 칸으로 세지 않아요." },
-  { id: "free", at: ".camel", when: (c) => playing(c) && rolled1(c) && last(c).seat === c.seat && last(c).to === null && !last(c).own, text: "빈 바닥에 멈춰서 낼 돈이 없어요." },
+  { id: "own", at: ".who.on", when: (c) => playing(c) && rolled1(c) && last(c).seat === c.seat && last(c).own, text: "내 양탄자에 멈췄어요. 돈을 내지 않아요." },
+  { id: "around", at: ".who.on", when: (c) => playing(c) && rolled1(c) && last(c).path.some((p) => p[3]), text: "시장 끝에서는 샛길을 따라 옆줄로 돌아 들어와요. 샛길은 칸으로 세지 않아요." },
+  { id: "free", at: ".who.on", when: (c) => playing(c) && rolled1(c) && last(c).seat === c.seat && last(c).to === null && !last(c).own, text: "빈 바닥에 멈춰서 낼 돈이 없어요." },
   { id: "chosen", do: true, at: ".go", when: (c) => mine(c, "lay") && c.find(".ghost") && c.find(".go"), text: "여기가 좋으면 이 단추를 눌러 펼쳐요. 다른 칸을 누르면 바꿀 수 있어요." },
-  { id: "cover", at: ".open", when: (c) => mine(c, "lay") && !c.find(".carrying") && c.view.places.some((p) => under(c.view.rugs, p).some((x) => c.view.owner[x] !== c.seat)), text: "남의 양탄자도 덮을 수 있어요. 덮으면 상대의 칸이 줄어요. 한 장을 통째로 덮는 것만 안 돼요." },
   { id: "lay", do: true, at: ".hand", when: (c) => mine(c, "lay") && c.find(".hand") && !c.find(".ghost, .carrying"), text: "이제 양탄자를 깔 차례예요. 말아 둔 양탄자를 집어서 낙타 옆 밝은 칸에 놓으세요." },
+  { id: "cover", at: ".open", when: (c) => mine(c, "lay") && !c.find(".carrying") && c.view.places.some((p) => under(c.view.rugs, p).some((x) => c.view.owner[x] !== c.seat)), text: "남의 양탄자도 덮을 수 있어요. 덮으면 상대의 칸이 줄어요. 한 장을 통째로 덮는 것만 안 돼요." },
   { id: "covered", at: ".latest", when: (c) => playing(c) && laid(c) && last(c).seat !== c.seat && under(c.view.rugs.slice(0, -1), last(c).cells).some((x) => c.view.owner[x] === c.seat), text: "상대가 내 양탄자를 덮었어요. 덮인 칸은 점수에서 빠지고 이어진 땅도 끊길 수 있어요." },
   { id: "joined", at: ".latest", when: (c) => playing(c) && laid(c) && last(c).seat === c.seat && last(c).area >= 4, text: (c) => `내 땅이 ${last(c).area}칸으로 이어졌어요. 누가 여기 멈추면 그만큼 받아요.` },
   { id: "grown", at: ".latest", when: (c) => playing(c) && laid(c) && last(c).seat !== c.seat && last(c).area >= 4, text: (c) => `상대의 땅이 ${last(c).area}칸으로 이어졌어요. 여기 멈추면 그만큼 내야 하니 덮거나 피하세요.` },
   { id: "area", at: ".me .area", when: (c) => playing(c) && laid(c) && last(c).seat === c.seat, text: "지금 보이는 내 양탄자 칸 수예요. 끝날 때 1칸이 1점이에요." },
+  { id: "way", do: true, at: ".ways", when: (c) => mine(c, "roll") && !c.root.dataset.turned && !c.find(".thrown"), text: "낙타가 갈 방향을 골라요. 판의 숫자는 그만큼 나왔을 때 멈출 칸이에요." },
+  { id: "throw", do: true, at: ".gauge", when: (c) => mine(c, "roll") && c.root.dataset.turned && !c.find(".thrown"), text: "막대가 움직일 때 눌러 주사위를 던져요. 세기는 구르는 모습만 바꿔요." },
   { id: "broke", at: ".me .money", when: (c) => mine(c, "roll") && ahead(c).some((s) => s.rent > c.view.coins[c.seat]), text: "조심하세요! 가진 금화보다 비싼 자리가 있어요. 거기 멈추면 탈락해요." },
   { id: "pricey", at: ".stop span", when: (c) => mine(c, "roll") && c.find(".stop span"), text: "빨간 숫자는 그 칸에 멈추면 낼 자릿값이에요. 주사위는 2와 3이 더 잘 나와요." },
   { id: "two", at: ".hand", when: (c) => c.view.owner.length > c.room.players.length && mine(c, "lay") && c.view.events.filter((e) => e.seat === c.seat).length > 2, text: "둘이 할 때는 한 사람이 두 색을 섞어 써요. 자릿값은 색마다 따로 세요." },
   { id: "double", at: ".stop", when: (c) => mine(c, "roll") && [...c.root.querySelectorAll(".stop b")].some((b) => b.textContent.includes("·")), text: "점으로 이은 두 숫자는 같은 칸에 멈춘다는 뜻이에요. 모서리 샛길은 같은 칸으로 돌아와요." },
   { id: "final", at: ".me .left", when: (c) => playing(c) && c.view.left[c.seat] === 1, text: "깔 양탄자가 한 장 남았어요. 모두 다 깔면 끝나요." },
-  { id: "way", do: true, at: ".ways", when: (c) => mine(c, "roll") && !c.root.dataset.turned && !c.find(".thrown"), text: "낙타가 갈 방향을 골라요. 판의 숫자는 그만큼 나왔을 때 멈출 칸이에요." },
-  { id: "throw", do: true, at: ".gauge", when: (c) => mine(c, "roll") && c.root.dataset.turned && !c.find(".thrown"), text: "막대가 움직일 때 눌러 주사위를 던져요. 세기는 구르는 모습만 바꿔요." },
   { id: "watch", at: ".who.on", when: (c) => playing(c) && c.view.turn !== c.seat, text: "테두리가 빛나는 사람의 차례예요. 낙타의 안장도 그 사람의 색으로 바뀌어요." },
 ];
 
@@ -180,5 +180,7 @@ export function news(before, view, { seat, who, name }) {
       rugs = [...rugs, [e.color, ...e.cells]];
     }
   }
+  const most = (v) => Math.max(...v.left);
+  if (!view.over && most(before) > 1 && most(view) === 1) lines.push({ big: true, text: "마지막 한 바퀴!", sub: "이제 한 장씩만 더 깔면 끝나요" });
   return lines;
 }
