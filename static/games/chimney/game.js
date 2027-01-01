@@ -1,6 +1,6 @@
 import { el, button } from "/static/ui.js";
-import { fly, pop, burst, shake, sfx, buzz, wait, calm } from "/static/fx.js";
-import { SEATS, VALE, GOOD, SHOP, good, shop, plot, layout, ground, towns, road, cart, coin } from "./art.js";
+import { fly, pop, burst, shake, wave, sfx, buzz, wait, calm } from "/static/fx.js";
+import { SEATS, VALE, GOOD, SHOP, good, shop, plot, layout, ground, towns, road, cart, coin, lanterns, pile } from "./art.js";
 
 export const width = 1240;
 export const rules = `
@@ -49,8 +49,8 @@ export function mount(root, api) {
   svg.setAttribute("viewBox", "0 15 700 705");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "골짜기 지도");
-  const base = g(), roads = g(), town = g(), shops = g(), marks = g(), fx = g("fx");
-  svg.append(base, roads, town, shops, marks, fx);
+  const base = g(), roads = g(), town = g(), shops = g(), fest = g("fest"), marks = g(), fx = g("fx");
+  svg.append(base, roads, town, shops, fest, marks, fx);
   stage.append(svg);
 
   let v, room, L, step = null, tool = null, spots = [], picks = [], alive = true, needle = 0, held = [], busy = false; // busy: 보낸 행동이 화면에 돌아오기 전
@@ -89,10 +89,26 @@ export function mount(root, api) {
     }).join("");
     if (v.now?.kind === "rain") shops.innerHTML += v.map.river.map((e) => { const [x, y] = mid(e); return `<path d="m${x - 11} ${y - 11} 22 22m0-22-22 22" stroke="#c63a26" stroke-width="7" stroke-linecap="round"/>`; }).join("");
   }
+  // 축제가 열린 장터, 내 주문이 가는 장터, 방금 누가 손댄 곳
+  function drawFest() {
+    const M = v.map.places.length, e = v.events.find((x) => x.seat != null);
+    let s = v.now?.kind === "fair" ? lanterns(...L.at[M + v.now.what]) : "";
+    const mine = {};
+    for (const o of v.me && !v.over ? v.me.orders : []) mine[o.market] = (mine[o.market] ?? 0) + 1;
+    for (const m in mine) { const [x, y] = L.at[M + +m]; s += `<g class="pinned" transform="translate(${x + 25} ${y - 24})"><path d="M-11-13h22v20h-7l-4 7-4-7h-7z" fill="#fbf3e0" stroke="#7c3328" stroke-width="3"/><text y="3">${mine[m]}</text></g>`; }
+    if (e) {
+      const at = e.type === "deliver" ? [L.at[M + e.order.market]] : e.edge != null ? [mid(e.edge)] : (e.slots ?? (e.slot != null ? [e.slot] : [])).map((i) => L.slots[i]);
+      for (const [x, y] of at) s += `<circle class="last" cx="${x}" cy="${y}" r="${e.type === "deliver" ? 37 : 28}" stroke="${SEATS[e.seat]}"/>`;
+    }
+    fest.innerHTML = s;
+    svg.classList.toggle("raining", v.now?.kind === "rain");
+  }
   function drawMarks() {
     const list = can() && ["build", "road", "steam", "upgrade", "work"].includes(tool) ? affordable(tool) : [];
     marks.innerHTML = list.map((i) => { const [x, y] = spotAt(i); return `<circle class="${spots.includes(i) ? "chosen" : "spot"}" cx="${x}" cy="${y}" r="${tool === "road" || tool === "steam" ? 14 : 25}"/>`; }).join("");
     svg.classList.toggle("picking", list.length > 0);
+    // 고를 수 있는 공방만 밝게 남긴다
+    for (const n of shops.querySelectorAll(".shop")) n.classList.toggle("faint", list.length > 0 && (tool === "upgrade" || tool === "work") && !list.includes(+n.dataset.i));
   }
   svg.onclick = (event) => {
     const list = can() && tool && !["take", "labor", "deliver"].includes(tool) ? affordable(tool) : [];
@@ -111,8 +127,9 @@ export function mount(root, api) {
   function drawPeople() {
     people.replaceChildren(...v.seats.map((s, i) => {
       const box = el("div", `person${v.turn === i ? " turn" : ""}`, el("b", "name", nameOf(i)),
-        el("strong", "score", s.score), html("span", "money", `${coin}${s.money}`), el("small", "", `주문 ${s.orders} · 벌이 ${s.income}${s.loans ? ` · 빚 ${s.loans}` : ""}`));
+        el("strong", "score", s.score), html("span", "money", `${coin}${s.money}`), el("small", "", `주문${s.orders} 벌이${s.income}${s.loans ? ` 빚${s.loans}` : ""}`));
       box.style.setProperty("--c", SEATS[i]);
+      box.append(html("span", "pile", pile(s.money)));
       if (s.craft) { const c = el("small", "craft", CRAFT[s.craft][0]); c.title = CRAFT[s.craft][1]; box.append(c); }
       return box;
     }));
@@ -188,7 +205,7 @@ export function mount(root, api) {
       return panel.append(el("p", "soft", `${slotName(spots[0])}에 지을 공방`), row(...list.map(([slot, kind, c]) => {
         const best = Math.max(...(held.length ? held.map((i) => v.me.cards[i]) : v.me.cards).map((x) => fit(x, slot, kind)));
         if (best === 2) c = Math.max(0, c - 2);
-        const b = html("button", "primary make", `${good(kind)}<span>${SHOP[kind]} ${c}냥${best ? "" : ", 패 2장"}</span>`);
+        const b = html("button", `primary make${best ? "" : " two"}`, `${good(kind)}<span>${SHOP[kind]} ${c}냥${best ? "" : ", 패 2장"}</span>`);
         b.type = "button";
         b.disabled = c > purse();
         b.onclick = () => send({ type: "build", slot, kind });
@@ -238,6 +255,7 @@ export function mount(root, api) {
   function draw() {
     if (tool !== "take" && tool !== "deliver" && !can()) reset();
     root.classList.toggle("done", v.over);
+    drawFest();
     drawMarks();
     drawCards();
     cancelAnimationFrame(needle);
@@ -246,7 +264,8 @@ export function mount(root, api) {
     say.textContent = message();
     news.textContent = [`${v.era}연대 ${v.round}/${v.rounds}바퀴`, v.now && weather(v.now), v.next && !v.over && `다음: ${weather(v.next)}`].filter(Boolean).join(" · ");
     tools.replaceChildren(...(v.over ? [] : TOOLS.filter(([t]) => v.me || t === "take").map(([t, name]) => {
-      const b = button(t === "take" && !can() ? "주문판" : name, `tool${tool === t ? " on" : ""}`, () => { const same = tool === t; reset(); if (!same) tool = t; sfx("tap"); draw(); });
+      const b = button(t === "take" && !can() ? "주문판" : t === "road" && v.era === 3 ? "증기길 놓기" : t === "steam" ? "길 바꾸기" : name, `tool${tool === t ? " on" : ""}`, () => { const same = tool === t; reset(); if (!same) tool = t; sfx("tap"); draw(); });
+      b.dataset.tool = t;
       if (t === "deliver" && can()?.deliver.some((d) => d[1] <= purse())) b.classList.add("ready");
       b.disabled = t !== "take" && t !== "deliver" && (!can() || (t !== "labor" && !affordable(t).length));
       return b;
@@ -276,9 +295,9 @@ export function mount(root, api) {
     await c.animate(pts.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: ms, easing: "ease-in-out", fill: "both" }).finished.catch(() => {});
     c.remove();
   }
-  async function float(x, y, text) {
+  async function float(x, y, text, big) {
     const t = document.createElementNS(NS, "text");
-    t.setAttribute("class", "float");
+    t.setAttribute("class", big ? "float big" : "float");
     t.textContent = text;
     fx.append(t);
     await t.animate([{ transform: `translate(${x}px,${y}px) scale(.4)`, opacity: 0 }, { transform: `translate(${x}px,${y - 34}px) scale(1.25)`, opacity: 1, offset: 0.3 }, { transform: `translate(${x}px,${y - 62}px)`, opacity: 0 }], { duration: 1000, fill: "both" }).finished.catch(() => {});
@@ -300,7 +319,7 @@ export function mount(root, api) {
   const carryMs = (e) => (e?.moved?.some((m) => m.route.length) ? Math.min(850, 260 * Math.max(...e.moved.map((m) => m.route.length))) : 0);
   function length(events) {
     if (calm()) return 0;
-    return events.reduce((n, e) => n + (e.type === "round" || e.type === "era" ? 1300 + (e.lost?.length ? 1200 : 0) : carryMs(e) + 550), 0);
+    return events.reduce((n, e) => n + (e.type === "round" ? (e.weather?.kind === "fair" ? 400 : 0) : e.type === "era" ? 1300 + (e.lost?.length ? 1200 : 0) : carryMs(e) + (e.type === "deliver" && e.points >= 11 ? 950 : 550)), 0);
   }
   // 큰물: 사라진 수레길이 물결에 밀려 내려간다
   async function flood(lost) {
@@ -316,7 +335,10 @@ export function mount(root, api) {
     for (const e of events) {
       if (!alive) return;
       if (e.type === "era") { sfx("drum", 0.8); await banner(`${e.era}연대가 저물어요`, e.got.map(([a, b], i) => `${nameOf(i)}: 길 ${a} + 공방 ${b}`)); if (e.lost?.length) await flood(e.lost); continue; }
-      if (e.type === "round") { if (e.round === 1 || e.weather) { sfx(e.round === 1 ? "start" : "turn"); await banner(e.round === 1 ? `${e.era}연대가 열려요` : `${e.round}바퀴`, [e.weather && weather(e.weather), e.round === 1 && e.era === 2 && "증기길과 3단계 공방이 풀려요"].filter(Boolean)); } continue; }
+      if (e.type === "round") {
+        if (e.weather?.kind === "fair") { const at = L.at[v.map.places.length + e.weather.what]; wave(screenAt(at, 24), { color: "#ffd98a", size: 2.6 }); await wait(400); }
+        continue;
+      }
       const ms = carryMs(e);
       e.cards?.forEach((c, i) => { const r = stage.getBoundingClientRect(), from = people.children[e.seat]; if (from) fly(cardFace(c), from, new DOMRect(r.left + r.width / 2 - 30 + i * 50, r.top + r.height * 0.42, 60, 44), { ms: 420, delay: i * 60, spin: 10, scope: root }); });
       if (ms) await Promise.all(e.moved.filter((m) => m.route.length).map((m, i) => wait(i * 60).then(() => haul(m, ms))));
@@ -330,7 +352,8 @@ export function mount(root, api) {
         sfx("slam", 0.5);
         buzz(20);
         burst(screenAt(L.slots[e.slot]), { colors: ["#d8c79c", SEATS[e.seat], "#fbf3e0"], count: 12, spread: 48 });
-        shake(stage, 0.15);
+        if (e.level === 3) { sfx("good"); wave(screenAt(L.slots[e.slot]), { size: 3 }); } // 금지붕
+        else shake(stage, 0.15);
         await wait(250);
       } else if (e.type === "road" || e.type === "steam") {
         drawMap({ edge: e.edge });
@@ -349,11 +372,13 @@ export function mount(root, api) {
         await wait(420);
       } else if (e.type === "deliver") {
         const at = L.at[v.map.places.length + e.order.market];
+        const big = e.points >= 11;
         sfx("good");
-        burst(screenAt(at), { count: 18, spread: 70 });
-        float(...at, `명성 +${e.points}`);
+        if (big) { sfx("slam", 0.6); shake(stage, 0.35); wave(screenAt(at, 30), { size: 3.2, ms: 800 }); }
+        burst(screenAt(at), { count: big ? 34 : 16, spread: big ? 120 : 65 });
+        float(...at, `명성 +${e.points}`, big);
         coins(screenAt(at), e.seat, e.money);
-        await wait(520);
+        await wait(big ? 900 : 520);
       } else if (e.type === "take") {
         sfx("card");
         const from = dock.querySelector(".board") ?? dock;
@@ -383,7 +408,7 @@ export function mount(root, api) {
       drawMap(["build", "upgrade"].includes(first?.type) ? { slot: first.type === "build" ? first.slot : undefined } : { edge: first?.type === "road" || (first?.type === "steam" && !old.roads[first.edge]) ? first.edge : undefined });
       draw();
       if (!events.length) { drawPeople(); return 0; }
-      play(events).then(() => { if (alive && v === view) { drawMap(); drawPeople(); if (first.seat != null) pop(people.children[first.seat].querySelector(".score")); } });
+      play(events).then(() => { if (alive && v === view) { drawMap(); drawPeople(); if (first.seat != null) pop(people.children[first.seat].querySelector(first.type === "deliver" ? ".score" : ".money")); } });
       return length(events);
     },
     destroy() { alive = false; cancelAnimationFrame(needle); },
