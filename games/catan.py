@@ -617,7 +617,7 @@ class Game(BaseGame):
         self._settle()
         new = [x["kind"] for x in self.shows if x["id"] > shown]
         # 화면의 연출이 끝날 때까지 NPC가 기다릴 시간
-        self.pace = 0.5 if kind in ("offer", "reply", "withdraw") else 1.9 if "card" in new else 1.2
+        self.pace = 0.5 if kind in ("offer", "reply", "withdraw") else 2.9 if "card" in new else 1.6
         if self.rolls > rolls:
             self.pace = 3.2 + self.throw * 0.009 + (1.5 if "raid" in new else 0)
 

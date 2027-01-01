@@ -1,6 +1,6 @@
 """마지막 불씨 규칙. 네트워크와 무관한 순수 게임 로직.
 
-겹쳐 놓은 카드에서 번갈아 하나씩 가져와 세 갈래 승리(길, 부족, 땅)를 다툰다.
+겹쳐 놓은 카드에서 번갈아 하나씩 가져와 세 갈래 승리(길, 종족, 땅)를 다툰다.
 카드와 땅의 내용은 _ember_data.py, NPC는 _ember_bot.py에 있다.
 """
 from itertools import product
@@ -22,7 +22,7 @@ CHAPTERS = ("1장", "2장", "3장")
 class Game(BaseGame):
     title = "마지막 불씨"
     based_on = "반지의 제왕: 중간계를 위한 결투"
-    summary = "불씨를 지키는 여명과 뒤쫓는 그믐, 둘이서 겨루는 세 갈래 승부예요."
+    summary = "마지막 불씨를 산꼭대기로 나르는 여명, 바짝 뒤쫓는 그믐. 세상을 건 두 사람의 싸움이에요."
     category, minutes = "strategy", 40
     min_players = 2
     max_players = 2
@@ -252,7 +252,7 @@ class Game(BaseGame):
 
     def _claim(self, seat, region, price):
         self.sites.remove(region)
-        self.note("site", region=region, pay=price)
+        self.note("site", region=region, pay=price, name=SITES[region]["name"])
         todo = [("fort", region), *SITES[region]["does"]]
         if self.has(seat, "pilgrim"):
             todo.append(("again",))
@@ -633,7 +633,7 @@ class Game(BaseGame):
             if e["t"] in ("play", "sell", "site", "ally"):
                 break
             recent += 1
-        return min(4.2, 1.7 + 0.45 * recent)
+        return min(5.2, 2.5 + 0.5 * recent)
 
 
 assert len(CARDS) == 69 and len(TOKENS) == 18 and len(TRIBES) == 6

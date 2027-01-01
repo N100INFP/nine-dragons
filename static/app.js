@@ -142,6 +142,7 @@ socket.on("state", (s) => {
     setPath(`/r/${s.code}`);
     $("home").hidden = true;
     $("room").hidden = false;
+    scrollTo(0, 0);  // 목록 아래쪽의 게임을 골라도 대기실은 처음부터 보이게
   }
   latest = s;
   pump();

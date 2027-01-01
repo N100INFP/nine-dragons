@@ -222,4 +222,7 @@ class Game(BaseGame):
         return min(again, default=None)
 
     def bot_delay(self):
-        return 0.8 if self.calls else 1.9 if any(e["type"] in ("bust", "shuffle") or e.get("hit") for e in self.events) else 1.5
+        # 카드가 날아가고 "○○님 차례"가 보인 뒤에 움직인다.
+        if self.calls:
+            return 0.8
+        return 2.8 if any(e["type"] == "bust" or e.get("hit") for e in self.events) else 1.9

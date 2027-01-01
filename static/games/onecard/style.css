@@ -27,12 +27,13 @@
 .game-onecard .deck { position: relative; padding: 0; background: none; }
 .game-onecard .deck::before { content: ""; position: absolute; inset: 4px -4px -4px 4px; z-index: -1; border-radius: 7px; background: #16305c; border: 2px solid #d9d2c0; }
 .game-onecard .deck span { position: absolute; left: 0; right: 0; bottom: 8px; margin: auto; width: max-content; padding: 1px 8px; border-radius: 9px; background: #0e1b33; color: #fff; font-size: 13px; }
-.game-onecard .deck:not(:disabled) { box-shadow: 0 0 0 3px var(--gold); border-radius: 8px; }
+.game-onecard button.deck:not(:disabled) { box-shadow: 0 0 0 3px var(--gold); border-radius: 8px; }
 .game-onecard .pile { position: relative; width: var(--card); aspect-ratio: 5 / 7; }
 .game-onecard .pile .pcard { position: absolute; inset: 0; rotate: var(--turn); translate: var(--dx) 0; }
 .game-onecard .pile .pcard:last-child { rotate: 0deg; translate: none; }
 .game-onecard .side { display: grid; gap: 8px; justify-items: center; }
 .game-onecard .need { display: grid; justify-items: center; gap: 3px; padding: 6px 8px; border-radius: 10px; background: #f4eedf; color: #191a1d; }
+.game-onecard .need > .psuit { width: 44px; }
 .game-onecard .need small { font-size: 12px; white-space: nowrap; }
 .game-onecard .need .pair { display: flex; }
 .game-onecard .need .pair .psuit { width: 24px; }
@@ -74,3 +75,25 @@
 .game-onecard .suit .psuit { width: 40px; }
 .game-onecard .suit small { font-weight: 400; }
 .game-onecard .center { text-align: center; }
+
+/* 집고, 던지고, 끌어오기 */
+.game-onecard .deck { touch-action: none; }
+.game-onecard .pile.aim::after { content: ""; position: absolute; inset: -12px; border: 4px solid var(--gold); border-radius: 16px; box-shadow: 0 0 24px var(--gold); animation: oc-aim .4s ease-in-out infinite alternate; }
+@keyframes oc-aim { to { transform: scale(1.06); } }
+.game-onecard.taking .panel { border-radius: 14px; box-shadow: 0 0 0 4px var(--gold), 0 0 26px #f0b84a88; }
+/* 공격을 받는 사람 */
+.game-onecard .foes .hit { border-color: var(--red); background: #4a1d15; animation: oc-hit .6s ease-in-out infinite alternate; }
+@keyframes oc-hit { from { box-shadow: 0 0 4px #e2694f; } to { box-shadow: 0 0 18px 3px #e2694f; } }
+.game-onecard .status.hit { color: #ffb09c; }
+.game-onecard .status.mine.hit { font-size: 19px; color: #ffcf8a; }
+
+/* 튜토리얼 */
+.stage.game-onecard .hand { width: 100%; }
+.stage.game-onecard .why { min-height: 24px; font-size: 15px; color: #ffb09c; }
+.stage.game-onecard .deck { width: var(--card); }
+.stage.game-onecard .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 16px; }
+.stage.game-onecard figure { margin: 0; display: grid; gap: 5px; justify-items: center; }
+.stage.game-onecard figcaption { display: grid; font-size: 14px; color: var(--soft); }
+.stage.game-onecard figcaption b { color: var(--text); font-size: 16px; }
+.stage.game-onecard .table { width: 100%; }
+.stage.game-onecard .foes { --cols: 1; width: 150px; align-self: start; justify-self: center; margin-bottom: 90px; }

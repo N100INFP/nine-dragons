@@ -1,12 +1,12 @@
 import { el, button } from "/static/ui.js";
-import { fly, flip, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { fly, flip, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
 import { face, back, label } from "/static/games/_cards/cards.js";
 
 export const rules = `<ul>
   <li>조커 한 장을 넣은 53장을 모두 나눠 가져요. <b>숫자가 같은 두 장</b>은 시작하자마자 저절로 버려요.</li>
   <li>차례가 되면 바로 앞 차례인 사람의 손에서 <b>보지 않고 한 장</b>을 뽑아요. 짝이 맞으면 버리고, 아니면 손에 넣어요.</li>
   <li>손패를 다 턴 사람은 빠져나가요. <b>끝까지 조커를 들고 있는 사람이 도둑</b>, 진 사람이에요.</li>
-  <li><b>뽑을 때:</b> 카드를 한 번 누르면 짚기만 해요. 상대에게도 내 손가락이 보이니 표정을 살펴보세요. 짚은 카드를 한 번 더 누르면 뽑아요.</li>
+  <li><b>뽑을 때:</b> 카드를 한 번 누르면 짚기만 해요. 상대에게도 내 손가락이 보이니 표정을 살펴보세요. 마음을 정하면 그 카드를 <b>아래로 쑥 당겨서</b> 뽑아요. 한 번 더 눌러도 돼요.</li>
   <li><b>뽑힐 때:</b> 내 카드를 누르면 그 카드가 슬쩍 올라와 상대에게도 보여요. 조커를 뽑게 꾀어 보세요.</li>
   <li><b>섞기:</b> 새로 뽑은 카드는 맨 끝에 들어가요. 조커를 받았다면 상대가 자리를 기억하기 전에 섞어 두세요.</li>
   <li>단계가 높은 NPC일수록 카드를 들어 꾀는 버릇을 잘 읽어요.</li>
@@ -62,7 +62,7 @@ export function mount(root, api) {
     drawing = true;
     queued = null;
     sfx("whoosh");
-    if (!(await api.act({ type: "draw", i: point, deal: game.deal[game.target] }))) { drawing = false; point = null; mark(); }
+    if (!(await api.act({ type: "draw", i: point, deal: game.deal[game.target] }))) { drawing = false; point = null; fanKey = ""; drawFan(); mark(); }
   }
 
   /* 그리기 */
@@ -107,12 +107,36 @@ export function mount(root, api) {
       return b;
     }, 7);
     if (me(turn)) {
-      let armed = null;
+      // 옆으로 미끄러뜨리면 짚은 카드가 바뀌고, 아래로 당기면 그 카드가 손가락을 따라 나온다.
+      let armed = null, start = null, held = null;
       const at = (e) => { const i = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".pick")?.dataset.i; return i === undefined || !box.isConnected ? null : +i; };
       box.classList.add("mine");
-      box.onpointerdown = (e) => { if (e.button) return; const i = at(e); if (i === null) return; armed = i === point ? i : null; aim(i); try { box.setPointerCapture(e.pointerId); } catch {} };
-      box.onpointermove = (e) => { if (!e.buttons) return; const i = at(e); if (i !== null && i !== point) { armed = null; aim(i); } };
-      box.onpointerup = (e) => { if (armed !== null && at(e) === armed) pull(); armed = null; };
+      box.onpointerdown = (e) => {
+        if (e.button || drawing) return;
+        const i = at(e);
+        if (i === null) return;
+        armed = i === point ? i : null;
+        start = { x: e.clientX, y: e.clientY };
+        aim(i);
+        try { box.setPointerCapture(e.pointerId); } catch {}
+      };
+      box.onpointermove = (e) => {
+        if (!start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!held && dy > 18 && dy > Math.abs(dx)) { held = box.querySelector(`[data-i="${point}"]`); held?.classList.add("held"); sfx("card"); }
+        if (held) { held.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.max(-12, Math.min(12, dx / 8))}deg)`; held.classList.toggle("out", dy > 60); return; }
+        const i = at(e);
+        if (i !== null && i !== point) { armed = null; start = { x: e.clientX, y: e.clientY }; aim(i); }
+      };
+      const end = (cancelled) => (e) => {
+        if (!start) return;
+        const far = held && e.clientY - start.y > 60, tap = !held && armed !== null && at(e) === armed;
+        if (!cancelled && (far || tap)) pull();
+        if (held && !(far && !cancelled)) { held.style.transform = ""; held.classList.remove("held", "out"); }
+        start = held = armed = null;
+      };
+      box.onpointerup = end(false);
+      box.onpointercancel = end(true);
     }
     fan.replaceChildren(box);
   }
@@ -144,7 +168,7 @@ export function mount(root, api) {
     if (game.over) return;
     const many = game.point !== null;
     status.className = me(turn) || me(target) ? "status hot" : "status";
-    status.textContent = me(turn) ? `내 차례! ${nameOf(target)}의 카드를 한 장 뽑아요`
+    status.textContent = me(turn) ? `${nameOf(target)}의 카드를 짚고 아래로 당겨 뽑아요`
       : me(target) ? (many ? `${subject(turn)} 카드를 짚었어요… 표정 관리!` : `${subject(turn)} 내 카드를 뽑아요. 눌러서 꾀어 보세요`)
       : `${subject(turn)} ${nameOf(target)}의 카드를 ${many ? "짚어 보고 있어요" : "고르고 있어요"}`;
   }
@@ -156,7 +180,9 @@ export function mount(root, api) {
     if (room.seat === null || game.over || me(game.target)) return;
     if (!game.hand.length) { panel.append(el("p", "soft center", "손을 다 털었어요! 이제 도둑이 누가 될지 구경해요.")); return; }
     panel.append(el("div", "mine-head", el("span", "soft", "내 손패"), mixer("섞기")),
-      rowsOf(game.hand, (c) => { const e = el("div", "pick", face(c)); e.dataset.card = c; return e; }, 10));
+      rowsOf(game.hand, (c) => { const e = el("div", c === JOKER ? "pick thief" : "pick", face(c)); e.dataset.card = c; return e; }, 10));
+    // 조커 이야기는 소리 없이 내 화면에만 적는다. 옆에 앉은 사람이 소리로 눈치채면 안 된다.
+    if (game.hand.includes(JOKER)) panel.append(el("p", "secret", "도둑이 내 손에 있어요. 뽑힐 차례에 꾀어서 넘기세요."));
   }
   function drawTray() {
     const n = game.pairs.reduce((a, b) => a + b, 0);
@@ -203,22 +229,21 @@ export function mount(root, api) {
       holder.style.visibility = "hidden";
       return;
     }
+    // 조커가 오갔다는 것은 두 사람의 화면에만 보인다. 소리, 진동, 걸리는 시간은 다른 카드와 똑같이 둔다.
+    sfx("place", .2);
     if (card === JOKER && mineToo) {
       holder.classList.add("joker");
+      arena.classList.add("cursed");
       status.textContent = "으악, 도둑이 들어왔어요!";
-      sfx("slam", 1);
-      buzz([60, 50, 120]);
-      shake(root, .9);
+      wave(holder, { color: "#e2442f", size: 2.6 });
       burst(holder, { colors: ["#c8283a", "#2f7d6b", "#e8b23e"], count: 20 });
-      await wait(700);
     } else if (card === JOKER && me(last.from)) {
+      holder.classList.add("freed");
       status.textContent = "휴, 도둑이 나갔어요! 모르는 척하세요";
-      sfx("good");
-      await wait(650);
-    } else {
-      if (mineToo) sfx("tap");
-      await wait(mineToo ? 380 : 200);
-    }
+      wave(holder, { color: "#8fe0a0", size: 2.2 });
+    } else if (mineToo) status.textContent = "짝이 없어서 손에 넣어요";
+    await wait(mineToo ? 750 : 420);
+    arena.classList.remove("cursed");
     const spot = seatSpot(seat);
     await Promise.race([fly(holder.firstChild, holder, spot, { ms: 300, hide: holder, scope: root }), wait(400)]);
     holder.style.visibility = "hidden";
@@ -226,9 +251,7 @@ export function mount(root, api) {
   function lengthOf(last) {
     let t = 500;
     if (me(last.seat)) t += 880;
-    if (last.pair) return t + 950;
-    if (last.card === JOKER) return t + 1100;
-    return t + (me(last.seat) ? 780 : 600);
+    return t + (last.pair ? 950 : me(last.seat) ? 1150 : 820);
   }
 
   function settle(before) {
@@ -239,6 +262,7 @@ export function mount(root, api) {
     mark();
     drawPanel();
     drawTray();
+    arena.classList.toggle("hunted", !game.over && me(game.target));
     if (game.over) {
       const jail = drawEnd();
       if (before) {
@@ -247,8 +271,7 @@ export function mount(root, api) {
         shake(root, .5);
       }
     } else if (before && before.turn !== game.turn) {
-      if (me(game.turn)) { sfx("turn"); buzz(20); }
-      for (const s of game.last?.safe ?? []) pop(foes.children[s], 1.12);
+      for (const s of game.last?.safe ?? []) { pop(foes.children[s], 1.15); burst(foes.children[s], { count: 16 }); sfx("good"); }
     }
   }
 
@@ -276,7 +299,7 @@ export function mount(root, api) {
       showDraw(view.last, from);
       const mine = scene;
       setTimeout(() => { if (mine === scene) settle(before); }, hold);
-      return hold + (view.over ? 1500 : 30);
+      return hold + (view.over ? 1300 : 30);
     },
     destroy() { scene++; },
   };

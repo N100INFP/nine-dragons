@@ -6,6 +6,7 @@
 .learn .plain { flex: 1 0 auto; padding: 8px 16px; }
 
 .tutorial { position: fixed; inset: 0; z-index: 7; overflow-y: auto; background: var(--felt); display: flex; flex-direction: column; gap: 14px; padding: max(10px, env(safe-area-inset-top)) max(18px, calc(50vw - 250px)) max(18px, env(safe-area-inset-bottom)); animation: fade .2s; }
+body:has(> .tutorial) #talkOpen.floating { visibility: hidden; }  /* 떠 있는 채팅 단추가 "닫기"를 가리지 않게 */
 .tutorial header strong { font-size: 18px; }
 .tutorial header small { margin-right: auto; color: var(--soft); }
 .tutorial .stage { flex: 1; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }

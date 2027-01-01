@@ -1,6 +1,7 @@
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { fly, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
 import { face, back, suit, label } from "/static/games/_cards/cards.js";
+import { draggable, forceOf } from "/static/games/_cards/drag.js";
 
 export const rules = `<ul>
   <li>손패를 <b>먼저 다 내면</b> 이겨요. 둘이면 7장, 셋부터는 5장으로 시작해요.</li>
@@ -11,20 +12,20 @@ export const rules = `<ul>
   <li><b>7:</b> 무늬를 바꿔요. <b>J:</b> 다음 사람을 건너뛰어요. <b>Q:</b> 방향이 바뀌어요. <b>K:</b> 한 번 더 내요. 둘이 할 때는 J와 Q도 한 번 더예요.</li>
   <li><b>원카드!</b> 누가 한 장 남으면 모두에게 단추가 떠요. 본인이 먼저 누르면 무사하고, 남이 먼저 누르면 한 장 먹어요. 외치지 않고는 마지막 카드를 낼 수 없어요.</li>
   <li>손패가 20장이 되면 파산해서 빠져요. 장수는 대기실에서 바꿀 수 있어요.</li>
-  <li>카드를 눌러서 내거나, <b>위로 휙 던져서</b> 낼 수 있어요. 빠르게 던질수록 세게 꽂혀요.</li>
+  <li>카드를 눌러서 내거나, <b>가운데로 휙 던져서</b> 내요. 빠르게 던질수록 세게 꽂혀요. 먹을 때는 더미에서 한 장을 <b>내 손으로 끌어와요.</b></li>
 </ul>`;
 
 const ORDER = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-const SUITS = { S: "스페이드", H: "하트", C: "클로버", D: "다이아몬드" };
-const rankOf = (c) => (c[0] === "X" ? "X" : c.slice(1));
-const DAMAGE = (c) => ({ X1: 5, X2: 7, SA: 5 })[c] ?? { A: 3, 2: 2 }[rankOf(c)] ?? 0;
+export const SUITS = { S: "스페이드", H: "하트", C: "클로버", D: "다이아몬드" };
+export const rankOf = (c) => (c[0] === "X" ? "X" : c.slice(1));
+export const DAMAGE = (c) => ({ X1: 5, X2: 7, SA: 5 })[c] ?? { A: 3, 2: 2 }[rankOf(c)] ?? 0;
 const place = (c) => (c[0] === "X" ? 90 + +c[1] : "SHCD".indexOf(c[0]) * 20 + ORDER.indexOf(c.slice(1)));
 const PER_ROW = 8;
 
 export function mount(root, api) {
   const foes = el("ul", "foes"), table = el("section", "table"), status = el("p", "status"), panel = el("section", "panel");
   const ring = el("div", "ring", el("i"), el("i"), el("i"));
-  const deck = button(null, "deck", () => take()), pile = el("div", "pile"), side = el("div", "side"), calls = el("div", "calls"), note = el("div", "note");
+  const deck = button(null, "deck", (e) => { if (!e.detail) take(); }), pile = el("div", "pile"), side = el("div", "side"), calls = el("div", "calls"), note = el("div", "note");
   status.setAttribute("aria-live", "polite");
   table.append(ring, el("div", "middle", deck, pile, side), note, calls);
   root.append(foes, table, status, panel);
@@ -32,7 +33,13 @@ export function mount(root, api) {
   let game = null, room = null, busy = false;
   let choosing = null;  // 무늬를 고르는 중인 7 {card, force, from}
   let thrown = null;    // 내가 던진 카드가 손을 떠난 자리 {card, from}
+  let picked = null;    // 더미에서 끌어온 카드를 놓은 자리
   let scene = 0;
+  draggable(deck, {
+    can: () => mine() && !busy, ghost: back, scope: root,
+    move: (dx, dy) => root.classList.toggle("taking", dy > 50),
+    drop: ({ dy, tap, from }) => { if (tap || dy > 50) { picked = tap ? null : from; take(); } },
+  });
   const wait = (ms) => { const mine = scene; return new Promise((go) => setTimeout(() => { if (mine === scene) go(); }, ms)); };
   const nameOf = (i) => (i === room.seat ? "나" : room.players[i].name);
   const mine = () => room.seat !== null && game.turn === room.seat;
@@ -41,7 +48,7 @@ export function mount(root, api) {
     if (busy) return false;
     busy = true;
     const ok = await api.act(action);
-    if (!ok) { busy = false; thrown = null; drawHand(); }  // 됐으면 새 상태가 올 때까지 또 내지 못하게 둔다
+    if (!ok) { busy = false; thrown = picked = null; drawHand(); }  // 됐으면 새 상태가 올 때까지 또 내지 못하게 둔다
     return ok;
   }
   function take() {
@@ -75,7 +82,7 @@ export function mount(root, api) {
     foes.replaceChildren(...room.players.map((p, i) => {
       const gone = game.out.includes(i), n = game.left[i];
       const fan = el("span", "fan", ...Array.from({ length: Math.min(n, 8) }, () => el("i")));
-      const cls = [game.turn === i && "turn", gone && "gone", n === 1 && !gone && "one", i === room.seat && "me"].filter(Boolean).join(" ");
+      const cls = [game.turn === i && "turn", game.turn === i && game.stack && "hit", gone && "gone", n === 1 && !gone && "one", i === room.seat && "me"].filter(Boolean).join(" ");
       return el("li", cls,
         el("div", "who", el("b", "", p.name), el("small", "", gone ? "파산" : i === room.seat ? "나" : p.bot ? `${p.bot}단계` : "")),
         el("div", "cards", fan, el("em", "", gone ? "" : `${n}장`)));
@@ -121,7 +128,7 @@ export function mount(root, api) {
   }
   function drawStatus() {
     const { turn, stack, over } = game;
-    status.className = mine() ? "status mine" : "status";
+    status.className = ["status", mine() && "mine", stack && "hit"].filter(Boolean).join(" ");
     status.textContent = over ? "" : mine()
       ? stack ? (game.playable.length ? `${stack}장 공격! 막거나 떠넘기세요` : `${stack}장 공격! 막을 카드가 없어요`)
         : game.playable.length ? "내 차례예요" : "낼 카드가 없어요"
@@ -167,33 +174,15 @@ export function mount(root, api) {
     b.dataset.card = c;
     b.setAttribute("aria-label", label(c) + (ok ? ", 낼 수 있음" : ""));
     if (game.over) { b.disabled = true; return b; }
-    let start = null, trail = [];
-    b.onpointerdown = (e) => {
-      if (e.button || busy) return;
-      start = { x: e.clientX, y: e.clientY };
-      trail = [{ ...start, t: e.timeStamp }];
-      try { b.setPointerCapture(e.pointerId); } catch {}
-      b.classList.add("held");
-    };
-    b.onpointermove = (e) => {
-      if (!start) return;
-      trail.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-      trail = trail.filter((p) => e.timeStamp - p.t < 90 || p === trail.at(-1));
-      b.style.transform = `translate(${e.clientX - start.x}px,${e.clientY - start.y}px) rotate(${Math.max(-18, Math.min(18, (e.clientX - start.x) / 8))}deg)`;
-    };
-    const drop = (e, cancelled) => {
-      if (!start) return;
-      const dx = e.clientX - start.x, dy = e.clientY - start.y, old = trail[0], dt = Math.max(16, e.timeStamp - old.t);
-      const speed = Math.hypot(e.clientX - old.x, e.clientY - old.y) / dt;
-      const from = b.firstChild.getBoundingClientRect();
-      start = null;
-      b.classList.remove("held");
-      if (!cancelled && dy < -45) { play(c, speed > 1.5 ? 2 : speed > .5 ? 1 : 0, from); return; }
-      b.style.transform = "";
-      if (!cancelled && Math.hypot(dx, dy) < 9) play(c, 1, from);
-    };
-    b.onpointerup = (e) => drop(e, false);
-    b.onpointercancel = (e) => drop(e, true);
+    draggable(b, {
+      can: () => !busy,
+      move: (dx, dy) => pile.classList.toggle("aim", dy < -45 && ok),
+      drop: ({ dy, speed, tap, from }) => {
+        if (!tap && dy >= -45) return false;
+        play(c, tap ? 1 : forceOf(speed), from);
+        return !tap && ok;
+      },
+    });
     b.onclick = (e) => { if (!e.detail) play(c, 1, b.getBoundingClientRect()); };  // 자판으로 누를 때
     return b;
   }
@@ -207,13 +196,24 @@ export function mount(root, api) {
   }
   async function showPlay(ev, from) {
     const top = pile.lastElementChild, hit = DAMAGE(ev.card), { force } = ev;
+    if (game.over) {  // 마지막 한 장은 천천히 떠올랐다가 꽂힌다
+      sfx("whoosh");
+      await Promise.race([fly(face(ev.card), from ?? seatSpot(ev.seat), top, { ms: 750, arc: 130, spin: 720, lift: 1.7, hide: top, scope: root }), wait(900)]);
+      sfx("slam", 1);
+      buzz(60);
+      shake(table, .9);
+      wave(top, { size: 3.6, ms: 900 });
+      burst(top, { count: 26, spread: 150 });
+      return;
+    }
     sfx(force ? "whoosh" : "card");
     await Promise.race([fly(face(ev.card), from ?? seatSpot(ev.seat), top, { ms: [480, 340, 230][force], arc: [20, 40, 70][force], spin: [0, 180, 360][force], hide: top, scope: root }), wait(600)]);
     sfx(["card", "place", "slam"][force], .7);
     if (force === 2 || hit) { shake(table, hit ? Math.min(1, game.stack / 12) : .35); buzz(hit ? 45 : 20); }
-    if (hit && !game.over) {
+    if (hit) {
       burst(top, { colors: ["#ff7a2e", "#ffd24a", "#e2442f"], count: 8 + hit * 2 });
       sfx("slam", Math.min(1, game.stack / 10));
+      if (game.stack >= 7) wave(top, { color: "#ff7a2e", size: Math.min(3.6, 1.4 + game.stack * 0.1) });
       say(`+${hit}${game.stack > hit ? ` (모두 ${game.stack}장)` : ""}!`, "hot");
     } else if (ev.effect === "shield") { say("막았다!", "cool"); sfx("good"); burst(top, { colors: ["#8fd6ff", "#fff"] }); }
     else if (ev.effect === "reverse") { say("거꾸로!"); sfx("whoosh"); }
@@ -221,7 +221,7 @@ export function mount(root, api) {
     else if (ev.effect === "again") say("한 번 더!");
     else if (ev.effect === "suit") { say(`${SUITS[game.suit]}!`); pop(side.firstChild, 1.5); sfx("pick"); }
   }
-  async function showDraw(seat, count, fresh) {
+  async function showDraw(seat, count, fresh, start) {
     const me = seat === room.seat, n = Math.min(count, 10), gap = Math.min(90, 600 / n);
     const spots = me ? fresh.map((c) => panel.querySelector(`[data-card="${c}"]`)).filter(Boolean) : [];
     spots.forEach((s) => (s.style.visibility = "hidden"));
@@ -230,25 +230,25 @@ export function mount(root, api) {
       await wait(i * gap);
       sfx("card");
       const to = spots[i];
-      await Promise.race([fly(to ? face(to.dataset.card) : back(), deck.firstChild, to?.firstChild ?? seatSpot(seat), { ms: 360, arc: 24, scope: root }), wait(480)]);
+      await Promise.race([fly(to ? face(to.dataset.card) : back(), (i === 0 && start) || deck.firstChild, to?.firstChild ?? seatSpot(seat), { ms: 360, arc: 24, scope: root }), wait(480)]);
       if (to) to.style.visibility = "";
     });
     await Promise.all(jobs);
     spots.forEach((s) => (s.style.visibility = ""));
     if (!me) pop(foes.children[seat].querySelector(".cards em"), 1.4);
   }
-  async function perform(events, from, fresh) {
+  async function perform(events, from, fresh, grabbed) {
     for (const ev of events) {
       if (ev.type === "play") await showPlay(ev, from);
       else if (ev.type === "draw") {
-        if (ev.hit) { say(`${nameOf(ev.seat)} ${ev.count}장!`, "hot"); sfx("bad"); if (ev.seat === room.seat) shake(root, .6); }
-        await showDraw(ev.seat, ev.count, fresh);
+        if (ev.hit) { say(`${nameOf(ev.seat)} ${ev.count}장 먹기!`, "hot"); sfx("bad"); shake(foes.children[ev.seat], .4); if (ev.seat === room.seat) shake(panel, .6); }
+        await showDraw(ev.seat, ev.count, fresh, ev.seat === room.seat && grabbed);
       } else if (ev.type === "call") {
         const caught = ev.seat !== ev.who;
         say(caught ? `${nameOf(ev.seat)}: 원카드! ${nameOf(ev.who)} 한 장 먹기` : `${nameOf(ev.who)}: 원카드!`, caught ? "hot" : "cool");
         sfx(caught && ev.who === room.seat ? "bad" : "good");
         if (caught) await showDraw(ev.who, 1, fresh);
-      } else if (ev.type === "bust") { say(`${nameOf(ev.seat)} 파산!`, "hot"); sfx("slam", 1); shake(root, .7); }
+      } else if (ev.type === "bust") { sfx("slam", 1); shake(foes.children[ev.seat], .9); }  // 글은 guide.js의 news가 모두에게 크게 띄운다
       else if (ev.type === "shuffle") { sfx("flip"); shake(deck, .2); }
     }
   }
@@ -264,7 +264,8 @@ export function mount(root, api) {
       if (acted && last?.seat === nextRoom.seat && nextRoom.seat !== null) {
         from = thrown?.card === last.card ? thrown.from : panel.querySelector(`[data-card="${last.card}"]`)?.getBoundingClientRect();
       }
-      if (acted) thrown = null;
+      const grabbed = picked;
+      if (acted) thrown = picked = null;
       game = view;
       room = nextRoom;
       busy = false;
@@ -275,9 +276,8 @@ export function mount(root, api) {
       drawCalls();
       drawHand();
       if (!acted) return 0;
-      const next = view.turn === room.seat && room.seat !== null && !view.over && (before.turn !== view.turn || last);
-      perform(view.events, from, fresh).then(() => { if (next) { sfx("turn"); buzz(20); pop(status, 1.12); } });
-      return calm() ? 300 : lengthOf(view.events) + (view.over ? 500 : 0);
+      perform(view.events, from, fresh, grabbed);
+      return calm() ? 300 : lengthOf(view.events) + (view.over ? 900 : 0);
     },
     destroy() { scene++; },
   };
