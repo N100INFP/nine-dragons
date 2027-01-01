@@ -39,3 +39,8 @@
 @keyframes turn-sign { 0% { opacity: 0; transform: translateX(-40px); } 18%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(40px); } }
 /* 내 차례인 동안 화면 가장자리가 은은하게 빛난다 */
 #room.myturn::after { content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none; box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 22px #f0b84a55; animation: fade .3s; }
+/* 승부처와 끝: 모두에게 똑같이 크게 */
+.turnSign.big { animation: turn-big 1.4s ease both; }
+.turnSign.big b { font-size: 38px; color: var(--gold); text-shadow: 0 0 22px #f0b84a88; }
+.turnSign.big small { font-size: 16px; color: var(--text); }
+@keyframes turn-big { 0% { opacity: 0; transform: scale(1.7); } 16%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.96); } }
