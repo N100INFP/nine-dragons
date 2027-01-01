@@ -30,8 +30,13 @@
 .game-bang .pile { flex: none; display: grid; justify-items: center; gap: 4px; font-size: 12px; }
 .game-bang .say { flex: 1; min-width: 0; text-align: center; font-size: 17px; font-weight: 700; line-height: 1.4; text-shadow: 0 1px 3px #000a; overflow-wrap: anywhere; }
 .game-bang .goods { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.game-bang .card { position: relative; flex: none; width: 66px; height: 92px; min-height: 0; padding: 16px 3px 4px; border-radius: 7px; background: var(--paper); color: var(--ink); display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; border: 2px solid #8a4d24; box-shadow: 0 2px 5px #0007; text-align: center; }
-.game-bang .card.keep { border-color: #2d6387; }
+.game-bang .card { position: relative; flex: none; width: 66px; height: 92px; min-height: 0; padding: 16px 3px 4px; border-radius: 7px; background: var(--paper); color: var(--ink); display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; border: 2px solid var(--tone, #8a4d24); box-shadow: 0 2px 5px #0007; text-align: center; }
+.game-bang .attack { --tone: #c8311c; }
+.game-bang .guard { --tone: #3d8a3a; }
+.game-bang .gain { --tone: #c08a17; }
+.game-bang .trick { --tone: #7a4a9a; }
+.game-bang .keep { --tone: #2d6387; }
+.game-bang .card:not(.back, .none) b { justify-self: stretch; margin: 0 -3px -4px; padding: 3px 0 4px; border-radius: 0 0 4px 4px; background: var(--tone); color: #fff; }
 .game-bang .card .ico { width: 42px; height: 42px; }
 .game-bang .card b { font-size: 12px; line-height: 1.1; white-space: nowrap; letter-spacing: -.5px; }
 .game-bang .card .suit { position: absolute; left: 4px; top: 1px; font: 700 13px/1.2 Georgia, serif; }
@@ -61,9 +66,6 @@
 .game-bang .panel .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .game-bang .panel .row button { flex: 1 1 auto; padding: 10px 12px; }
 .game-bang .panel .fire { background: #e2502f; color: #fff; }
-.game-bang .gauge { position: relative; display: block; height: 12px; margin-top: 7px; border-radius: 6px; background: linear-gradient(90deg, #7a2b20 0 22%, #e9b83f 22% 42%, #fff 42% 58%, #e9b83f 58% 78%, #7a2b20 78%); box-shadow: 0 0 0 2px #2a1712; }
-.game-bang .gauge i { position: absolute; top: -4px; left: 0; width: 8px; height: 20px; border-radius: 4px; background: #2a1712; box-shadow: 0 0 0 1px #fff; animation: banggauge .8s ease-in-out infinite alternate; }
-@keyframes banggauge { to { left: calc(100% - 8px); } }
 .game-bang details { font-size: 13px; color: #ecd5ae; }
 .game-bang details ol { list-style: none; padding: 0 4px; max-height: 180px; overflow-y: auto; line-height: 1.6; }
 
@@ -93,3 +95,45 @@
   .game-bang .hand { min-height: 114px; }
   .game-bang .panel { max-width: 620px; width: 100%; margin: auto; }
 }
+
+/* 구별: 보안관은 금빛, 생명이 하나 남은 사람은 붉게 */
+.game-bang .seat.star { background: linear-gradient(#ffe9ad, #f3d489); }
+.game-bang .weak .hp i:not(.lost) { animation: bangweak .8s ease-in-out infinite alternate; }
+@keyframes bangweak { to { background: #e2331c; box-shadow: 0 0 7px 2px #e2331c; } }
+.game-bang .seat.now { outline-width: 4px; }
+/* 끌어다 놓기 */
+.game-bang [data-drag] { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-bang .ghost { position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; box-shadow: 0 14px 26px #000a; transition: none !important; }
+.game-bang .posse .zone { box-shadow: 0 0 0 3px #e2502f, 0 0 14px #e2502f; }
+.game-bang .posse .over { transform: scale(1.06); z-index: 2; }
+.game-bang .posse .over::after { content: ""; position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin: -37px; border-radius: 50%; border: 4px solid #e2331c; background: linear-gradient(#e2331c, #e2331c) center/3px 100% no-repeat, linear-gradient(#e2331c, #e2331c) center/100% 3px no-repeat; }
+.game-bang.dragging .posse .seat:not(.zone) { opacity: .55; }
+.game-bang .street { position: relative; border-radius: 12px; }
+.game-bang .street.zone { outline: 3px dashed #ffe09a; outline-offset: -3px; }
+.game-bang .street.zone > * { opacity: .25; }
+.game-bang .street.zone::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; font-size: 19px; font-weight: 800; text-shadow: 0 2px 4px #000; }
+.game-bang .street.over { background: #ffe09a40; outline-style: solid; }
+.game-bang .me.zone, .game-bang .hand.zone { outline: 3px dashed #ffe09a; }
+/* 누가 누구에게 */
+.game-bang .clash { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
+.game-bang .clash .who { display: grid; justify-items: center; font-size: 12px; max-width: 64px; }
+.game-bang .clash small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-bang .clash .ico { width: 42px; height: 42px; filter: drop-shadow(0 2px 3px #000a); animation: bangclash .5s ease-in-out infinite alternate; }
+@keyframes bangclash { from { transform: translateX(-5px) scale(.94); } to { transform: translateX(7px) scale(1.08); } }
+.game-bang .clash .to .face { border-color: #ff6a3c; box-shadow: 0 0 10px #ff6a3c; }
+.game-bang .street.danger { background: radial-gradient(#d8200a66, transparent 75%); }
+.game-bang .street.danger .say { font-size: 20px; }
+/* 남이 낸 카드 */
+.game-bang .shown { position: absolute; display: grid; justify-items: center; gap: 6px; transform: translate(-50%, -50%); z-index: 1; }
+.game-bang .shown small { padding: 3px 12px; border-radius: 12px; background: #2a1712; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.game-bang .shown .card { width: 92px; height: 128px; }
+.game-bang .shown .card .ico { width: 62px; height: 62px; }
+.game-bang .shown .card b { font-size: 15px; }
+/* 튜토리얼 */
+.stage.game-bang { border-radius: 14px; margin: 0; }
+.game-bang .line { display: flex; align-items: flex-start; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.game-bang .line figure { margin: 0; display: grid; justify-items: center; gap: 4px; font-size: 14px; font-weight: 700; }
+.game-bang .line .badge { position: static; width: 58px; height: 58px; }
+.game-bang .line figcaption { max-width: 130px; line-height: 1.3; }
+.game-bang .foe { width: 150px; }
+.stage.game-bang .posse { display: flex; justify-content: center; }
