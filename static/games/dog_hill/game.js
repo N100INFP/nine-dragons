@@ -2,10 +2,10 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
 import { face, toy, weather, TREAT, HEART, COUPON } from "./art.js";
+import { art, card, portrait, press, price, GROUPS, TREATS } from "./card.js";
+import { createDrag } from "./drag.js";
 
-const TREATS = ["뼈다귀", "고구마", "육포"];
 const SEASONS = ["봄", "여름", "가을", "겨울"];
-const GROUPS = { herd: "양치기", hunt: "사냥꾼", work: "일꾼", lap: "무릎", spitz: "뾰족귀" };
 const SIZES = ["", "작은 개", "중간 개", "큰 개"];
 const STATS = ["달리기", "재주", "애교"];
 const PARTS = { dogs: "개와 놀이기구", hearts: "하트", end: "끝날 때 묘기", wishes: "비밀 소원", treats: "남은 간식" };
@@ -14,7 +14,7 @@ export const width = 1100;
 export const rules = `<ul>
   <li>언덕에 개를 입양해 줄 세우고, 계절 넷이 지났을 때 점수가 가장 높으면 이겨요.</li>
   <li><b>간식</b>: 접시 하나를 통째로 가져와요. 남은 접시에는 간식이 하나씩 늘어요.</li>
-  <li><b>입양</b>: 간식을 내고 공원의 개를 원하는 자리에 놓아요. 모자란 간식은 다른 간식 2개로 대신해요. 하루가 지나면 맨 왼쪽 개가 떠나요.</li>
+  <li><b>입양</b>: 간식을 내고 공원의 개를 꾹 눌러 끌어다 원하는 자리에 놓아요. 눌러서 고를 수도 있어요. 모자란 간식은 다른 간식 2개로 대신해요. 하루가 지나면 맨 왼쪽 개가 떠나요.</li>
   <li><b>산책</b>: 깨어 있는 개를 골라 휘파람을 불면 오른쪽으로 줄 길이만큼 걸으며 차례로 묘기를 부려요. 걸은 개는 잠들고, 잠든 개를 만나면 멈춰요. 산책 묘기가 없는 개는 지나쳐요.</li>
   <li>4마리 이상 걸으면 하트 3개, 7마리 이상이면 5개를 더 받아요. 줄은 계절마다 한 마리씩 길어져요.</li>
   <li><b>낮잠</b>: 모두 깨어나고 간식 1개를 골라 받아요.</li>
@@ -24,8 +24,6 @@ export const rules = `<ul>
   <li>확장은 대기실에서 켜요. <b>세계 친구들</b>의 덩달아 묘기는 깨어 있을 때 남의 행동에 반응하고, 내 차례 사이에 한 번 움직여요. <b>놀이터</b>의 놀이기구는 산책이 지나갈 때마다 움직이고 줄 길이를 쓰지 않아요(3개까지). <b>날씨</b>는 계절마다 바뀌어요.</li>
 </ul>`;
 
-const art = (html, cls = "") => { const i = el("i", `ico ${cls}`); i.innerHTML = html; return i; };
-const portrait = (card, asleep) => art(card.toy ? toy(card.id) : face(card.look, asleep), "pic");
 const amount = (html, n, label) => {
   const s = el("span", "amt", art(html), el("b", "", n));
   s.setAttribute("role", "img");
@@ -33,17 +31,17 @@ const amount = (html, n, label) => {
   return s;
 };
 const treatsOf = (list) => list.flatMap((n, i) => (n ? [amount(TREAT[i], n, TREATS[i])] : []));
-const press = (cls, onclick, ...kids) => { const b = button("", cls, onclick); b.append(...kids.filter(Boolean)); return b; };
 const at = (node) => node?.getBoundingClientRect();
 
 export function mount(root, api) {
-  const board = el("div", "board"), stage = el("div", "stage"), sheetBox = el("div", "sheetbox");
+  const board = el("div", "board"), stage = el("div", "stage"), air = el("div", "air"), sheetBox = el("div", "sheetbox");
   stage.hidden = sheetBox.hidden = true;
-  root.append(board, stage, sheetBox);
+  root.append(board, stage, air, sheetBox);
   let v = null, room = null, seen = -1, power = 0.5, dead = false;
   let mode = null;   // {kind: "plate"|"place"|"walk"|"nap", ...}
   let sheet = null;  // 열어 둔 설명을 다시 그리는 함수
   let busy = false;  // 무대 연출 중
+  let landed = null; // 방금 끌어다 놓은 {key, at}. 움직임이 그 자리에서 이어진다
   const timers = new Set();
   const later = (ms, f) => { const t = setTimeout(() => { timers.delete(t); if (!dead) f(); }, ms); timers.add(t); };
 
@@ -51,7 +49,9 @@ export function mount(root, api) {
   const me = () => v.homes[room.seat];
   const nameOf = (s) => room.players[s].name;
   const set = (m) => { mode = m; sfx("tap"); draw(); };
-  async function send(action) { if (await api.act(action)) { closeSheet(); mode = null; if (!busy) draw(); } }
+  const fullToys = () => me().yard.filter((d) => v.cards[d.id].toy).length >= 3;
+  const canTake = (id) => !!v.prices[id] && mine() && !(v.cards[id].toy && fullToys());
+  async function send(action) { if (await api.act(action)) { closeSheet(); mode = null; if (!busy) draw(); } else landed = null; }
 
   /* 설명 창 */
   function openSheet(make) { sheet = make; sfx("tap"); drawSheet(); }
@@ -75,8 +75,8 @@ export function mount(root, api) {
       const c = v.cards[id];
       if (!c) return null;
       const free = mine(), inPark = v.park.includes(id) && spot == null, inShop = v.toyshop.includes(id) && spot == null;
-      const full = inShop && room.seat !== null && me().yard.filter((d) => v.cards[d.id].toy).length >= 3;
-      const price = v.prices[id], acts = el("div", "acts", closer());
+      const full = inShop && room.seat !== null && fullToys();
+      const bill = v.prices[id], acts = el("div", "acts", closer());
       const out = [el("div", "who", portrait(c), el("div", "", el("h3", "", c.name),
         el("p", "soft", c.toy ? "놀이기구" : `${GROUPS[c.group]} · ${SIZES[c.size]} · ${c.points}점`)))];
       out.push(el("p", "trick", c.text));
@@ -86,11 +86,11 @@ export function mount(root, api) {
       } else out.push(el("p", "soft", `산책이 지나갈 때마다 움직여요. ${c.points}점`));
       if (inPark || inShop) {
         out.push(el("div", "line", el("small", "", "값"), ...treatsOf(c.cost)));
-        if (price) out.push(el("div", "line", el("small", "", "내가 낼 간식"), ...treatsOf(price.pay),
-          price.coupon && amount(COUPON, 1, "초대장"), !price.coupon && !price.pay.some(Boolean) && el("b", "", "없음")));
+        if (bill) out.push(el("div", "line", el("small", "", "내가 낼 간식"), ...treatsOf(bill.pay),
+          bill.coupon && amount(COUPON, 1, "초대장"), !bill.coupon && !bill.pay.some(Boolean) && el("b", "", "없음")));
         else if (room.seat !== null && !v.over) out.push(el("p", "warn", "아직 간식이 모자라요."));
         if (full && !v.over) out.push(el("p", "warn", "놀이기구는 3개까지 세울 수 있어요."));
-        if (free && price && !full) acts.append(button(c.toy ? "자리 고르기" : "입양하기", "primary", () => {
+        if (free && bill && !full) acts.append(button(c.toy ? "자리 고르기" : "입양하기", "primary", () => {
           closeSheet();
           if (!me().yard.length) send({ type: c.toy ? "build" : "adopt", card: id, at: 0 });
           else { set({ kind: "place", card: id }); board.querySelector(".yard")?.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); }
@@ -158,22 +158,19 @@ export function mount(root, api) {
   }
 
   /* 판 그리기 */
-  function dogCard(id, awake, opts = {}) {
-    const c = v.cards[id];
-    const b = press(`dog ${c.toy ? "toy" : c.group}${awake ? "" : " asleep"}${opts.cls ?? ""}`, opts.onclick,
-      el("span", "top", el("b", "", c.points), !c.toy && el("small", "", GROUPS[c.group])),
-      portrait(c, !awake), el("span", "name", c.name), el("span", "short", c.short), opts.foot);
-    b.setAttribute("aria-label", `${c.name}, ${c.text}${awake ? "" : ", 잠듦"}`);
-    b.dataset.dog = id;
-    return b;
-  }
+  function dogCard(id, awake, opts = {}) { return card(v.cards[id], { awake, ...opts }); }
   function market(ids, title, note) {
     return el("section", "market", el("h4", "", title, el("small", "", note)),
-      el("div", "row", ...ids.map((id, i) => dogCard(id, true, {
-        cls: `${v.prices[id] && mine() && !(v.cards[id].toy && me().yard.filter((d) => v.cards[d.id].toy).length >= 3) ? " can" : ""}${mode?.card === id ? " on" : ""}`,
-        onclick: () => openSheet(detail(id)),
-        foot: el("span", "cost", ...treatsOf(v.cards[id].cost), !i && !v.cards[id].toy && v.deck > 0 && el("em", "", "곧 떠나요")),
-      }))));
+      el("div", "row", ...ids.map((id, i) => {
+        const b = dogCard(id, true, {
+          cls: `${canTake(id) ? " can" : mine() ? " far" : ""}${mode?.card === id ? " on" : ""}`,
+          onclick: () => openSheet(detail(id)),
+          foot: el("span", "cost", ...price(v.cards[id].cost, room.seat === null || v.over ? null : me().treats)),
+        });
+        if (!i && !v.cards[id].toy && v.deck > 0) b.append(el("em", "leaving", "곧 떠나요"));
+        if (canTake(id)) b.dataset.drag = id;
+        return b;
+      })));
   }
   function plates() {
     return el("section", "market", el("h4", "", "간식 접시", el("small", "", "하나를 통째로 가져와요")),
@@ -182,6 +179,7 @@ export function mount(root, api) {
           ...p.flatMap((n, i) => Array.from({ length: n }, () => art(TREAT[i]))));
         b.setAttribute("aria-label", `접시: ${p.map((n, i) => n && `${TREATS[i]} ${n}`).filter(Boolean).join(", ")}`);
         b.dataset.plate = k;
+        if (mine()) b.dataset.drag = `plate${k}`;
         b.disabled = !mine();
         return b;
       })));
@@ -216,7 +214,7 @@ export function mount(root, api) {
       const b = press(`other${v.turn === s ? " turn" : ""}`, () => openSheet(homeSheet(s)),
         el("span", "line", el("b", "who", nameOf(s)), el("strong", "", `${h.points}점`)), stock(h),
         el("span", "mini", ...h.yard.map((d) => art(v.cards[d.id].toy ? toy(d.id) : face(v.cards[d.id].look, !d.awake), d.awake ? "" : "off"))),
-        !v.over && el("small", "", `도그쇼 ${h.show}`));
+        !v.over && el("small", "", `지금 도그쇼 ${h.show}점`));
       b.dataset.seat = s;
       return b;
     }));
@@ -285,16 +283,37 @@ export function mount(root, api) {
       el("b", "", v.over ? "한 해 끝" : `${SEASONS[v.season]} ${v.day + 1}/${v.days}`),
       el("span", "", `${s.name} `, el("small", "", h ? `나 ${h.show} · 1등 하트 ${s.prizes[0]}` : `1등 하트 ${s.prizes[0]}`)),
       v.weather && art(weather(v.weather.id), "w"));
-    const left = el("div", "left", others(), !v.over && plates(), !v.over && market(v.park, "공원", "누르면 자세히 보여요"),
+    const left = el("div", "left", others(), !v.over && plates(), !v.over && market(v.park, "공원", "꾹 눌러 내 언덕으로 끌어와요"),
       !v.over && v.toyshop.length > 0 && market(v.toyshop, "놀이기구", "산책길에 세워요"));
     const right = el("div", "right", v.over && result(), h && el("section", "hill", el("h4", "", "내 언덕", el("small", "", "왼쪽에서 오른쪽으로 산책해요")), yard(room.seat),
       el("div", "wishes", ...h.wishes.map((w) => el("p", "", el("b", "", w.name), ` ${w.text} `, el("em", "", `지금 ${w.points}점`))))));
     const scroll = board.querySelector(".market .row")?.scrollLeft ?? 0;
     board.className = `board season${v.season}`;
+    board.dataset.mode = !mine() ? "" : mode ? (mode.kind === "walk" && mode.at == null ? "start" : mode.kind) : "free";
     board.replaceChildren(sky, el("div", "cols", left, right), dock());
     const row = board.querySelector(".market .row");
     if (row) row.scrollLeft = scroll;
   }
+
+  /* 끌어다 놓기: 끄는 동안 손 닿는 아래쪽에 내 언덕을 작게 띄운다 */
+  function grab(node) {
+    if (!mine()) return null;
+    const key = node.dataset.drag;
+    mode = null;
+    if (key.startsWith("plate")) {
+      const spot = el("div", "bowl", "여기에 놓으면 모두 내 간식");
+      return { tray: el("div", "tray", spot), slots: [spot], drop: (_, from) => { landed = { key, at: from }; send({ type: "gather", plate: +key.slice(5) }); } };
+    }
+    const path = el("div", "lane"), slots = [];
+    const slot = () => { const s = el("i", "slot"); slots.push(s); return s; };
+    path.append(slot());
+    me().yard.forEach((d) => path.append(art(v.cards[d.id].toy ? toy(d.id) : face(v.cards[d.id].look, !d.awake), d.awake ? "mate" : "mate off"), slot()));
+    return {
+      tray: el("div", "tray", el("b", "", "내 언덕", el("small", "", "산책은 왼쪽부터 시작해요")), path), slots,
+      drop: (i, from) => { landed = { key, at: from }; send({ type: v.cards[key].toy ? "build" : "adopt", card: key, at: i }); },
+    };
+  }
+  const drag = createDrag({ root: board, layer: air, grab });
 
   /* 무대 */
   const home = (s) => board.querySelector(`[data-seat="${s}"]`);
@@ -368,30 +387,65 @@ export function mount(root, api) {
       });
     });
     later(1750, () => { sfx("good"); buzz(40); });
-    return 3400;
   }
+  // 계절이 바뀌는 순간. 모두에게 똑같이 중요한 소식이라 크게 보여 준다.
+  function turnSeason(view) {
+    const bits = Array.from({ length: 18 }, (_, i) => {
+      const b = el("i", "bit");
+      b.style.cssText = `left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.09}s;scale:${0.7 + (i % 4) * 0.2}`;
+      return b;
+    });
+    stage.className = `stage newSeason season${view.season}`;
+    stage.replaceChildren(el("div", "scene", ...bits, el("h3", "", `${SEASONS[view.season]}이 왔어요`), el("p", "", `모두 깨어났어요. 산책 줄 ${view.leash}마리`),
+      el("p", "", `이번 도그쇼는 ${view.shows[view.season].name}`), view.weather && el("p", "sun", art(weather(view.weather.id)), view.weather.name)));
+    sfx("good");
+  }
+  // 새 식구를 맞는 기쁨은 데려온 사람에게만 크게 보여 준다.
+  function welcome(c, node) {
+    const box = el("div", `welcome ${c.group}`, el("small", "", "새 식구가 왔어요!"), portrait(c), el("b", "", c.name), el("p", "", c.fact));
+    air.append(box);
+    sfx("good");
+    buzz([15, 50, 15]);
+    burst(box, { colors: ["#ff7d87", "#ffd98a", "#fff6df"], count: 22, spread: 190 });
+    later(1500, () => { box.remove(); if (node.isConnected) pop(node, 1.1); });
+  }
+  // 내가 쓸어 넘겨 화면 밖에 있는 자리로는 화면 가장자리까지만 날아간다
+  const inside = (r) => {
+    if (!r) return r;
+    const top = Math.min(innerHeight - 30, Math.max(8, r.top)), left = Math.min(innerWidth - 30, Math.max(0, r.left));
+    return { left, top, width: r.width, height: r.height };
+  };
 
   // 판을 다시 그린 뒤의 짧은 움직임
   function settle(e, old) {
     const to = home(e.seat);
     if (e.type === "gather") {
       let i = 0;
+      const from = landed?.key === `plate${e.plate}` ? landed.at : old.plates[e.plate];
+      const small = (r) => r && { left: r.left + r.width / 2 - 16, top: r.top + r.height / 2 - 16, width: 32, height: 32 };
       e.treats.forEach((n, k) => {
         for (let j = 0; j < n; j++, i++) {
           const goal = to?.querySelector(`[data-treat="${k}"]`);
-          fly(art(TREAT[k], "flying"), old.plates[e.plate], at(goal), { delay: i * 70, arc: 60, ms: 420, scope: board }).then(() => { sfx("coin"); if (goal?.isConnected) pop(goal); });
+          fly(art(TREAT[k], "flying"), small(from), inside(at(goal)), { delay: i * 70, arc: 60, ms: 420, scope: board }).then(() => { sfx("coin"); if (goal?.isConnected) pop(goal); });
         }
       });
     } else if (e.type === "adopt" || e.type === "build") {
       const own = e.seat === room.seat, goal = own ? board.querySelector(`.yard [data-dog="${e.card}"]`) : to?.querySelectorAll(".mini i")[e.at];
       const from = old.dogs.get(e.card);
-      if (from && goal) fly(own ? goal : from.node, from.at, at(goal), { ms: 560, arc: 90, spin: own ? 0 : 360, hide: goal, scope: board })
-        .then(() => { sfx("place"); buzz(20); if (goal.isConnected) { pop(goal, 1.12); if (own) burst(goal, { colors: ["#ff7d87", "#ffd98a"], count: 10 }); } });
+      const begin = landed?.key === e.card ? landed.at : from?.at, arrive = own ? at(goal) : inside(at(goal));
+      if (begin && goal) fly(own ? goal : from.node, begin, arrive, { ms: landed?.key === e.card ? 260 : 620, arc: own ? 50 : 90, lift: own ? 1.15 : 1.5, hide: goal, scope: board })
+        .then(() => {
+          sfx("place");
+          if (dead || !goal.isConnected) return;
+          pop(goal, 1.12);
+          if (own && e.type === "adopt") welcome(v.cards[e.card], goal);
+          else if (own) burst(goal, { colors: ["#ffd98a", "#fff6df"], count: 10 });
+        });
       sfx("whoosh");
     } else if (e.type === "join" && to) {
       const g = gains(e.steps[0]);
       g.classList.add("joined");
-      const r = at(to), y = Math.max(60, r.top);
+      const r = at(to), y = Math.min(innerHeight - 60, Math.max(60, r.top));
       g.style.cssText = `left:${r.left + 20}px;top:${y}px`;
       root.append(g);
       later(1300, () => g.remove());
@@ -401,7 +455,7 @@ export function mount(root, api) {
 
   return {
     update(view, info) {
-      const before = v, turnBefore = v?.turn;
+      const before = v;
       const fresh = seen < 0 ? [] : view.log.filter((e) => e.n > seen);
       seen = view.log.at(-1)?.n ?? 0;
       if (!before && !view.log.length) seen = 0;
@@ -411,6 +465,7 @@ export function mount(root, api) {
         board.querySelectorAll("[data-plate]").forEach((n) => (old.plates[n.dataset.plate] = at(n)));
         board.querySelectorAll(".market [data-dog]").forEach((n) => old.dogs.set(n.dataset.dog, { at: at(n), node: n.querySelector(".pic").cloneNode(true) }));
       }
+      drag.cancel();
       room = info;
       if (before && (view.turn !== before.turn || view.day !== before.day || view.season !== before.season || fresh.some((e) => e.type !== "join"))) mode = null;
       const small = () => { if (show) fresh.filter((e) => !["walk", "nap", "show"].includes(e.type)).forEach((e) => settle(e, old)); };
@@ -423,10 +478,14 @@ export function mount(root, api) {
         draw();
         drawSheet();
         if (!settled) small();
-        if (show && !v.over && v.turn === room.seat && turnBefore !== room.seat) { sfx("turn"); buzz(35); }
+        landed = null;
+        if (show && room.seat !== null && !v.over) v.homes[room.seat].wishes.forEach((w, i) => {  // 비밀 소원이 가까워진 것은 나만 안다
+          const line = board.querySelectorAll(".wishes p")[i];
+          if (w.points > before.homes[room.seat].wishes[i].points) later(700, () => { if (line.isConnected) { line.classList.add("closer"); burst(line, { colors: ["#ffe08a"], count: 8, spread: 60, size: 6 }); } });
+        });
       };
       const acts = show ? fresh.filter((e) => ["walk", "nap", "show"].includes(e.type)) : [];
-      if (!acts.length) { finish(); return show && fresh.length ? 700 : 0; }
+      if (!acts.length) { finish(); return !show || !fresh.length ? 0 : fresh.some((e) => e.type === "adopt" && e.seat === room.seat) ? 2100 : 800; }
       busy = true;
       closeSheet();
       let t = 0;
@@ -440,13 +499,14 @@ export function mount(root, api) {
       const cards = { ...before.cards, ...view.cards };
       for (const e of acts) {
         const from = t;
-        const length = e.type === "show" ? 3400 : e.type === "nap" ? 1300 : 900 + Math.min(420 * e.steps.length, 3200);
+        const length = e.type === "show" ? (e.season < 3 ? 5000 : 3400) : e.type === "nap" ? 1300 : 900 + Math.min(420 * e.steps.length, 3200);
         later(from, () => (e.type === "show" ? contest(e) : e.type === "nap" ? night(e) : parade(e, before.homes[e.seat].yard, cards)));
+        if (e.type === "show" && e.season < 3) later(from + 3400, () => turnSeason(view));
         t += length;
       }
       later(t, finish);
       return t + 30;
     },
-    destroy() { dead = true; timers.forEach(clearTimeout); removeEventListener("keydown", onKey); },
+    destroy() { dead = true; drag.destroy(); timers.forEach(clearTimeout); removeEventListener("keydown", onKey); },
   };
 }
