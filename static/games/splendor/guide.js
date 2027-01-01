@@ -135,7 +135,7 @@ export const tips = [
   { id: "got", at: ".t-dock .t-goods", when: (c) => watch(c) && total(me(c)) > 0, text: "내 보석은 여기에 모여요. 이 보석으로 위에 펼쳐진 보물의 값을 치러요." },
   { id: "near", at: ".t-player.turn", when: (c) => !c.view.over && c.view.players.some((p) => p.points >= c.view.goal - 3) && !c.view.players.some((p) => p.points >= c.view.goal), text: (c) => `${name(c, (p) => p.points >= c.view.goal - 3)}님이 ${c.view.goal}점에 가까워졌어요. 곧 끝날 수 있으니 점수가 큰 보물을 노려 보세요.` },
   { id: "take", do: true, at: ".t-act .primary", when: (c) => free(c) && c.find(".t-pile.on") && c.find(".t-act .primary:enabled"), text: "다 골랐어요. <b>가져오기</b>를 누르면 내 보석이 되고 차례가 끝나요." },
-  { id: "more", do: true, at: ".t-pantry", when: (c) => free(c) && c.find(".t-pile.on"), text: "<b>서로 다른 보석 3개</b>를 고르세요. 아니면 같은 보석을 한 번 더 눌러 <b>2개</b>를 가져와도 돼요." },
+  { id: "more", do: true, at: ".t-pantry", when: (c) => free(c) && c.find(".t-pile.on") && !c.find(".t-act .primary:enabled"), text: "<b>서로 다른 보석 3개</b>를 고르세요. 아니면 같은 보석을 한 번 더 눌러 <b>2개</b>를 가져와도 돼요." },
   { id: "ready", do: true, at: ".t-card.ready", when: (c) => free(c) && !c.find(".t-pile.on") && c.find(".t-card.ready"), text: "빛나는 보물은 지금 얻을 수 있어요. <b>꾹 눌러서</b> 아래 노란 칸으로 끌어다 놓으세요." },
   { id: "gather", do: true, at: ".t-pantry", when: (c) => free(c) && total(me(c)) === 0, text: "내 차례예요. 먼저 보석을 모아요. 얻고 싶은 보물의 값을 보고 <b>필요한 보석을 누르세요.</b>" },
   { id: "full", at: ".t-dock .t-goods", when: (c) => free(c) && total(me(c)) >= 8, text: "보석이 많아졌어요. 차례를 마칠 때 10개를 넘으면 돌려놓아야 하니, 슬슬 보물을 얻거나 찜해 보세요." },
