@@ -1,15 +1,16 @@
 .game-marrakech { display: grid; gap: 10px; align-content: start; }
 .game-marrakech .people { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.game-marrakech .who { background: var(--deep); border: 2px solid transparent; border-radius: 10px; padding: 6px 7px; display: grid; gap: 1px; min-width: 0; }
-.game-marrakech .who.on { border-color: var(--gold); }
-.game-marrakech .who.out { opacity: .5; }
-.game-marrakech .flags { display: flex; gap: 3px; }
-.game-marrakech .flag { width: 32px; height: 16px; background-size: 100% 100%; }
-.game-marrakech .name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-marrakech .more { display: flex; gap: 8px; }
-.game-marrakech .money { display: flex; align-items: center; gap: 4px; font-size: 18px; line-height: 1.2; }
-.game-marrakech .coin { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0b5, #f0b84a 45%, #b87b16); box-shadow: inset 0 0 0 1.5px #8a5a0e; flex: none; }
-.game-marrakech .area, .game-marrakech .left { font-size: 12px; color: var(--soft); white-space: nowrap; justify-self: start; }
+.game-marrakech .who { position: relative; background: linear-gradient(color-mix(in srgb, var(--c) 34%, var(--deep)), var(--deep)); border-radius: 10px; padding: 0 7px 6px; display: grid; gap: 2px; min-width: 0; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.game-marrakech .who.on { box-shadow: 0 0 0 3px var(--gold), 0 0 14px #f0b84a88; }
+.game-marrakech .who.out { opacity: .45; }
+.game-marrakech .flags { display: flex; margin: 0 -7px 2px; height: 15px; }
+.game-marrakech .flag { flex: 1; background-size: auto 340%; background-position: center; }
+.game-marrakech .name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-marrakech .wealth { display: flex; flex-wrap: wrap; gap: 0 9px; align-items: center; }
+.game-marrakech .money, .game-marrakech .area { display: flex; align-items: center; gap: 3px; font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.game-marrakech .coin { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0b5, #f0b84a 45%, #b87b16); box-shadow: inset 0 0 0 1.5px #8a5a0e, inset 0 0 0 3px #ffe08a88; flex: none; }
+.game-marrakech .patch { width: 14px; height: 14px; flex: none; background: var(--c); border: 2px solid #f3c95c; border-radius: 2px; }
+.game-marrakech .left { font-size: 12.5px; color: var(--soft); white-space: nowrap; justify-self: start; }
 
 .game-marrakech .board { position: relative; container-type: inline-size; width: 100%; max-width: calc(100dvh - 312px); min-width: min(100%, 320px); aspect-ratio: 1; justify-self: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-marrakech .board > * { --u: 12.1951cqw; }
@@ -24,6 +25,10 @@
 .game-marrakech .rug { position: absolute; left: calc((var(--x) + .6) * var(--u)); top: calc((var(--y) + .6) * var(--u)); width: calc(2 * var(--u)); height: var(--u); transform-origin: 25% 50%; pointer-events: none; }
 .game-marrakech .cloth { position: absolute; inset: 3% 1.5%; background-size: 100% 100%; filter: drop-shadow(0 1px 1.5px #0009); }
 .game-marrakech .roll { display: none; position: absolute; top: -1%; height: 102%; width: 20%; left: 3%; transform: translate(-50%, 0); border-radius: 5px; background: linear-gradient(90deg, var(--k), var(--c) 35%, #fff5 48%, var(--c) 60%, var(--k)); box-shadow: 0 4px 8px #0008; }
+.game-marrakech .latest .cloth { outline: 3px solid #fffdf2; outline-offset: -1px; border-radius: 3px; animation: m-latest 2.6s ease-out forwards; }
+.game-marrakech .glint { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #fff8e0cc 50%, transparent 65%) no-repeat; background-size: 250% 100%; animation: m-glint .6s ease-out both; }
+.game-marrakech .saddle { fill: var(--saddle, #7b2d5b); transition: fill .3s; }
+.game-marrakech .steering { cursor: pointer; }
 .game-marrakech .ghost { animation: m-ghost 1s ease-in-out infinite; }
 .game-marrakech .camel { pointer-events: none; }
 .game-marrakech .camel .body { position: absolute; inset: -7%; filter: drop-shadow(0 3px 3px #0008); }
@@ -42,6 +47,14 @@
 .game-marrakech .toll b { min-width: 24px; border-radius: 12px; background: #b3132b; color: #fff; font-size: 15px; line-height: 24px; text-align: center; }
 .game-marrakech .mine { background: #fff7; box-shadow: inset 0 0 0 3px var(--gold); animation: m-pop .22s ease-out; }
 
+.game-marrakech .joined { background: #ffe9a866; box-shadow: inset 0 0 0 3px #ffe08a; animation: m-pop .25s ease-out backwards; }
+.game-marrakech .stamp { position: absolute; left: 0; right: 0; top: 41%; text-align: center; font-size: 34px; font-weight: 800; color: #fff; -webkit-text-stroke: 7px #2b1605; paint-order: stroke fill; animation: m-stamp .28s cubic-bezier(.2,1.6,.4,1) both; }
+.game-marrakech .stamp.small { font-size: 25px; -webkit-text-stroke-width: 6px; color: #ffe9a8; }
+.game-marrakech .stamp.big { font-size: 50px; -webkit-text-stroke-width: 9px; color: #ffd257; top: 37%; }
+.game-marrakech .stamp.loss { color: #ff9a86; }
+.game-marrakech .edge { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; }
+.game-marrakech .edge.loss { box-shadow: inset 0 0 70px 12px #d8301f; animation: m-edge 1s ease-out; }
+.game-marrakech .edge.gain { box-shadow: inset 0 0 70px 12px #f0b84a; animation: m-edge 1s ease-out; }
 .game-marrakech .count { display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #fff; -webkit-text-stroke: 5px #2b1605; paint-order: stroke fill; animation: m-rise .42s ease-out both; }
 .game-marrakech .tray { position: absolute; inset: 0; perspective: 900px; transition: opacity .2s; }
 .game-marrakech .tray.gone { opacity: 0; }
@@ -75,7 +88,15 @@
 .game-marrakech .needle { position: absolute; top: -4px; width: 8px; height: 42px; margin-left: -4px; border-radius: 4px; background: #fffdf2; box-shadow: 0 0 0 2px #1d1a17; }
 .game-marrakech .thrown .needle { box-shadow: 0 0 0 3px var(--gold); }
 .game-marrakech .layrow { display: flex; gap: 12px; align-items: center; }
-.game-marrakech .hand { width: 92px; height: 46px; flex: none; background-size: 100% 100%; }
+.game-marrakech .hand { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 76px; padding: 0 18px; border-radius: 14px; background: var(--deep); border: 2px dashed var(--gold); font-weight: 700; font-size: 17px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-marrakech .hand .tube { rotate: 12deg; animation: m-invite 1.6s ease-in-out infinite; }
+.game-marrakech .hand.taken { border-color: var(--line); color: var(--soft); }
+.game-marrakech .hand.taken .tube { visibility: hidden; }
+.game-marrakech .layrow .hand { min-height: 56px; }
+.game-marrakech .layrow .hand span { display: none; }
+.game-marrakech .tube { --w: 54px; width: calc(var(--w) * .3); height: var(--w); flex: none; border-radius: 5px; background: linear-gradient(90deg, var(--k), var(--c) 35%, #fff9 46%, var(--c) 60%, var(--k)); box-shadow: inset 0 4px 0 #f3c95c, inset 0 -4px 0 #f3c95c, 0 4px 9px #0009; }
+.game-marrakech .tube.held { position: fixed; z-index: 7; margin: calc(var(--w) / -2) 0 0 calc(var(--w) * -.15); pointer-events: none; scale: 1.25; transition: rotate .15s; box-shadow: inset 0 4px 0 #f3c95c, inset 0 -4px 0 #f3c95c, 0 16px 20px #000a; }
+.game-marrakech .tube.held.over { opacity: .8; }
 .game-marrakech .go { flex: 1; font-size: 18px; min-height: 56px; }
 .game-marrakech .panel h2 { text-align: center; }
 .game-marrakech .result { list-style: none; padding: 0; display: grid; gap: 4px; }
@@ -88,9 +109,8 @@
   .game-marrakech { grid-template-columns: minmax(0, 1fr) 330px; column-gap: 20px; grid-template-rows: auto 1fr; }
   .game-marrakech .board { grid-row: 1 / 3; max-width: calc(100dvh - 142px); }
   .game-marrakech .people { grid-column: 2; grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
-  .game-marrakech .who { padding: 9px 11px; }
   .game-marrakech .name { font-size: 15px; }
-  .game-marrakech .side { grid-column: 2; }
+  .game-marrakech .side { grid-column: 2; align-content: center; }  /* 설명 말풍선이 사람 칸 아래에 떠도 집을 양탄자를 가리지 않게 */
 }
 @keyframes m-ghost { 50% { opacity: .6; } }
 @keyframes m-leg { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(6px); } }
@@ -99,9 +119,24 @@
 @keyframes m-stamp { from { transform: scale(2.2); opacity: 0; } }
 @media (max-width: 859px) {
   .game-marrakech { gap: 7px; }
-  .game-marrakech .who { padding: 4px 6px; grid-template-columns: 1fr; }
-  .game-marrakech .flag { width: 26px; height: 13px; }
-  .game-marrakech .more { display: flex; gap: 5px; }
-  .game-marrakech .area, .game-marrakech .left { font-size: 11px; }
+  .game-marrakech .who { padding: 0 5px 4px; gap: 0; }
+  .game-marrakech .flags { margin: 0 -5px 2px; height: 12px; }
+  .game-marrakech .name { font-size: 13px; }
+  .game-marrakech .wealth { gap: 0 6px; flex-wrap: nowrap; }
+  .game-marrakech .money, .game-marrakech .area { font-size: 16px; gap: 2px; }
+  .game-marrakech .coin, .game-marrakech .patch { width: 12px; height: 12px; }
 }
 @media (max-width: 859px) and (max-height: 720px) { .game-marrakech .roll-hint { display: none; } }
+@keyframes m-latest { 0%, 60% { outline-color: #fffdf2; } 100% { outline-color: transparent; } }
+@keyframes m-glint { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+@keyframes m-invite { 50% { transform: translateY(-5px); } }
+@keyframes m-edge { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+/* 튜토리얼 무대 */
+.stage.game-marrakech .board { max-width: min(300px, calc(100dvh - 400px)); min-width: 230px; }
+.stage.game-marrakech .ways, .stage.game-marrakech .gauge, .stage.game-marrakech .hand, .stage.game-marrakech .result { width: min(340px, 100%); }
+.stage.game-marrakech .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.stage.game-marrakech figure { margin: 0; display: grid; gap: 8px; min-width: 0; }
+.stage.game-marrakech figure .board { min-width: 0; }
+.stage.game-marrakech figcaption { font-weight: 700; font-size: 16px; }
+.stage.game-marrakech .yes figcaption { color: #9fe0b8; }
+.stage.game-marrakech .no figcaption { color: #ffab98; }
