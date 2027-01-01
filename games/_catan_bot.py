@@ -259,7 +259,8 @@ class Bot:
         if g.stage == "setup":
             return self.settle()
         if g.pending:
-            return getattr(self, f"on_{g.pending[0]['kind']}")(g.pending[0])
+            p = g.pending[0]
+            return getattr(self, f"on_{p['kind']}", lambda _: g._plain(me))(p)
         if g.stage == "roll":
             return self.before_roll() or {"type": "roll", "power": self.rng.randint(15, 100)}
         if g.offer:
@@ -313,7 +314,7 @@ class Bot:
 
     def turn(self):
         g, me = self.g, self.seat
-        if self.rng.random() < self.skill["slip"]:
+        if self.rng.random() < self.skill["slip"] and len(g.cards[me]) <= HAND_PLANS:
             return {"type": "end"}
         plan = self.goals()
         won = self.finish(plan)
@@ -334,6 +335,8 @@ class Bot:
             step = self.buy(plan) or self.swap(plan[0]) or self.propose(plan[0])
             if step:
                 return step
+        if g.town and len(g.cards[me]) > HAND_PLANS:
+            return self.on_drop(None)
         return {"type": "end"}
 
     def finish(self, plan):
@@ -514,17 +517,38 @@ class Bot:
             k = max(self.kinds, key=lambda k: self.hand[k] - cost.get(k, 0))
             if self.rates[k] > 2 and self.hand[k] - cost.get(k, 0) >= 2 and lack:
                 return {"kind": k}
-        ahead = [s for s in self.foes if g.score(s) > g.score(me) and g.count(s)]
+        mine = self.g.score(me, False)
+        ahead = [s for s in self.foes if self.scores[s] > mine and g.count(s)]
         if card == "broker" and ahead:
             return {"target": max(ahead, key=lambda s: (self.scores[s], g.count(s)))}
         if card == "banquet" and ahead:
             return {}
-        if card == "sabotage" and any(g.score(s) >= g.score(me) and g.count(s) > 3 for s in self.foes):
+        if card == "sabotage" and any(self.scores[s] >= mine and g.count(s) > 3 for s in self.foes):
             return {}
         if card == "spy":
             held = [s for s in self.foes if g.cards[s]]
-            if held and len(g.cards[me]) <= HAND_PLANS:
+            if held:
                 return {"target": max(held, key=lambda s: len(g.cards[s]))}
+        if card == "stall":
+            spots = g.stall_spots(me)
+            if spots and not (g.stall and g.stall[1] == me and self.level >= 3):
+                return {"at": self.pick(spots, lambda i: self.income[g.board.tiles[i]["kind"]])}
+        if card == "port":
+            rich = [k for k in RES if self.hand[k] > cost.get(k, 0)]
+            if rich and any(g.cities(s) and g.count(s) > 2 for s in self.foes):
+                return {}
+        if card == "defect":
+            armed = [x["seat"] for x in g.guards.values() if x["seat"] != me]
+            if armed:
+                return {"target": max(set(armed), key=lambda s: (g.power(s), armed.count(s)))}
+        if card == "plot" and g.plot_spots(me):
+            return {"at": max(g.plot_spots(me), key=lambda v: (g.guards[v]["on"], g.guards[v]["level"]))}
+        if card == "detour":
+            theirs = [e for e in g.open_roads() if g.road[e][0] != me]
+            if theirs:
+                return {"at": self.pick(theirs, lambda e: self.scores[g.road[e][0]] + 3 * (g.route_owner == g.road[e][0]))}
+        if card == "survey":
+            return self.renumber()
         if card == "goblinfire" and g.raids:
             return {}
         asleep = [x for x in g.guards.values() if x["seat"] == me and not x["on"]]
@@ -545,6 +569,20 @@ class Bot:
         if card == "drill" and any(g.can_promote(me, x) for x in g.guards.values()):
             return {}
         return None
+
+    def renumber(self):
+        """내 칸은 잘 나오는 숫자로, 남의 칸은 덜 나오는 숫자로."""
+        g, tiles = self.g, self.g.board.tiles
+        size = {}
+        for i in g.card_spots(self.seat, "survey"):
+            size[i] = 0
+            for v in tiles[i]["v"]:
+                h = g.house.get(v)
+                if h:
+                    size[i] += (2 if h["city"] else 1) * (1 if h["seat"] == self.seat else -0.4)
+        best = max(((size[a] - size[b]) * (pips(tiles[b]["num"]) - pips(tiles[a]["num"])), a, b)
+                   for a in size for b in size if a != b)
+        return {"from": best[1], "at": best[2]} if best[0] > 0 else None
 
     # ── 답해야 하는 일 ────────────────────────────────────
     def choose(self, n, plan):
@@ -617,8 +655,50 @@ class Bot:
         what = "road" if spots["road"] else "ship"
         return {"type": "build", "what": what, "at": self.rng.choice(spots[what])}
 
+    def on_deck(self, p):
+        decks = [t for t, d in self.g.plan_decks.items() if d]
+        return {"type": "deck", "track": max(decks, key=lambda t: (self.g.level[self.seat][t], self.rng.random()))}
+
+    def on_pillage(self, p):
+        return {"type": "pillage", "at": min(p["spots"], key=lambda v: (
+            self.g.house[v]["wall"], sum(self.yields(v, True).values())))}
+
+    def on_crown(self, p):
+        return {"type": "crown", "at": max(p["spots"], key=lambda v: sum(self.yields(v, True).values()))}
+
+    def on_desert(self, p):
+        return {"type": "desert", "at": min(p["spots"], key=lambda v: (
+            self.g.guards[v]["level"], self.g.guards[v]["on"]))}
+
+    def on_pay(self, p):
+        return {"type": "pay", "kind": max(GOODS, key=lambda k: self.hand[k])}
+
+    def on_port(self, p):
+        plan = self.goals()
+        cost = plan[0][2] if plan else {}
+        rich = [k for k in RES if self.hand[k] > cost.get(k, 0)]
+        left = [s for s in p["left"] if self.g.cities(s) and self.g.count(s)]
+        if not rich or not left:
+            return {"type": "done"}
+        return {"type": "port", "target": max(left, key=self.g.count), "kind": max(rich, key=lambda k: self.hand[k])}
+
+    def on_peek(self, p):
+        """카드 덕에 이때만은 상대의 패를 볼 수 있다."""
+        if p["what"] == "plans":
+            good = ["survey", "defect", "levy", "broker", "stall", "goblinfire", "canal", "quarry", "fortune"]
+            held = self.g.cards[p["target"]]
+            return {"type": "peek", "card": next((c for c in good if c in held), held[0])}
+        plan = self.goals()
+        cost, theirs, out = (plan[0][2] if plan else {}), dict(self.g.hand[p["target"]]), {}
+        for _ in range(p["left"]):
+            k = max((k for k in theirs if theirs[k]), key=lambda k: (
+                cost.get(k, 0) > self.hand[k] + out.get(k, 0), k in GOODS, -self.income[k]))
+            theirs[k] -= 1
+            out[k] = out.get(k, 0) + 1
+        return {"type": "peek", "cards": out}
+
     def on_drop(self, p):
-        weak = ["rampart", "drill", "ferry", "together", "quarry", "canal", "tribute", "paths"]
+        weak = ["detour", "plot", "rampart", "drill", "ferry", "together", "quarry", "canal", "tribute", "paths"]
         cards = self.g.cards[self.seat]
         return {"type": "drop", "card": next((c for c in weak if c in cards), cards[-1])}
 

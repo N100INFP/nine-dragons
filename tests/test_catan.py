@@ -67,9 +67,9 @@ def bot(g, rng):
         others = [o for o in range(g.n) if o != s]
         data = {"type": "play", "card": rng.choice(g.cards[s]), "kind": rng.choice(RES + GOODS),
                 "target": rng.choice(others), "cards": {"rice": 1, "stone": 1}, "red": 3, "white": 5}
-        spots = g.city_spots(s) + g.cities(s)
+        spots = g.card_spots(s, data["card"])
         if spots:
-            data["at"] = rng.choice(spots)
+            data["at"], data["from"] = rng.choice(spots), rng.choice(spots)
         return s, data
     if g.stage == "roll":
         return s, {"type": "roll"}
@@ -92,6 +92,8 @@ def bot(g, rng):
     rich = [k for k in RES + GOODS if g.hand[s][k] >= g.rate(s, k)]
     if rich and rng.random() < 0.8:
         return s, {"type": "bank", "give": rng.choice(rich), "get": min(RES, key=lambda r: g.hand[s][r])}
+    if g.town and len(g.cards[s]) > 4:
+        return s, {"type": "drop", "card": g.cards[s][0]}
     return s, {"type": "end"}
 
 
@@ -173,6 +175,7 @@ def test_seven_discards_half_then_robber():
     a, b = g.actor, (g.actor + 1) % 3
     give(g, a, rice=7), give(g, b, rice=5, stone=4)
     g._roll(3, 4)
+    g._settle()
     assert g.waiting() == [b] and g.pending[0]["need"] == {b: 4}
     assert act(g, a, {"type": "robber", "at": 0})
     assert act(g, b, {"type": "discard", "cards": {"rice": 3}})
@@ -336,6 +339,7 @@ def test_raid_outcomes():
     g.guards[v] = {"seat": 0, "level": 3, "on": True, "fresh": False, "up": False}
     # 도적 4, 장수 3: 못 막으면 힘을 보태지 않은 사람만 고을 하나를 잃는다
     g._raid()
+    assert act(g, 1, {"type": "pillage", "at": g.pending[0]["spots"][0]}) is None
     assert sorted(h["seat"] for h in g.house.values() if h["city"]) == [0, 0, 1]
     g.guards[v]["on"] = True
     for h in g.house.values():
@@ -431,3 +435,106 @@ def test_bot_answers_offer_and_waits_for_people():
     assert g.bot(b, 3, rng, 0) is None and b in g.offer["replies"]
     assert not isinstance(g.bot(a, 3, rng, 0), dict)
     assert g.bot(a, 3, rng, 99)["type"] in ("withdraw", "deal")
+
+
+def town(seed, players=3):
+    g = Game(players, {"town": True}, seed)
+    place(g)
+    clear(g)
+    g.stage = "main"
+    return g, g.actor, [s for s in range(players) if s != g.actor]
+
+
+def play(g, seat, card, **more):
+    g.cards[seat] = [card]
+    return act(g, seat, {"type": "play", "card": card, **more})
+
+
+def hire(g, seat, level=1, on=True):
+    v = g.guard_spots(seat)[0]
+    g.guards[v] = {"seat": seat, "level": level, "on": on, "fresh": False, "up": False}
+    return v
+
+
+def test_deck_sizes_and_goals():
+    g = Game(3, {"town": True}, 30)
+    assert [len(d) for d in g.plan_decks.values()] == [18, 18, 18]
+    goals = [Game(3, {"sea": s, "town": t}).goal for s, t in ((0, 0), (1, 0), (0, 1), (1, 1))]
+    assert goals == [10, 14, 13, 16]
+
+
+def test_stall_trades_two_to_one_and_moves():
+    g, a, (b, _) = town(31)
+    at = g.stall_spots(a)[0]
+    kind, before = g.board.tiles[at]["kind"], g.score(a)
+    assert play(g, a, "stall", at=at) is None
+    assert g.score(a) == before + 1 and g.rate(a, kind) == 2
+    g.stall = (at, b)
+    assert g.score(a) == before
+
+
+def test_port_lets_the_other_choose_goods():
+    g, a, (b, c) = town(32)
+    give(g, a, rice=2), give(g, b, silk=1, paper=1)
+    assert play(g, a, "port") is None
+    assert act(g, a, {"type": "port", "target": c, "kind": "rice"}) is None and g.hand[a]["rice"] == 2
+    assert act(g, a, {"type": "port", "target": b, "kind": "rice"}) is None and g.waiting() == [b]
+    assert act(g, b, {"type": "pay", "kind": "paper"}) is None
+    assert g.hand[a]["paper"] == 1 and g.hand[b]["rice"] == 1 and not g.pending
+
+
+def test_peek_is_private():
+    g, a, (b, c) = town(33)
+    g.cards[b] = ["canal", "plot"]
+    assert play(g, a, "spy", target=b) is None
+    assert g.view(a)["pending"]["cards"] == ["canal", "plot"]
+    assert "cards" not in g.view(c)["pending"] and "cards" not in g.view(None)["pending"]
+    assert act(g, a, {"type": "peek", "card": "plot"}) is None
+    assert g.cards[a] == ["plot"] and g.cards[b] == ["canal"]
+
+
+def test_defect_plot_and_detour():
+    g, a, (b, _) = town(34)
+    v = hire(g, b, 2)
+    assert play(g, a, "defect", target=b) is None
+    assert act(g, b, {"type": "desert", "at": v}) is None and v not in g.guards
+    assert act(g, a, {"type": "enlist", "at": g.pending[0]["spots"][0]}) is None
+    assert [(x["seat"], x["level"], x["on"]) for x in g.guards.values()] == [(a, 2, True)]
+    e = next(e for e in g.open_roads() if g.road[e][0] == a)
+    assert play(g, a, "detour", at=e) is None
+    assert e not in g.road or g.pending[0]["kind"] == "roads"
+
+
+def test_survey_swaps_numbers_without_touching_copies():
+    g, a, _ = town(35)
+    x, y = [i for i in g.card_spots(a, "survey")][:2]
+    old = copy.deepcopy(g)
+    nums = [g.board.tiles[i]["num"] for i in (x, y)]
+    g.cards[a] = ["survey"]
+    g.act(a, {"type": "play", "card": "survey", "from": x, "at": y})
+    assert [g.board.tiles[i]["num"] for i in (y, x)] == nums
+    assert [old.board.tiles[i]["num"] for i in (x, y)] == nums
+
+
+def test_pillage_is_chosen_before_production():
+    g, a, (b, c) = town(36)
+    for h in g.house.values():
+        h["city"] = h["seat"] == a
+    g.raid, g.stage = 6, "roll"
+    g.rng = type("R", (random.Random,), {"choice": lambda self, x: x[0]})(1)
+    g._roll(3, 5)
+    g._settle()
+    assert g.pending[0]["kind"] == "pillage" and g.gains is None
+    assert act(g, a, {"type": "pillage", "at": g.pending[0]["spots"][0]}) is None
+    assert g.crops == 1 and len(g.cities(a)) == 1
+
+
+def test_fifth_plan_waits_until_the_turn_ends():
+    g, a, (b, _) = town(37)
+    g.cards[a], g.cards[b] = ["canal"] * 4, ["canal"] * 4
+    g.plan_decks["school"] = ["plot", "plot"]
+    g._draw(a, "school"), g._draw(b, "school")
+    assert g.waiting() == [b]
+    assert act(g, b, {"type": "drop", "card": "canal"}) is None
+    assert act(g, a, {"type": "end"}) and act(g, a, {"type": "drop", "card": "canal"}) is None
+    assert act(g, a, {"type": "end"}) is None
