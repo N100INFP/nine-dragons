@@ -557,3 +557,99 @@ def test_fifth_plan_waits_until_the_turn_ends():
     assert act(g, b, {"type": "drop", "card": "canal"}) is None
     assert act(g, a, {"type": "end"}) and act(g, a, {"type": "drop", "card": "canal"}) is None
     assert act(g, a, {"type": "end"}) is None
+
+
+class Clock:
+    """시험에서 시간을 마음대로 흘린다."""
+
+    def __init__(self, monkeypatch):
+        self.now = 1000.0
+        monkeypatch.setattr("games.catan.time.time", lambda: self.now)
+
+
+def rushing(monkeypatch, players=3, **options):
+    clock = Clock(monkeypatch)
+    g = Game(players, options, seed=4)
+    place(g)
+    clear(g)
+    s = g.actor
+    g.stage = "main"
+    g.hero[s] = g.rush_at() - g.score(s, False) - 1
+    return clock, g, s
+
+
+def test_rush_starts_at_sixty_percent(monkeypatch):
+    for options, at in (({}, 6), ({"sea": True}, 9), ({"town": True}, 8), ({"sea": True, "town": True}, 10), ({"goal": 7}, 5)):
+        assert Game(3, options).rush_at() == at
+    clock, g, s = rushing(monkeypatch)
+    # 숨은 점수로는 시작하지 않는다. 시작하면 숨은 점수가 드러난다
+    g.cards[s] = ["feast"]
+    assert act(g, s, {"type": "withdraw"}) is None and not g.rush and g.left() is None
+    g.hero[s] += 1
+    assert act(g, s, {"type": "withdraw"}) is None and g.rush and g.shows[-1]["kind"] == "rush"
+    assert g.left() is None and g.view(None)["clock"] is None  # 지금 차례는 그대로
+    assert act(g, s, {"type": "end"}) is None and 90 <= g.left() <= 92
+
+
+def test_timeout(monkeypatch):
+    clock, g, s = rushing(monkeypatch)
+    g.hero[s] += 1
+    act(g, s, {"type": "end"})
+    a, no = g.actor, g.clock_no
+    assert act(g, s, {"type": "timeout", "no": no}) is None and g.stage == "roll"  # 아직 시간이 남았다
+    clock.now += 92
+    assert act(g, s, {"type": "timeout", "no": no - 1}) is None and g.stage == "roll"
+    # 굴리지 않았으면 대신 굴리고 30초를 준다
+    monkeypatch.setattr(g.rng, "randint", lambda a, b: 2)
+    act(g, s, {"type": "timeout", "no": no})
+    assert g.stage == "main" and g.actor == a and (g.pending or 29 <= g.left() <= 31)
+    act(g, s, {"type": "timeout", "no": no})
+    assert g.actor == a
+    clock.now += 31
+    act(g, s, {"type": "timeout", "no": g.clock_no})
+    assert g.actor == (a + 1) % 3 and g.stage == "roll" and g.left() > 80
+    # 오래 비어 있었으면 다시 센다
+    clock.now += 5000
+    act(g, s, {"type": "timeout", "no": g.clock_no})
+    assert g.stage == "roll" and g.left() > 80
+
+
+def test_clock_waits_for_others(monkeypatch):
+    clock, g, s = rushing(monkeypatch)
+    g.hero[s] += 1
+    act(g, s, {"type": "end"})
+    a, o = g.actor, (g.actor + 1) % 3
+    give(g, o, rice=9)
+    clock.now += 12
+    g.pending = [{"kind": "discard", "need": {o: 4}, "to": None}, {"kind": "robber", "seat": a, "all": False}]
+    g.stage = "main"
+    g._wind(False, False)
+    assert g.view(o)["clock"]["ask"] and g.left() == 40
+    clock.now += 40
+    act(g, a, {"type": "timeout", "no": g.clock_no})
+    assert g.count(o) == 5 and g.waiting() == [a] and g.left() == 80  # 남이 고르는 동안 내 시간은 멈춰 있었다
+    check(g)
+
+
+@pytest.mark.parametrize("town", [False, True])
+def test_game_on_timeouts_only(monkeypatch, town):
+    """모두가 손을 놓아도 판은 멈추지 않는다."""
+    clock, g, s = rushing(monkeypatch, 5, town=town, sea=True)
+    g.hero[s] += 1
+    act(g, s, {"type": "end"})
+    for _ in range(150):
+        before = g.clock_no
+        clock.now += 125
+        if g.left() < -19:
+            clock.now += g.left()
+        assert act(g, 0, {"type": "timeout", "no": before}) is None
+        assert g.clock_no > before
+        check(g)
+    assert g.round > 2
+
+
+def test_no_clock(monkeypatch):
+    clock, g, s = rushing(monkeypatch, clock=0)
+    g.hero[s] += 1
+    act(g, s, {"type": "end"})
+    assert not g.rush and g.view(0)["clock"] is None

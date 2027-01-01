@@ -203,6 +203,9 @@ export const tips = [
   { id: "peekHand", do: true, at: panel, when: (c) => asked(c, "peek") && c.view.pending.what === "hand", text: "상대의 손패가 나에게만 보여요. 필요한 카드를 골라 가져오세요." },
   { id: "peekPlans", do: true, at: panel, when: (c) => asked(c, "peek"), text: "상대의 계책이 나에게만 보여요. 하나를 골라 내 것으로 만드세요." },
 
+  { id: "clock", at: ".clock", when: (c) => c.view.clock && !c.view.clock.ask, text: "이제 차례마다 제한 시간이 있어요. 다 되면 차례가 저절로 넘어가요. 다른 사람이 고르는 동안에는 시간이 멈춰요." },
+  { id: "clockAsk", at: ".clock", when: (c) => c.view.clock?.ask && c.view.waiting.includes(c.seat), text: "막바지에는 남의 차례에 고르는 일에도 시간이 있어요. 다 되면 저절로 골라져요." },
+
   /* 거래 */
   { id: "offered", do: true, at: ".offer", when: (c) => c.seat !== null && c.view.offer && c.view.actor !== c.seat && !c.view.offer.replies[c.seat], text: "바꾸자는 제안이 왔어요. 내게 필요하면 '좋아요', 달라는 카드가 없으면 '없어요', 조건을 바꾸고 싶으면 '다르게 제안'을 누르세요. 답해도 상대가 정해야 바뀌어요." },
   { id: "replied", do: true, at: ".offer", when: (c) => now(c) && Object.values(c.view.offer?.replies ?? {}).some((r) => !["no", "none"].includes(r.answer)), text: "답이 왔어요! 마음에 드는 사람의 '바꾸기'를 눌러야 카드가 오가요." },
@@ -341,6 +344,8 @@ export function news(before, view, { seat, room, name: called, who }) {
   for (const x of view.shows) {
     if (x.id <= seen) continue;
     if (x.kind === "steal") add(x.to, `${who(x.to)} ${to(x.target)}에게서 카드 ${x.n}장을 가져갔어요`, person(x.target));
+    if (x.kind === "late") add(null, `${to(x.seat)}의 시간이 다 돼서 ${{ roll: "주사위를 대신 굴렸어요", main: "차례가 넘어갔어요", pick: "저절로 골랐어요" }[x.what]}`.replace("나의", "내"), person(x.seat));
+    if (x.kind === "rush" && calm()) out.push({ big: true, text: "막바지 승부!", sub: "다음 차례부터 제한 시간이 있어요" });
     if (x.kind === "drop") add(x.seat, `${who(x.seat)} 카드 ${x.n}장을 버렸어요`, person(x.seat));
     if (x.kind === "take") add(x.to, `${who(x.to)} ${words(x.cards)}장을 받았어요`, person(x.to));
     if (x.kind === "bank") add(x.seat, `${who(x.seat)} 은행과 바꿨어요: ${words(x.give)} → ${words(x.get)}`, person(x.seat));

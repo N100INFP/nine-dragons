@@ -21,6 +21,14 @@
 .game-catan .person.near .score { color: var(--gold); }
 .game-catan .person.near::after { background: var(--gold); }
 
+.game-catan .clock { position: sticky; top: 6px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 12px; background: #0e2b27f2; border: 2px solid var(--gold); box-shadow: 0 3px 12px #0007; }
+.game-catan .clock[hidden] { display: none; }
+.game-catan .clock b { font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.game-catan .clock span { flex: 1; height: 10px; border-radius: 5px; background: #ffffff22; overflow: hidden; }
+.game-catan .clock i { display: block; height: 100%; border-radius: 5px; background: var(--gold); transition: width .2s linear; }
+.game-catan .clock.hurry { border-color: #ff6a4a; background: #5a1a10f2; }
+.game-catan .clock.hurry i { background: #ff6a4a; }
+.game-catan .clock.hurry b { font-size: 21px; }
 .game-catan .map { background: #1f5c78; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
 .game-catan .map svg { display: block; width: 100%; max-height: 78dvh; user-select: none; -webkit-user-select: none; }
 .game-catan .map.big { overflow: auto; justify-content: flex-start; align-items: flex-start; max-height: 62dvh; }
@@ -126,6 +134,9 @@
 .game-catan .banner b { font-size: 32px; line-height: 1.2; }
 .game-catan .banner span { font-size: 16px; }
 .game-catan .banner.scrolled { background: #f8f0dc; color: #2a241c; border-color: #8c5a33; border-width: 3px 14px; }
+.game-catan .banner.rush { background: #6b1a0ff5; border-color: #ffb347; border-width: 5px; box-shadow: 0 0 0 100vmax #0009, 0 0 60px #ff7a3c; }
+.game-catan .banner.rush b { font-size: 44px; color: #ffd24d; }
+.game-catan .banner.rush span { font-size: 18px; line-height: 1.45; }
 .game-catan .banner.lost { border-color: var(--red); }
 
 @keyframes catan-float { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 20% { transform: translateY(-12px) scale(1.2); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
@@ -133,9 +144,9 @@
 @keyframes catan-slam { from { scale: 2.4; opacity: 0; } }
 
 @media (min-width: 860px) {
-  .game-catan { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto 1fr; gap: 12px 16px; }
+  .game-catan { grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto auto 1fr; gap: 12px 16px; }
   .game-catan .map { grid-column: 1; grid-row: 1 / -1; align-self: start; }
-  .game-catan .people, .game-catan .dock, .game-catan .log { grid-column: 2; }
+  .game-catan .people, .game-catan .clock, .game-catan .dock, .game-catan .log { grid-column: 2; }
   .game-catan .people { grid-template-columns: 1fr 1fr; }
   .game-catan .log { align-self: start; }
   .game-catan .map svg { max-height: calc(100dvh - 90px); }

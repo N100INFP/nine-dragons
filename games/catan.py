@@ -9,6 +9,7 @@
 화면에서는 x에 √3/2, y에 1/2을 곱해 그린다.
 """
 import copy
+import time
 
 from .base import BaseGame, Illegal
 
@@ -60,6 +61,7 @@ PLANS = {
 FIXED_NUMS = (None, 2, 6, 8, 12)  # 풍수로 바꿀 수 없는 숫자
 HAND_PLANS = 4
 RAID_STEPS = 7
+ASK = 40  # 막바지에 남의 차례에 답해야 할 때 주는 시간(초)
 
 CORNERS = ((0, -2), (1, -1), (1, 1), (0, 2), (-1, 1), (-1, -1))
 NEAR = ((2, 0), (1, 3), (-1, 3), (-2, 0), (-1, -3), (1, -3))
@@ -266,12 +268,17 @@ class Game(BaseGame):
     min_players = 2
     max_players = 6
     stall, due, crops = None, None, 0  # 이 값이 생기기 전에 맡겨 둔 판도 이어지게
+    # 막바지 제한 시간. rest는 since에 남아 있던 차례의 시간(초), asked는 다른 사람의 답을 기다리기 시작한 때
+    rush, rest, since, asked, clock_no = False, 0, 0, None, 0
     pace = 1.2  # NPC가 다음에 움직이기까지의 틈(초)
     options = [
         {"id": "sea", "label": "뱃길 확장 (배와 바깥 섬)", "type": "bool", "default": False},
         {"id": "town", "label": "고을과 장수 확장 (발전과 도적떼)", "type": "bool", "default": False},
         {"id": "size", "label": "맵 넓이", "type": "choice", "default": 0, "choices": [
             {"value": 0, "label": "원작대로"}, {"value": 1, "label": "넓게"}, {"value": 2, "label": "아주 넓게"}]},
+        {"id": "clock", "label": "막바지 차례 제한 시간", "type": "choice", "default": 1, "choices": [
+            {"value": 1, "label": "알맞게"}, {"value": 60, "label": "1분"}, {"value": 120, "label": "2분"},
+            {"value": 180, "label": "3분"}, {"value": 0, "label": "없음"}]},
         {"id": "goal", "label": "목표 점수", "type": "choice", "default": 0,
          "choices": [{"value": 0, "label": "원작대로"}] + [{"value": n, "label": f"{n}점"} for n in range(7, 19)]},
     ]
@@ -661,14 +668,90 @@ class Game(BaseGame):
             raise Illegal("알 수 없는 동작이에요.")
         if self.over:
             raise Illegal("이미 끝난 판이에요.")
-        rolls, shown = self.rolls, self.show_id
+        rolls, shown, turn = self.rolls, self.show_id, (self.round, self.actor, self.partner)
         fn(seat, data)
+        if kind == "timeout":  # 대신 움직이면서 이미 정리했다
+            return
         self._settle()
+        self._wind(self.rolls > rolls, (self.round, self.actor, self.partner) != turn)
         new = [x["kind"] for x in self.shows if x["id"] > shown]
         # 화면의 연출이 끝날 때까지 NPC가 기다릴 시간
         self.pace = 0.5 if kind in ("offer", "reply", "withdraw") else 2.9 if "card" in new else 1.6
         if self.rolls > rolls:
             self.pace = 3.2 + self.throw * 0.009 + (1.5 if "raid" in new else 0)
+        if "rush" in new:
+            self.pace += 2.5
+
+    # ── 막바지 제한 시간 ──────────────────────────────────
+    # 서버에는 시계가 없다. 시간이 되면 화면들이 {"type": "timeout"}으로 알리고, 여기서 정말 지났는지 확인한다.
+    def limit(self, whole=False):
+        """한 차례에 주는 시간(초). 은행 거래와 짓기만 하는 맞은편 차례는 절반."""
+        t = self.options.get("clock", 1)
+        t = (120 if self.town else 90) if t == 1 else t
+        return t // 2 if self.partner and not whole else t
+
+    def rush_at(self):
+        return -(-self.goal * 3 // 5)
+
+    def _wind(self, rolled, passed):
+        """동작이 끝날 때마다 시계를 맞춘다. 다른 사람의 답을 기다리는 동안 차례의 시간은 멈춘다."""
+        if self.over or self.stage == "setup" or not self.options.get("clock", 1):
+            return
+        now = time.time()
+        if not self.rush:
+            # 숨은 점수가 드러나지 않게 모두에게 보이는 점수로만 따진다
+            top = max(range(self.n), key=lambda s: self.score(s, False))
+            if self.score(top, False) >= self.rush_at():
+                self.rush = True
+                self.show("rush", seat=top)
+                self.say(f"@{top}님이 {self.score(top, False)}점! 다음 차례부터 제한 시간이 있어요.")
+                if not passed:
+                    self.rest = None  # 지금 차례는 그대로 마치게 둔다
+        if not self.rush:
+            return
+        asking = self.waiting() != [self.actor]
+        if passed:
+            self.rest, self.since, self.asked = self.limit(), now + 2, None
+        elif self.rest is not None:
+            if self.asked is None:
+                self.rest -= max(0, now - self.since)
+            if rolled:  # 주사위가 구르는 동안은 빼 주고, 굴린 뒤에는 적어도 30초를 준다
+                self.rest = max(self.rest + 3, 30)
+            self.since = now
+        self.asked = now if asking else None
+        self.clock_no += 1
+
+    def left(self):
+        if not self.rush or self.over:
+            return None
+        if self.asked is not None:
+            return self.asked + ASK - time.time()
+        return None if self.rest is None else self.rest - max(0, time.time() - self.since)
+
+    def do_timeout(self, seat, data):
+        left = self.left()
+        if left is None or left > 0.5 or data.get("no") != self.clock_no:
+            return  # 여러 화면이 함께 알리므로 늦게 온 쪽은 조용히 넘긴다
+        if left < -20:  # 아무도 없던 동안 지나간 시간은 다시 센다
+            if self.asked is not None:
+                self.asked = time.time()
+            else:
+                self.rest, self.since = self.limit(), time.time()
+            self.clock_no += 1
+            return
+        late = self.waiting()
+        what = "pick" if self.pending else self.stage
+        for s in late:
+            self.show("late", seat=s, what=what)
+            self.say(f"@{s}님의 시간이 다 됐어요.")
+        if self.asked is not None or what != "main":
+            for s in late:
+                if s in self.waiting():
+                    self.auto(s)
+        else:
+            turn = self.actor, self.partner, self.round
+            while not self.over and (self.actor, self.partner, self.round) == turn and self.waiting() == [self.actor]:
+                self.auto(self.actor)
 
     def _settle(self):
         self._clear()
@@ -1659,6 +1742,8 @@ class Game(BaseGame):
             what = "road" if can["road"] else "ship"
             return {"type": "build", "what": what, "at": self.rng.choice(can[what])}
         if not self.pending:
+            if self.stage == "main" and self.town and len(self.cards[seat]) > HAND_PLANS:
+                return {"type": "drop", "card": self.cards[seat][-1]}
             return {"type": "roll" if self.stage == "roll" else "end"}
         p = self.pending[0]
         kind = p["kind"]
@@ -1754,6 +1839,11 @@ class Game(BaseGame):
             "setup_at": self.setup_at, "pending": pend, "waiting": self.waiting(), "played": self.played,
             "dice": self.dice, "rolls": self.rolls, "power": self.throw, "shows": self.shows, "event": self.event, "gains": self.gains, "round": self.round,
             "discount": self.discount, "free_up": self.free_up,
+            "rush": self.rush, "rush_at": self.rush_at(), "limit": self.limit(True),
+            "clock": None if (left := self.left()) is None else {
+                "left": round(left, 1), "total": self.limit() if self.asked is None else ASK, "no": self.clock_no,
+                "ask": self.asked is not None,
+            },
             "offer": self.offer, "log": self.log[-25:], "over": self.over, "me": me,
         }
 

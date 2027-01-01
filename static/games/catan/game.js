@@ -68,6 +68,7 @@ export const rules = `
   <li><b>두루마리:</b> ${costText(COST.scroll)}. 산 다음 차례부터 한 차례에 하나씩 써요.</li>
   <li><b>보너스:</b> 이어진 길 5개부터 가장 긴 사람 2점, 장승 3개부터 가장 많은 사람 2점.</li>
   <li><b>맵 넓이:</b> 대기실에서 골라요. 본섬이 네 명까지는 19, 24, 30칸, 다섯 명부터는 30, 37, 44칸이에요. 자리가 답답하면 넓게 해 보세요.</li>
+  <li><b>막바지:</b> 누군가 목표의 60%(기본판 6점)에 닿으면 다음 차례부터 제한 시간이 생겨요. 한 차례에 1분 30초, 고을과 장수에서는 2분이고 대기실에서 바꿀 수 있어요. 시간이 다 되면 주사위는 대신 굴리고, 굴린 뒤라면 차례가 넘어가요.</li>
   <li><b>5~6명:</b> 섬이 넓어지고, 차례가 끝나면 세 자리 건너 사람도 은행 거래와 짓기를 해요.</li>
 </ul>
 <h3>뱃길 확장 (목표 14점)</h3>
@@ -96,11 +97,13 @@ const svgEl = (tag, attrs) => {
 
 export function mount(root, api) {
   const people = el("section", "people"), stage = el("section", "map"), dock = el("section", "dock"), log = el("ol", "log");
+  const clockBar = el("div", "clock", el("b"), el("span", "", el("i")));
+  clockBar.hidden = true;
   const status = el("div", "status"), panel = el("div", "panel"), hand = el("div", "hand"), acts = el("div", "acts");
   status.setAttribute("aria-live", "polite");
   log.setAttribute("aria-label", "지난 일");
   dock.append(status, panel, hand, acts);
-  root.append(people, stage, dock, log);
+  root.append(people, clockBar, stage, dock, log);
   const fx = stageFor(root);
 
   const svg = svgEl("svg", { role: "img", "aria-label": "섬 지도" });
@@ -620,6 +623,23 @@ export function mount(root, api) {
     else if (!c) panel.scrollIntoView({ block: "nearest" });
   }
 
+  /* 막바지 제한 시간. 다 되면 화면들이 서버에 알리고, 정말 지났는지는 서버가 확인한다. */
+  const time = (s) => (s >= 60 ? `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ""}` : `${s}초`);
+  let clock = null, told = 0, ticked = -1;
+  function drawClock() {
+    clockBar.hidden = !clock || v.over;
+    if (clockBar.hidden) return;
+    const rest = clock.left - (performance.now() - clock.at) / 1000, sec = Math.max(0, Math.min(clock.total, Math.ceil(rest)));
+    const me = v.waiting.includes(room.seat), who = me ? "내 시간" : v.waiting.length === 1 ? `${nameOf(v.waiting[0])}님` : "답을 기다려요";
+    clockBar.firstChild.textContent = `${who} ${time(sec)}`;
+    clockBar.lastChild.firstChild.style.width = `${Math.max(0, Math.min(1, rest / clock.total)) * 100}%`;
+    clockBar.classList.toggle("hurry", sec <= 10);
+    if (me && sec <= 10 && sec !== ticked && rest > 0) { ticked = sec; sfx("tick", 1); if (sec <= 3) buzz(30); }
+    // 당사자의 화면이 먼저, 끊겨 있으면 다른 사람의 화면이 알린다
+    if (room.seat !== null && rest <= (me ? -0.3 : -2) && performance.now() - told > 3000) { told = performance.now(); api.act({ type: "timeout", no: clock.no }); }
+  }
+  const clockTimer = setInterval(() => { if (v) drawClock(); }, 200);
+
   function render() {
     drawPeople();
     drawMap();
@@ -763,6 +783,12 @@ export function mount(root, api) {
       if (x.kind === "bank") { flyBacks(sum(x.give), seatAt(x.seat), middle); hold(flyCards(x.get, middle, x.seat, 250)); }
       if (x.kind === "trade") { hold(flyCards(x.give, seatAt(x.seat), x.target)); hold(flyCards(x.get, seatAt(x.target), x.seat)); }
       if (x.kind === "card") tell(x.seat === room.seat ? 900 : 1700, CARDS[x.card][0], x.seat === room.seat ? "" : `${nameOf(x.seat)}님이 펼쳤어요. ${CARDS[x.card][1]}`, "scrolled", () => { sfx("flip"); buzz(20); });
+      if (x.kind === "rush") {
+        tell(2800, "막바지 승부!", `${nameOf(x.seat)}님이 ${v.seats[x.seat].score}점에 닿았어요. 다음 차례부터 한 차례에 ${time(v.limit)}!`, "rush", () => {
+          shake(stage, 1); sfx("drum", 1); buzz([80, 60, 80, 60, 160]);
+          fx.later(450, () => sfx("drum", 1)); fx.later(900, () => { sfx("slam", 1); shake(people, 0.6); });
+        });
+      }
       if (x.kind === "raid") {
         tell(2000, "도적떼 침입!", `도적 ${x.foes} : 장수 ${x.power} · ${x.held ? "막아 냈어요!" : "막지 못했어요…"}`, x.held ? "held" : "lost", () => {
           shake(stage, 1); sfx("drum", 0.8); buzz([60, 60, 60, 60, 120]);
@@ -793,6 +819,7 @@ export function mount(root, api) {
     return wait;
   }
 
+  let came = 0;  // 상태가 도착한 때. 주사위가 구르는 동안에도 시간은 흐른다
   function apply(view, nextRoom) {
     const key = (x) => x && JSON.stringify([x.stage, x.setup_at, x.actor, x.partner, x.pending?.kind, x.pending?.left]);
     // 국면이 바뀌면 고르던 것을 비운다. 남이 제안에 답했을 때는 그대로 둔다.
@@ -807,6 +834,9 @@ export function mount(root, api) {
     v = view;
     room = nextRoom;
     me = view.me;
+    if (view.clock?.no !== clock?.no) { ticked = -1; told = 0; }
+    clock = view.clock && { ...view.clock, at: came };
+    drawClock();
     if (open?.counter && open.counter !== v.offer?.id) reset();
     const c = choices();
     if (spot !== null && !c?.list.includes(spot)) spot = null;
@@ -816,6 +846,7 @@ export function mount(root, api) {
 
   return {
     update(view, nextRoom) {
+      came = performance.now();
       rolling?.();
       const old = v;
       if (!old || document.hidden || calm()) { apply(view, nextRoom); return 0; }
@@ -830,6 +861,6 @@ export function mount(root, api) {
       fx.later(time, () => rolling?.());
       return time + extra;
     },
-    destroy() { rolling = null; fx.stop(); },
+    destroy() { clearInterval(clockTimer); rolling = null; fx.stop(); },
   };
 }
