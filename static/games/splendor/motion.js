@@ -18,11 +18,18 @@ export function createMotion(layer, icon, h) {
     node.remove();
   }
   // 보석 하나가 포물선을 그리며 날아간다. 도착하면 land를 부른다.
-  function toss(good, from, to, delay, land) {
+  // stop이 있으면 그 자리(가운데)에서 크게 멈춰 무엇을 가져가는지 보여 준다.
+  function toss(good, from, to, delay, land, stop) {
     if (!from || !to) return;
     const i = h("span", "t-fly", icon(good));
     const lift = Math.min(from.y, to.y) - 50, mid = (from.x + to.x) / 2;
     const at = (x, y, s, r) => `translate(${x - 17}px, ${y - 17}px) scale(${s}) rotate(${r}deg)`;
+    if (stop) return void play(i, [
+      { transform: at(from.x, from.y, 0.8, 0), opacity: 0, easing: "cubic-bezier(.2,.8,.3,1)" },
+      { transform: at(stop.x, stop.y, 2.2, 0), opacity: 1, offset: 0.3 },
+      { transform: at(stop.x, stop.y - 5, 2.2, 0), offset: 0.68, easing: "ease-in" },
+      { transform: at(to.x, to.y, 0.7, 180), opacity: 1 },
+    ], { duration: 1150, delay }).then(land);
     play(i, [
       { transform: at(from.x, from.y, 0.6, 0), opacity: 0 },
       { transform: at(from.x, from.y - 14, 1.3, 0), opacity: 1, offset: 0.15, easing: "ease-out" },
@@ -30,23 +37,24 @@ export function createMotion(layer, icon, h) {
       { transform: at(to.x, to.y, 0.7, 340), opacity: 1 },
     ], { duration: 480, delay }).then(land);
   }
-  function tossAll(goods, from, to, delay = 0) {
+  function tossAll(goods, from, to, delay = 0, show = false) {
     goods.forEach((g, k) => {
-      const end = to(g);
-      toss(g, from(g), rect(end), delay + k * 75, () => { bump(end); sfx("coin"); });
+      const end = to(g), stop = show && { x: innerWidth / 2 + (k - (goods.length - 1) / 2) * 84, y: innerHeight * 0.4 };
+      if (show) later(delay + k * 75, () => sfx("pick"));
+      toss(g, from(g), rect(end), delay + k * 75, () => { bump(end); sfx("coin"); }, stop);
     });
-    return delay + goods.length * 75 + 420;
+    return delay + goods.length * 75 + (show ? 1080 : 420);
   }
 
   // 카드가 주인에게 간다. show면 가운데에서 크게 멈춰 누가 무엇을 가져가는지 보여 준다.
-  function lift(node, from, to, { show = true, word = "", big = false, delay = 0 } = {}) {
+  function lift(node, from, to, { show = true, word = "", hold = false, big = false, delay = 0 } = {}) {
     if (!node || !from || !to) return delay;
     const box = h("div", `t-lift${big ? " big" : ""}`, node, word && h("b", "t-word", word));
     box.style.width = `${from.w}px`;
     const cx = innerWidth / 2, cy = innerHeight * 0.42, zoom = Math.min(big ? 2.3 : 1.7, (innerWidth * 0.5) / from.w);
     box.style.setProperty("--zoom", zoom);
     const at = (x, y, s, r = 0) => `translate(${x - from.w / 2}px, ${y - from.h / 2}px) scale(${s}) rotate(${r}deg)`;
-    const duration = !show ? 320 : word ? 1350 : 750;
+    const duration = !show ? 320 : hold ? 1350 : 750;
     later(delay, () => sfx(big ? "whoosh" : "card"));
     play(box, [
       { transform: at(from.x, from.y, 1), easing: "cubic-bezier(.2,.8,.3,1)" },
@@ -58,9 +66,9 @@ export function createMotion(layer, icon, h) {
     ], { duration, delay });
     return delay + duration;
   }
-  // 보물이 들어온 자리에서 빛이 터진다.
-  function shine(e) {
-    burst(e, { colors: ["#ffe08a", "#fff", "#8ff3ff"], count: 18, spread: 80 });
+  // 보물이 들어온 자리에서 빛이 터진다. 귀한 보물일수록 크게.
+  function shine(e, tier = 0) {
+    burst(e, { colors: ["#ffe08a", "#fff", "#8ff3ff"], count: 12 + tier * 16, spread: 60 + tier * 45 });
     sfx("good");
   }
 
