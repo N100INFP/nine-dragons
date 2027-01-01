@@ -1,0 +1,5 @@
+.hw { position: relative; display: block; flex: none; width: var(--w, 46px); aspect-ratio: 100 / 156; border-radius: 9% / 6%; overflow: hidden; background: #f7efda; box-shadow: inset 0 0 0 1px #a3201f, 0 2px 0 #7c1716, 0 3px 6px #0005; }
+.hw::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 max(1.5px, calc(var(--w, 46px) * .035)) #b32624; }
+.hw svg { display: block; width: 100%; height: 100%; }
+.hwback { background: repeating-linear-gradient(45deg, #b32624 0 6px, #a3201f 6px 12px); }
+.hwback::after { box-shadow: inset 0 0 0 max(1.5px, calc(var(--w, 46px) * .035)) #7c1716; }
