@@ -69,6 +69,14 @@ export function shake(node, power = 0.5) {
   const d = 3 + power * 11;
   return run(node, [0, -1, 0.8, -0.55, 0.3, 0].map((k, i) => ({ transform: `translate(${k * d}px,${(i % 2 ? 1 : -1) * k * d * 0.5}px)` })), { duration: 220 + power * 180 });
 }
+/** 빛의 고리가 퍼진다. 중요한 순간을 짚을 때만 쓴다. */
+export function wave(node, { color = "#f0b84a", size = 1.9, ms = 650 } = {}) {
+  if (calm() || !node?.isConnected) return;
+  const r = node.getBoundingClientRect(), home = layer(node), ring = document.createElement("i");
+  ring.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border:4px solid ${color};border-radius:14px;box-shadow:0 0 26px ${color}`;
+  home.inner.append(ring);
+  run(ring, [{ transform: "scale(.95)", opacity: 1 }, { transform: `scale(${size})`, opacity: 0 }], { duration: ms, easing: "ease-out", fill: "both" }).then(home.remove);
+}
 /** 톡 튀어 오른다. 점수나 개수가 바뀐 곳에. */
 export function pop(node, scale = 1.35) {
   if (calm()) return Promise.resolve();

@@ -202,6 +202,7 @@ function conclude() {
   concluding = false;
   drawAfter();
   const { seat, winners } = state;
+  guide.finish(state);
   if (!winners.length) sfx("tap");
   else if (seat === null || winners.includes(seat)) { confetti(); sfx("win"); buzz([40, 60, 40, 60, 120]); }
   else sfx("lose");
