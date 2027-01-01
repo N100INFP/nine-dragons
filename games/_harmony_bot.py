@@ -19,7 +19,7 @@ HOPE = {"T1": 1.6, "T2": 3.6, "L1": 0, "L2": 0, "L3": 0.6, "R1": 0.5, "R2": 0.9,
 PROFILE = {
     2: (5.0, 1, 0, False, 0),
     3: (3.5, 1, 1, False, 0.3),
-    4: (2.6, 1, 2, True, 1.2),
+    4: (3.4, 1, 2, True, 1.2),
     5: (0.0, 3, 2, True, 3.2),
 }
 
@@ -93,7 +93,7 @@ class Mind:
             worth = [3] * len(worth)
         full = {**me["cubes"], **me["notes"], **me["towers"]}
         ways = []
-        for way in land.spots(self.game.board, card["pattern"], card["mirror"]):
+        for way in land.spots(self.game.board, card["pattern"]):
             if way[0][0] in taken:
                 continue
             for c, kind in way:
@@ -166,7 +166,7 @@ class Mind:
                 if h[0][0] == "s":
                     done.append(CARDS[h[0]]["effect"])
             for effect in done:
-                total += 0.7 * self.game.blessing(self.game.turn, effect, parts)
+                total += 0.7 * land.blessing(game.board, stacks, towers, effect)
         return total + self.empty * min(blank, 12) * (1 if self.turns > 0 else 0)
 
     def jitter(self):

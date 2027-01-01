@@ -13,35 +13,40 @@ DIRS = ((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1))  # 60도씩 돈다
 RIVER = (0, 0, 2, 5, 8, 11, 15)
 ROCK = {"R1": 1, "R2": 3, "R3": 7}
 TREE = {"L1": 1, "L2": 3, "L3": 7}
-WET_TREE = {"L1": 1, "L2": 4, "L3": 9}
+WET_TREE = {"L1": 2, "L2": 4, "L3": 9}
+
+
+def scene(stack):
+    """점수를 셀 때의 풍경. 맨 위 색과 높이로 정하므로, 짓다 만 샘터도 모양이 맞으면 센다."""
+    if not stack:
+        return None
+    top, high = stack[-1], len(stack)
+    if top in "WF":
+        return top if high == 1 else None
+    if top in "RL":
+        return f"{top}{min(high, 3)}"
+    return "H" if top == "H" and high > 1 else None
 
 
 class Land:
-    """개인판 하나의 모양. (q, r)은 위아래가 평평한 육각형의 좌표."""
+    """개인판 하나의 모양. columns는 세로줄마다 (시작 줄, 칸 수), 홀수 세로줄은 반 칸 내려간다."""
 
-    def __init__(self, columns, low, hole=None, wet=None):
-        cells = []
-        for q, n in enumerate(columns):
-            # low인 세로줄은 반 칸 내려간다. 줄의 맨 위가 가지런하도록 r을 맞춘다
-            for i in range(n):
-                y2 = 2 * i + (1 if q in low else 0)  # 세로 위치의 두 배
-                cells.append((q, y2))
-        if hole is not None:
-            cells.remove(hole)
-        self.cells = [(q, (y2 - q) // 2) for q, y2 in cells] if all((y - q) % 2 == 0 for q, y in cells) \
-            else [(q, (y2 + 1 - q) // 2) for q, y2 in cells]
+    def __init__(self, columns, hole=None, wet=None):
+        cells = [(c, r) for c, (top, n) in enumerate(columns) for r in range(top, top + n) if (c, r) != hole]
+        self.pos = [(c, 2 * r + c % 2) for c, r in cells]  # 화면용: 세로줄 번호, 세로 위치의 두 배
+        self.cells = [(c, r - c // 2) for c, r in cells]  # 이웃 계산용 좌표
         self.index = {c: i for i, c in enumerate(self.cells)}
         self.near = [tuple(self.index[q + a, r + b] for a, b in DIRS if (q + a, r + b) in self.index)
                      for q, r in self.cells]
-        self.pos = cells  # 화면용: 세로줄 번호, 세로 위치의 두 배
-        self.wet = frozenset(range(len(cells)) if wet is None else (cells.index(c) for c in wet))
+        self.wet = frozenset(range(len(cells)) if wet is None else map(cells.index, wet))
 
 
 LANDS = {
-    "river": Land((5, 4, 5, 4, 5), low=(1, 3)),
-    "isle": Land((5, 4, 5, 4, 5), low=(1, 3)),
-    "clearing": Land((5, 6, 5, 6, 5), low=(0, 2, 4), hole=(2, 5)),
-    "dry": Land((5, 5, 5, 5, 5), low=(1, 3), wet=((0, 0), (4, 0), (2, 4), (1, 7), (3, 7), (2, 0))),
+    "river": Land([(0, 5), (0, 4)] * 2 + [(0, 5)]),
+    "isle": Land([(0, 4), (0, 3)] * 3 + [(0, 4)]),
+    "clearing": Land([(2, 3), (1, 4), (1, 4), (0, 5), (1, 4), (1, 4), (2, 3)], hole=(3, 2)),
+    "dry": Land([(1, 2), (0, 3), (1, 3), (0, 4), (1, 3), (0, 4), (0, 4), (0, 2)],
+                wet=((0, 1), (0, 2), (1, 0), (1, 2), (6, 0), (7, 0), (7, 1))),
 }
 
 
@@ -54,12 +59,11 @@ def path(text):
 
 
 @lru_cache(maxsize=None)
-def spots(board, pattern, mirror):
-    """무늬를 판에 놓을 수 있는 모든 방법. 각각 ((칸, 풍경), ...)이고 첫 칸이 동물 자리."""
+def spots(board, pattern):
+    """무늬를 판에 놓을 수 있는 모든 방법(돌리기와 뒤집기). 각각 ((칸, 풍경), ...)이고 첫 칸이 동물 자리."""
     index, found = LANDS[board].index, {}
     shapes = [[(path(where), kind) for where, kind in pattern]]
-    if mirror:
-        shapes.append([((r, q), kind) for (q, r), kind in shapes[0]])
+    shapes.append([((r, q), kind) for (q, r), kind in shapes[0]])
     for shape in shapes:
         for _ in range(6):
             shape = [((-r, q + r), kind) for (q, r), kind in shape]
@@ -112,7 +116,7 @@ def landscape(board, stacks, towers=()):
     """풍경별 점수와 점수를 낸 칸들. {"tree": [점수, [칸, ...]], ...}"""
     land = LANDS[board]
     near = land.near
-    kinds = [None if i in towers else SHAPES.get(s) for i, s in enumerate(stacks)]
+    kinds = [None if i in towers else scene(s) for i, s in enumerate(stacks)]
     tops = [s[-1:] for s in stacks]
     out = {k: [0, []] for k in ("tree", "rock", "field", "house", "water")}
 
@@ -156,3 +160,27 @@ def landscape(board, stacks, towers=()):
         way = river(land, water)
         out["water"] = [river_points(len(way)), way if len(way) > 1 else []]
     return out
+
+
+def blessing(board, stacks, towers, effect):
+    """놓은 정령이 끝날 때 주는 점수."""
+    kinds = [None if i in towers else scene(s) for i, s in enumerate(stacks)]
+
+    def sizes(kind):
+        return [len(g) for g in groups(LANDS[board], [i for i, k in enumerate(kinds) if k == kind])]
+
+    if effect == "vast":
+        return sum(10 if n >= 3 else 2 for n in sizes("F"))
+    if effect == "fields":
+        return 5 * len(sizes("F"))
+    if effect == "homes":
+        return 4 * len(sizes("H"))
+    if effect == "village":
+        return 6 * sum(n >= 2 for n in sizes("H"))
+    if effect == "lakes":
+        return 7 * sum(n >= 2 for n in sizes("W"))
+    if effect == "rain":
+        return 2 * kinds.count("W")
+    each = {"tall": {"L2": 4, "L3": 4}, "low": {"L1": 3, "L2": 3, "L3": 1},
+            "peak": {"R2": 4, "R3": 4}, "pebble": {"R1": 3, "R2": 3, "R3": 1}}[effect]
+    return sum(each.get(k, 0) for k in kinds)
