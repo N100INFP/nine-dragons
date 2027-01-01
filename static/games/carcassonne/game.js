@@ -1,9 +1,11 @@
 // 고을 잇기 화면. 지도는 SVG 하나이고, 타일은 한 번 그린 뒤 그대로 둔다.
 import { el, button } from "/static/ui.js";
-import { sfx, buzz, pop, shake, burst, calm, fly, flip } from "/static/fx.js";
+import { sfx, buzz, pop, shake, burst, wave, calm, fly, flip } from "/static/fx.js";
 import { LINES, KO, tileArt, anchors, turnPoint, man, manIcon, svg } from "./art.js";
 
 export const width = 1240;
+// 방금 그린 연출에서 점수와 마지막 셈이 나오는 때(ms). guide.js의 알림이 여기에 맞춘다
+export const pace = { scored: [], final: 0 };
 export const rules = `<ul>
 <li>차례가 오면 타일 1장을 이미 놓인 타일 옆에 놓아요. <b>성은 성끼리, 길은 길끼리, 들판은 들판끼리</b> 이어져야 해요.</li>
 <li>놓은 타일에 내 일꾼 1명을 세울 수 있어요. 이어진 성, 길, 들판에 <b>이미 다른 일꾼이 있으면</b> 못 세워요. 따로 만든 곳이 나중에 이어지는 건 괜찮아요.</li>
@@ -36,7 +38,8 @@ export function mount(root, api) {
   world.append(openLayer, tileLayer, glowLayer, ghostLayer, manLayer);
   board.append(world);
   const fit = button("전체 보기", "plain small fit", () => { auto = true; frame(); });
-  const map = el("div", "map", board, fit);
+  const pile = el("div", "pile");
+  const map = el("div", "map", board, pile, fit);
   root.append(el("div", "left", people, map), el("div", "side", dock, result));
 
   const later = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
@@ -52,6 +55,8 @@ export function mount(root, api) {
   const size = () => ({ w: board.clientWidth || 340, h: board.clientHeight || 300 });
   function applyCam() {
     const { w, h } = size();
+    // 지도가 작아져도 일꾼은 알아볼 만한 크기로 둔다
+    world.style.setProperty("--man", clamp(0.6 / cam.s, 1, 1.75));
     world.setAttribute("transform", `translate(${w / 2 - cam.x * cam.s} ${h / 2 - cam.y * cam.s}) scale(${cam.s})`);
   }
   function wanted() {
@@ -65,7 +70,10 @@ export function mount(root, api) {
     fit.hidden = auto;
     if (!cam) { cam = wanted(); applyCam(); return; }
     if (!auto) { applyCam(); return; }
-    const from = { ...cam }, to = wanted(), start = performance.now(), run = ++camRun;
+    glide(wanted(), now);
+  }
+  function glide(to, now = false) {
+    const from = { ...cam }, start = performance.now(), run = ++camRun;
     if (now || calm()) { cam = to; applyCam(); return; }
     const step = (t) => {
       if (run !== camRun) return;
@@ -75,6 +83,15 @@ export function mount(root, api) {
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+  // 지도가 넓어져 타일이 작게 보일 때는 일이 벌어지는 곳으로 다가간다
+  const small = () => auto && wanted().s < 0.52;
+  function lookAt(cells) {
+    if (!small()) { follow(...cells[0]); return; }
+    const { w, h } = size(), xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+    const left = Math.min(...xs), right = Math.max(...xs) + 1, top = Math.min(...ys), bottom = Math.max(...ys) + 1;
+    const s = clamp(Math.min(w / (right - left + 2), h / (bottom - top + 2)) / 100, wanted().s, 0.68);
+    glide({ x: (left + right) * 50, y: (top + bottom) * 50, s });
   }
   // 손으로 움직인 화면 밖에서 일이 벌어지면 그쪽으로 옮긴다
   function follow(x, y) {
@@ -159,7 +176,7 @@ export function mount(root, api) {
     const options = movesAt(x, y);
     if (!options.length) return;
     const keep = options.find((m) => m[2] === ghost?.rot) ?? options[0];
-    ghost = { x, y, rot: keep[2], spot: null };
+    ghost = { x, y, rot: keep[2], spot: null, turned: ghost?.turned };
     if (!quiet) { sfx("pick"); buzz(8); }
     drawGhost("in");
     drawOpens();
@@ -170,7 +187,7 @@ export function mount(root, api) {
     if (options.length < 2) { api.toast("이 자리에는 한 방향으로만 맞아요."); shake(dock.querySelector(".hold"), 0.2); return; }
     const i = options.findIndex((m) => m[2] === ghost.rot), next = options[(i + 1) % options.length];
     const by = (next[2] - ghost.rot + 4) % 4;
-    ghost = { ...ghost, rot: next[2], spot: null };
+    ghost = { ...ghost, rot: next[2], spot: null, turned: true };
     sfx("flip");
     drawGhost("turn", by);
     drawDock(by);
@@ -204,13 +221,13 @@ export function mount(root, api) {
   function manNode(seat, kind, rot, k) {
     const [x, y] = spotAt(kind, rot, k), e = g("");
     e.setAttribute("transform", `translate(${x} ${y})`);
-    e.append(g("fig", `<g transform="scale(1.05)">${man(seat, info(kind).segs[k] === "field")}</g>`));
+    e.append(g("fig", `<g class="size">${man(seat, info(kind).segs[k] === "field")}</g>`));
     return e;
   }
   function drawOpens() {
     openLayer.replaceChildren();
     if (!v || v.over || busy) return;
-    openLayer.setAttribute("class", `opens${mine() ? " mine" : ""}`);
+    openLayer.setAttribute("class", `opens${mine() ? " mine" : ""}${ghost ? " set" : ""}`);
     openLayer.innerHTML = v.open.map(([x, y]) => `<rect x="${x * 100 + 5}" y="${y * 100 + 5}" width="90" height="90" rx="12"/>`).join("");
   }
   function drawTiles() {
@@ -246,7 +263,7 @@ export function mount(root, api) {
   function drawPeople(hands) {
     people.replaceChildren(...v.players.map((p, s) => {
       const men = hands?.[s] ?? p.men;
-      const row = el("div", `person${v.turn === s && !busy ? " turn" : ""}`,
+      const row = el("div", `person${v.turn === s && !busy ? " turn" : ""}${s === room.seat ? " me" : ""}`,
         el("span", "name", nameOf(s) + (s === room.seat ? " (나)" : "")), el("b", "score", shown[s]));
       const crew = el("span", "crew");
       crew.innerHTML = manIcon(s);
@@ -258,18 +275,33 @@ export function mount(root, api) {
     }));
   }
   const chip = (s) => people.children[s];
+  function drawPile() {
+    pile.hidden = !v.left;
+    pile.replaceChildren(el("b", "", v.left));
+    pile.style.setProperty("--n", Math.min(6, Math.ceil(v.left / 10)));
+    pile.setAttribute("aria-label", `남은 타일 ${v.left}장`);
+  }
+  // 더미에서 한 장 뽑아 와서 뒤집는다
+  async function drawCard(card) {
+    const face = card.innerHTML;
+    card.classList.add("back");
+    card.innerHTML = "";
+    sfx("card");
+    if (v.left) await fly(el("div", "back"), pile, card, { ms: 300, arc: 24, spin: -12, hide: card, scope: root });
+    sfx("flip");
+    await flip(card, () => { card.classList.remove("back"); card.innerHTML = face; }, 280);
+  }
 
   /* 아래쪽 조작판 */
   function drawDock(turned = 0) {
     dock.replaceChildren();
     dock.hidden = v.over && !busy;
     if (dock.hidden) return;
-    const left = el("small", "leftover", `남은 타일 ${v.left}장`);
-    if (busy || !v.tile) { dock.append(el("div", "say", el("b", "", v.last ? `${nameOf(v.last.seat)}님이 놓았어요` : ""), left)); return; }
+    if (busy || !v.tile) { dock.append(el("div", "say", el("b", "", v.last ? `${nameOf(v.last.seat)}님이 놓았어요` : ""))); return; }
     if (!mine()) {
       const small = el("div", "peek");
       small.innerHTML = svg(tileArt(v.tile, info(v.tile), 0));
-      dock.append(el("div", "wait", small, el("div", "say", el("b", "", `${nameOf(v.turn)}님 차례예요`), el("span", "soft", "이 타일을 어디에 놓을까요?"), left)));
+      dock.append(el("div", "wait", small, el("div", "say", el("b", "", `${nameOf(v.turn)}님 차례예요`), el("span", "soft", "이 타일을 어디에 놓을까요?"))));
       return;
     }
     const hold = el("div", `hold${ghost ? " set" : ""}`);
@@ -280,8 +312,9 @@ export function mount(root, api) {
     const marks = hold.querySelector(".marks");
     if (canMan) for (const k of options) {
       const [x, y] = spotAt(v.tile, rot, k), on = ghost.spot === k;
-      const m = g(`mark${on ? " on" : ""}`, on ? `<g transform="scale(1.25)">${man(room.seat, info(v.tile).segs[k] === "field")}</g>` : `<circle r="8.5"/><path d="M-4 0h8M0-4v8"/>`);
+      const m = g(`mark ${info(v.tile).segs[k]}${on ? " on" : ""}`, on ? `<g transform="scale(1.25)">${man(room.seat, info(v.tile).segs[k] === "field")}</g>` : `<circle r="8.5"/><path d="M-4 0h8M0-4v8"/>`);
       m.setAttribute("transform", `translate(${clamp(x, 10, 90)} ${clamp(y, 10, 90)})`);
+      m.dataset.k = k;
       marks.append(m);
     }
     if (turned) spin(hold.querySelector(".body"), turned);
@@ -289,11 +322,11 @@ export function mount(root, api) {
 
     const say = el("div", "say");
     const acts = el("div", "acts");
-    if (!ghost) say.append(el("b", "", "내 차례예요"), el("span", "soft", "빛나는 자리를 누르거나, 타일을 지도로 끌어다 놓으세요."), left);
+    if (!ghost) say.append(el("b", "", "내 차례예요"), el("span", "soft", "빛나는 자리를 누르거나, 타일을 지도로 끌어다 놓으세요."));
     else {
       const kind = ghost.spot === null ? null : info(v.tile).segs[ghost.spot];
       say.append(el("b", "", kind ? `${KO[kind]}에 일꾼을 세워요` : canMan && options.length ? "일꾼을 세울까요?" : "여기에 놓을까요?"),
-        el("span", "soft", kind === "field" ? "들판 일꾼은 끝날 때까지 돌아오지 않아요." : canMan && options.length ? "타일의 동그라미를 누르면 일꾼이 서요. 안 세워도 돼요."
+        el("span", "soft", kind === "field" ? "들판 일꾼은 끝날 때까지 돌아오지 않아요." : canMan && options.length ? "일꾼을 끌어 세우거나 동그라미를 누르세요."
           : canMan ? "세울 수 있는 곳이 없어요." : "남은 일꾼이 없어요."));
       // 같은 자리를 글로도 고를 수 있게 한다
       if (canMan && options.length) {
@@ -305,14 +338,16 @@ export function mount(root, api) {
           return b;
         })));
       }
-      acts.append(button("돌리기", "plain", turn), stamp());
+      const spinner = button("돌리기", `plain spinner${movesAt(ghost.x, ghost.y).length > 1 ? " many" : ""}${ghost.turned ? " used" : ""}`, turn);
+      if (canMan && options.length && ghost.spot === null) acts.append(worker(hold, options));
+      acts.append(spinner, stamp());
     }
     dock.append(hold, say, acts);
   }
   // 길게 누를수록 세게 놓는다. 세기는 소리와 흔들림만 바꾼다.
   function stamp() {
     const b = button("", "primary stamp", () => { const p = power(); reset(); send(p); });
-    b.append(el("i", "gauge"), el("span", "", "놓기", el("small", "", "꾹 누르면 쾅!")));
+    b.append(el("i", "gauge"), el("span", "", "놓기", el("small", "", "꾹~ 쾅!")));
     let from = 0, timer = 0;
     const power = () => (from ? clamp((performance.now() - from) / 800, 0.25, 1) : 0.4);
     const body = () => ghostLayer.querySelector(".body");
@@ -379,6 +414,51 @@ export function mount(root, api) {
     hold.onpointerup = hold.onpointercancel = drop;
   }
 
+  // 내 일꾼을 집어 큰 타일이나 지도 위의 타일에 세운다
+  function worker(hold, options) {
+    const b = button("", "worker", () => { if (!carried) pickSpot(options[0]); carried = false; });
+    b.innerHTML = manIcon(room.seat);
+    b.setAttribute("aria-label", "일꾼 세우기");
+    let start = null, copy = null, aim = null, carried = false;
+    const spotUnder = (cx, cy) => {
+      for (const box of [hold, ghostLayer.querySelector(".body")]) {
+        const r = box?.getBoundingClientRect(), slack = r ? r.width * 0.15 + 12 : 0;
+        if (!r || cx < r.left - slack || cx > r.right + slack || cy < r.top - slack || cy > r.bottom + slack) continue;
+        const px = ((cx - r.left) / r.width) * 100, py = ((cy - r.top) / r.height) * 100;
+        const far = (k) => { const [x, y] = spotAt(v.tile, ghost.rot, k); return Math.hypot(x - px, y - py); };
+        return options.reduce((a, k) => (far(k) < far(a) ? k : a));
+      }
+      return null;
+    };
+    b.onpointerdown = (e) => { start = [e.clientX, e.clientY]; carried = false; b.setPointerCapture(e.pointerId); };
+    b.onpointermove = (e) => {
+      if (!start || (!copy && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 8)) return;
+      if (!copy) {
+        copy = el("div", "drag carry");
+        copy.innerHTML = manIcon(room.seat);
+        root.append(copy);
+        b.classList.add("lifted");
+        carried = true;
+        sfx("pick");
+      }
+      const lift = e.pointerType === "touch" ? 34 : 0;
+      copy.style.transform = `translate(${e.clientX - 24}px,${e.clientY - 34 - lift}px) rotate(${clamp(e.movementX * 2, -18, 18)}deg)`;
+      const next = spotUnder(e.clientX, e.clientY - lift);
+      if (next !== aim && next !== null) { sfx("tick", 0.4); buzz(6); }
+      aim = next;
+      hold.querySelectorAll(".mark").forEach((m) => m.classList.toggle("near", aim !== null && +m.dataset.k === aim));
+    };
+    b.onpointerup = b.onpointercancel = (e) => {
+      start = null;
+      if (!copy) return;
+      copy.remove();
+      copy = null;
+      b.classList.remove("lifted");
+      if (e.type === "pointerup" && aim !== null && mine()) pickSpot(aim);
+    };
+    return b;
+  }
+
   /* 연출 */
   function glow(cells, color) {
     const e = g("score");
@@ -388,40 +468,56 @@ export function mount(root, api) {
   }
   const manAt = (m) => manLayer.querySelector(`[data-man="${m.join()}"]`);
   const word = (e) => KO[e.what];
+  // 완성의 크기에 따라 세 단계로 세게 보여 준다. 늘 크면 큰 순간이 묻힌다.
+  const grade = (e) => (e.points >= 10 ? 2 : e.points >= 5 ? 1 : 0);
+  const HOLD = [560, 720, 1000];
+  const scoreTime = (e) => HOLD[grade(e)] + 400;
   function score(e, quick) {
-    const seats = e.seats, light = glow(e.cells, LINES[seats[0]]);
-    follow(e.cells[0][0], e.cells[0][1]);
-    const heads = e.men.map(manAt).filter(Boolean);
-    for (const h of heads) if (!calm()) h.querySelector(".fig").animate([{ transform: "none" }, { transform: "translateY(-16px) scale(1.2)" }, { transform: "none" }], { duration: 260, iterations: quick ? 1 : 2 });
-    const tag = el("div", "gain", el("b", "", `+${e.points}`), quick ? null : el("span", "", `${word(e)} 완성!`));
-    tag.style.setProperty("--c", LINES[seats[0]]);
+    const seats = e.seats, color = LINES[seats[0]], light = glow(e.cells, color), big = quick ? 0 : grade(e), stay = quick ? 200 : HOLD[big];
+    const heads = e.men.map(manAt).filter(Boolean), gained = seats.includes(room.seat);
+    for (const h of heads) if (!calm()) h.querySelector(".fig").animate([{ transform: "none" }, { transform: "translateY(-16px) scale(1.2)" }, { transform: "none" }], { duration: 260, iterations: quick ? 1 : 2 + big });
+    const tag = el("div", `gain g${big}`, el("b", "", `+${e.points}`), el("span", "", quick ? word(e) : `${word(e)} 완성!`), quick ? null : el("small", "", seats.map(nameOf).join(", ")));
+    tag.style.setProperty("--c", color);
     const r = heads[0]?.getBoundingClientRect(), m = map.getBoundingClientRect();
-    tag.style.left = `${clamp((r ? r.left + r.width / 2 : m.left + m.width / 2) - m.left, 60, m.width - 60)}px`;
-    tag.style.top = `${clamp((r ? r.top : m.top + m.height / 2) - m.top, 50, m.height - 10)}px`;
+    tag.style.left = `${clamp((r ? r.left + r.width / 2 : m.left + m.width / 2) - m.left, 75, m.width - 75)}px`;
+    tag.style.top = `${clamp((r ? r.top : m.top + m.height / 2) - m.top, quick ? 60 : 105, m.height - 10)}px`;
     map.append(tag);
     sfx(quick ? "coin" : "good");
-    buzz(quick ? 8 : [20, 30, 40]);
-    later(quick ? 170 : 560, () => {
+    if (big) { sfx("slam", big * 0.4); shake(board, big * 0.35); }
+    if (big === 2) wave(tag, { color });
+    if (big === 2) for (const h of heads) burst(h, { colors: [color, "#ffd45a", "#fff6c9"], count: 16, spread: 110 });
+    if (gained) buzz(quick ? 8 : [20, 30, 40 + big * 30]);
+    later(stay, () => {
       for (const s of seats) {
         shown[s] += e.points;
         fly(tag, tag, chip(s).querySelector(".score"), { ms: quick ? 220 : 340, arc: 50, scope: root });
       }
-      if (!quick) e.men.forEach((m, i) => {
+      if (!quick) for (const m of e.men) {
         const h = manAt(m);
-        if (!h) return;
+        if (!h) continue;
         const icon = el("div", "runner");
         icon.innerHTML = manIcon(m[0]);
         fly(icon, h.getBoundingClientRect(), chip(m[0]).querySelector(".crew"), { ms: 380, arc: 70, spin: 360, scope: root });
         h.remove();
-      });
+      }
       tag.style.visibility = "hidden";
     });
-    later(quick ? 390 : 920, () => {
+    later(stay + (quick ? 220 : 360), () => {
       tag.remove();
       light.remove();
-      for (const s of seats) { const b = chip(s).querySelector(".score"); b.textContent = shown[s]; pop(b); }
-      if (!quick) sfx("coin");
+      for (const s of seats) { const b = chip(s).querySelector(".score"); b.textContent = shown[s]; pop(b, 1.35 + big * 0.25); }
+      if (quick) return;
+      sfx("coin");
+      // 내가 얻은 점수는 내 화면에서 한 번 더 기쁘게
+      if (gained) burst(chip(room.seat).querySelector(".score"), { colors: ["#ffd45a", LINES[room.seat]], count: 8 + big * 5, spread: 45 + big * 20 });
     });
+  }
+  // 세게 놓으면 옆 타일이 밀렸다 돌아온다
+  function nudge(x, y, power) {
+    if (calm()) return;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      tiles.get(`${x + dx},${y + dy}`)?.querySelector(".body").animate([{ transform: "none" }, { transform: `translate(${dx * power * 9}px,${dy * power * 9}px)` }, { transform: "none" }], { duration: 240, easing: "ease-out" });
+    }
   }
 
   function play(before) {
@@ -443,8 +539,10 @@ export function mount(root, api) {
     const node = tiles.get(`${move.x},${move.y}`), body = node.querySelector(".body");
     const fresh = move.spot === null ? null : manAt([move.seat, move.x, move.y, move.spot]);
     tileLayer.append(node);
-    follow(move.x, move.y);
+    const near = small();
+    if (own) follow(move.x, move.y); else lookAt([[move.x, move.y]]);
     drawDock();
+    drawPile();
     const power = own ? slamPower : 0.45;
     slamPower = 0.4;
     const land = () => {
@@ -455,6 +553,7 @@ export function mount(root, api) {
         sfx(power > 0.6 ? "slam" : "place", power);
         buzz(Math.round(12 + power * 45));
         shake(board, power * 0.7);
+        nudge(move.x, move.y, power);
         if (power > 0.6) burst(node, { colors: ["#ecd9ae", "#93b85c", "#cbc2b1"], count: 10 + Math.round(power * 10), spread: 50 + power * 60 });
       });
     };
@@ -470,6 +569,10 @@ export function mount(root, api) {
       later(t, land);
     }
     t += 260;
+    if (!own) later(t, () => {  // 누가 어디에 놓았는지 그 사람 색으로 짚는다
+      const ring = g("spot", `<rect x="${move.x * 100 - 3}" y="${move.y * 100 - 3}" width="106" height="106" rx="8" style="stroke:${LINES[move.seat]}"/>`);
+      glowLayer.append(ring);
+    });
     if (fresh) {
       const fig = fresh.querySelector(".fig");
       if (!own) {
@@ -482,14 +585,22 @@ export function mount(root, api) {
         t += 400;
       }
     }
-    const step = clamp(2400 / (move.scored.length || 1), 600, 980);
-    for (const e of move.scored) { later(t, () => score(e, false)); t += step; }
-    if (move.skipped?.length) { later(t, () => api.toast(`놓을 곳이 없는 타일 ${move.skipped.length}장을 뺐어요.`)); }
+    else if (!own) t += 250;
+    const rush = Math.min(1, 3000 / move.scored.reduce((a, e) => a + scoreTime(e), 1));
+    pace.scored = [];
+    for (const e of move.scored) {
+      if (near) { later(t, () => lookAt(e.cells)); t += 320; }
+      pace.scored.push(t);
+      later(t, () => score(e, false));
+      t += Math.max(620, scoreTime(e) * rush);
+    }
+    if (move.skipped?.length) { later(t, () => api.toast(`놓을 곳이 없는 타일 ${move.skipped.length}장을 뺐어요.`)); t += 300; }
     if (v.over) {
       t += 150;
-      later(t, () => { sfx("drum", 0.5); api.toast("타일이 다 떨어졌어요. 남은 땅의 점수를 세요!"); });
-      t += 550;
-      const each = clamp(2600 / (v.final.length || 1), 90, 420);
+      pace.final = t;
+      later(t, () => frame());
+      t += 1300;
+      const each = clamp(3200 / (v.final.length || 1), 110, 480);
       for (const e of v.final) { later(t, () => score(e, true)); t += each; }
       t += 450;
     }
@@ -509,18 +620,12 @@ export function mount(root, api) {
     drawPeople();
     drawOpens();
     drawDock();
+    drawPile();
     drawResult();
     frame(!moving);
     if (!moving || v.over) return;
-    if (mine()) { sfx("turn"); buzz(30); }
     const card = dock.querySelector(".hold, .peek");
-    if (card) {
-      const face = card.innerHTML;
-      card.classList.add("back");
-      card.innerHTML = "";
-      flip(card, () => { card.classList.remove("back"); card.innerHTML = face; }, 300);
-      sfx("flip");
-    }
+    if (card) drawCard(card);
   }
 
   function drawResult() {
