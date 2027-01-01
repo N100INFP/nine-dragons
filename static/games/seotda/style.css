@@ -1,0 +1,77 @@
+@import url("/static/games/_hwatu/cards.css");
+.game-seotda { flex: 1; display: flex; flex-direction: column; gap: 10px; --w: 44px; }
+.game-seotda .foes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-seotda .foes.n1 { grid-template-columns: minmax(0, 220px); justify-content: center; }
+.game-seotda .foes.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-seotda .foes.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.game-seotda .foes.n3, .game-seotda .foes.n4 { --w: 34px; }
+.game-seotda .foes.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; --w: min(30px, 7.6vw); }
+.game-seotda .foes.n5 .cards { gap: 2px; }
+.game-seotda .foes.n5 .name { font-size: 14px; }
+.game-seotda .foes.n5 .note .say { padding: 0 6px; font-size: 14px; }
+.game-seotda .foes.n5 .who small:not(.sun), .game-seotda .foes.n4 .who small:not(.sun) { display: none; }
+.game-seotda .seat .chips small { display: block; min-height: 15px; }
+.game-seotda .seat { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; border-radius: 12px; background: var(--deep); border: 2px solid transparent; min-width: 0; }
+.game-seotda .turn { border-color: var(--gold) !important; }
+.game-seotda .won { border-color: var(--gold) !important; background: #5d4713 !important; }
+.game-seotda .dead .cards { opacity: .35; filter: grayscale(1); }
+.game-seotda .out { opacity: .5; }
+.game-seotda .who { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.game-seotda .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-seotda small { color: var(--soft); font-size: 12px; white-space: nowrap; }
+.game-seotda .sun { justify-self: start; background: var(--line); color: var(--text); border-radius: 8px; padding: 0 6px; }
+.game-seotda .cards { display: flex; gap: 4px; min-height: calc(var(--w) * 1.56); }
+.game-seotda .note { min-height: 24px; font-size: 16px; text-align: center; }
+.game-seotda .note b { display: inline-block; color: var(--gold); }
+.game-seotda .note .say { padding: 0 10px; border-radius: 11px; background: var(--text); color: #1d1b20; }
+.game-seotda .note .die { background: #55605d; color: #fff; }
+.game-seotda .note .allin, .game-seotda .note .half { background: #d8432f; color: #fff; }
+.game-seotda .chips { font-size: 13px; font-weight: 700; text-align: center; }
+
+.game-seotda .middle { flex: 1; display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 128px; text-align: center; }
+.game-seotda .pot { display: grid; justify-items: center; gap: 12px; }
+.game-seotda .pot b { font-size: 24px; color: var(--gold); }
+.game-seotda .coins { position: relative; display: block; height: 34px; width: 90px; }
+.game-seotda .coins i { position: absolute; left: 33px; bottom: 0; }
+.game-seotda .coins i, .game-seotda .coin { display: block; width: 24px; height: 14px; border-radius: 50%; background: #f0b429; border: 2px solid #8a5d0c; box-shadow: 0 3px 0 #8a5d0c; }
+.game-seotda .c1 { background: #d8432f !important; border-color: #7c1716 !important; box-shadow: 0 3px 0 #7c1716 !important; }
+.game-seotda .c2 { background: #4b86d6 !important; border-color: #1f3f78 !important; box-shadow: 0 3px 0 #1f3f78 !important; }
+.game-seotda .change { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.game-seotda .change li { display: flex; gap: 8px; padding: 4px 12px; border-radius: 12px; background: var(--deep); }
+.game-seotda .change .plus { color: var(--gold); }
+
+.game-seotda .me { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--deep); border: 2px solid transparent; --w: min(84px, 22vw); }
+.game-seotda .me:empty { display: none; }
+.game-seotda .me .cards { gap: 8px; }
+.game-seotda .side { display: grid; gap: 4px; min-width: 0; }
+.game-seotda .side .chips { font-size: 17px; text-align: left; color: var(--gold); }
+.game-seotda .side.right { text-align: center; justify-items: center; }
+.game-seotda .hint { font-size: 13px; font-weight: 400; color: var(--soft); }
+.game-seotda .hint.known { font-size: 21px; font-weight: 800; color: var(--gold); }
+.game-seotda .peel { position: relative; padding: 0; background: none; min-height: 0; border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-seotda .peel:not(:disabled):active { scale: 1; }
+.game-seotda .cover { position: absolute; inset: 0; z-index: 2; cursor: grab; }
+
+.game-seotda .bar { min-height: 54px; display: grid; align-content: center; text-align: center; }
+.game-seotda .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 5px; }
+.game-seotda .menu button { display: grid; align-content: center; justify-items: center; min-height: 56px; background: var(--text); color: #1d1b20; }
+.game-seotda .menu button { padding: 4px 0; }
+.game-seotda .menu button b { font-size: 17px; }
+.game-seotda .menu button small { color: #5b5348; }
+.game-seotda .menu .die { background: #55605d; color: #fff; }
+.game-seotda .menu .call, .game-seotda .menu .check { background: var(--gold); }
+.game-seotda .menu .allin { background: #d8432f; color: #fff; }
+.game-seotda .menu .die small, .game-seotda .menu .allin small { color: #fff; }
+
+.game-seotda .shout { position: fixed; left: 50%; top: 42%; z-index: 6; display: grid; justify-items: center; gap: 8px; pointer-events: none; transform: translate(-50%, -50%); animation: seotda-shout 1.2s ease both; }
+.game-seotda .shout b { font-size: 56px; line-height: 1; color: #ffd257; -webkit-text-stroke: 9px #5c1210; paint-order: stroke fill; white-space: nowrap; }
+.game-seotda .shout span { padding: 3px 12px; border-radius: 12px; background: #000b; font-weight: 700; white-space: nowrap; }
+@keyframes seotda-shout { 0% { transform: translate(-50%, -50%) scale(2.4) rotate(-8deg); opacity: 0; } 18%, 78% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } 100% { transform: translate(-50%, -58%) rotate(-4deg); opacity: 0; } }
+@media (min-width: 720px) {
+  .game-seotda, .game-seotda .foes { --w: 62px !important; }
+  .game-seotda .foes { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important; }
+  .game-seotda .foes.n1 { grid-template-columns: 240px !important; }
+  .game-seotda .foes.n2 { grid-template-columns: repeat(2, 240px) !important; justify-content: center; }
+  .game-seotda .me { --w: 112px; }
+  .game-seotda .hint { font-size: 15px; }
+}

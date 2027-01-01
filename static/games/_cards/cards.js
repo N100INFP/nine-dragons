@@ -85,3 +85,14 @@ export const back = () => svg("back", "뒤집힌 카드", () => {
   for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) lace += `<path d="M${18 + x * 16} ${10 + y * 17}l7 9-7 9-7-9z"/>`;
   return `${sheet("#fffdf7", "#c9c1ae")}<rect x="6" y="6" width="88" height="128" rx="5" fill="#254a86"/><g fill="none" stroke="#9fbbe6" stroke-width="1.4">${lace}<rect x="9.5" y="9.5" width="81" height="121" rx="3"/></g><circle cx="50" cy="70" r="15" fill="#254a86" stroke="#f0cf7a" stroke-width="2"/><path d="M50 59l3.2 7.4 8 .8-6 5.3 1.8 7.9-7-4.2-7 4.2 1.8-7.9-6-5.3 8-.8z" fill="#f0cf7a"/>`;
 });
+
+/** 무늬 그림만. 너비는 CSS(.psuit)가 정한다. */
+export const suit = (s) => {
+  const e = document.createElementNS(NS, "svg");
+  e.setAttribute("viewBox", "-11 -11 22 22");
+  e.setAttribute("class", "psuit");
+  e.setAttribute("role", "img");
+  e.setAttribute("aria-label", SUITS[s]);
+  e.innerHTML = pip(s, 0, 0, 1);
+  return e;
+};
