@@ -1,6 +1,8 @@
 // 공통 화면: 게임 목록, 방, 대기실, 재접속. 게임 화면은 static/games/<id>/game.js가 그린다.
 import { el, button } from "./ui.js";
+import { setupRecords } from "./records.js";
 import { wait, sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
+import { setupTalk } from "./talk.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -45,9 +47,11 @@ function gameCard(g, onclick) {
 $("games").append(...catalog.map((g) => gameCard(g, () => enter({ game: g.id }))));
 
 function showHome(message = "", linked = false) {
+  refreshRecords();
   inRoom = state = latest = request = null;
   clearTimeout(holdTimer); holdTimer = 0;
   concluding = false;
+  talk.reset();
   unmount();
   $("room").hidden = true;
   $("home").hidden = false;
@@ -71,6 +75,11 @@ $("enter").onsubmit = (e) => {
   enter({ code });
 };
 $("toList").onclick = () => { setPath("/"); $("code").value = ""; showHome(); };
+
+const refreshRecords = setupRecords({
+  box: $("records"), token, infoOf,
+  loggedIn(id) { if (!$("name").value.trim()) { $("name").value = id; store.set("name", id); } },
+});
 
 /* 연결 */
 socket.on("connect", () => { $("offline").hidden = true; if (inRoom || request) sendEnter(); });
@@ -119,6 +128,8 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
 }
+
+const talk = setupTalk(socket, (data) => send("talk", data));
 
 /* 상태를 순서대로 그리기 */
 function pump() {
@@ -285,6 +296,7 @@ function drawLobby(before) {
       row.firstChild.append(el("small", "", " NPC"));
       row.append(pick, button("빼기", "plain small", () => send("bot_remove", i)));
     }
+    if (p?.rank) row.firstChild.append(el("small", "rank", p.rank));
     if (p?.wins) row.append(el("small", "", `${p.wins}판 이김`));
     if (p && !p.online) row.append(button("연결 끊김 · 빼기", "plain small", () => send("vacate", i)));
     list.append(row);

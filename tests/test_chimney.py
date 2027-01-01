@@ -7,11 +7,15 @@ import pytest
 
 from games._chimney_bot import clone
 from games.base import Illegal
-from games.chimney import CLOSED, EDGES, HAND, N, RIVER, SLOTS, Game
+from games.chimney import CARDS, CLOSED, DISTRICT, EDGES, HAND, N, RIVER, SLOTS, Game
 
 
 def new(players=2, seed=1, **options):
     return Game(players, {"length": 5, "weather": False, "crafts": False, **options}, random.Random(seed))
+
+
+def hold(g, *cards):
+    g.seats[g.turn]["cards"] = [list(c) for c in cards]
 
 
 def edge(a, b):
@@ -29,13 +33,69 @@ def order(market, points=5, money=3, **goods):
 def test_build_costs_money_and_buys_missing_charcoal():
     g = new()
     s = g.turn
+    hold(g, (0, "s"), (0, "c"), (0, "c"))
     g.act(s, {"type": "build", "slot": slot(4), "kind": "s"})
+    assert g.seats[s]["cards"] == [[0, "c"], [0, "c"]]
     assert g.slots[slot(4)] == [s, "s", 1, 2]
-    assert g.seats[s]["money"] == 16 - 6 - 3
+    assert g.seats[s]["money"] == 14 - 6 - 3
     with pytest.raises(Illegal):      # 이어지지 않은 마을
         g.act(s, {"type": "build", "slot": slot(12), "kind": "p"})
     with pytest.raises(Illegal):      # 이 터에 없는 업종
         g.act(s, {"type": "build", "slot": slot(4, 2), "kind": "w"})
+
+
+def test_cards_for_building():
+    g = new()
+    s, at = g.turn, slot(4)
+    build = {"type": "build", "slot": at, "kind": "s"}
+    hold(g, (DISTRICT[4], "s"), (0, "c"), (0, "w"))
+    with pytest.raises(Illegal):
+        copy.deepcopy(g).act(s, {**build, "cards": [1]})
+    both = copy.deepcopy(g)
+    both.act(s, build)                      # 골과 물건이 모두 맞으면 2냥 할인
+    assert both.seats[s]["money"] == 14 - 6 - 3 + 2 and len(both.seats[s]["cards"]) == 2
+    g.act(s, {**build, "cards": [1, 2]})    # 맞지 않으면 두 장
+    assert g.seats[s]["money"] == 14 - 6 - 3 and len(g.seats[s]["cards"]) == 1
+    g = new()
+    hold(g, (0, "c"), (0, "w"))             # 남은 일에 낼 패가 없어진다
+    with pytest.raises(Illegal):
+        g.act(s, build)
+
+
+def test_loans_cut_income_and_fame():
+    g = new()
+    s = g.turn
+    for _ in range(3):
+        g.do(s, {"type": "loan"})
+    assert g.seats[s]["money"] == 14 + 45 and g.income(s) == 0
+    with pytest.raises(Illegal):
+        g.do(s, {"type": "loan"})
+    g.era = 3
+    g.close_era()
+    assert g.seats[s]["parts"]["debt"] == -6
+
+
+def test_flood_takes_cart_roads_after_second_era():
+    g = new()
+    g.roads[0], g.roads[1] = [0, False], [0, True]
+    g.era = 2
+    g.close_era()
+    assert g.roads[0] is None and g.roads[1] == [0, True]
+    assert g.seats[0]["parts"]["road"] == 4
+    g.era = 3
+    g.do(0, {"type": "road", "edge": 0})
+    assert g.roads[0] == [0, True]
+
+
+def test_games_saved_before_cards_go_on():
+    g = new()
+    old = dict(g.__dict__)
+    del old["deck"], old["pile"]
+    old["seats"] = [{k: v for k, v in s.items() if k not in ("cards", "loans")} for s in old["seats"]]
+    back = Game.__new__(Game)
+    back.__setstate__(old)
+    assert all(len(s["cards"]) == CARDS and s["loans"] == 0 for s in back.seats)
+    back.act(back.turn, {"type": "labor"})
 
 
 def test_two_acts_then_next_player():
@@ -58,8 +118,8 @@ def test_using_a_rivals_goods_pays_them():
     g.roads[edge(11, 14)] = [s, False]
     g.seats[s]["orders"] = [order(1, p=1, c=1)]
     g.act(s, {"type": "deliver", "order": 0})
-    assert g.seats[s]["money"] == 16 - 2 + 3 and g.seats[s]["score"] == 5
-    assert g.seats[r]["money"] == 18 and g.seats[r]["score"] == 1
+    assert g.seats[s]["money"] == 14 - 2 + 3 and g.seats[s]["score"] == 5
+    assert g.seats[r]["money"] == 16 and g.seats[r]["score"] == 1
     assert g.slots[slot(8)][3] == 1 and g.slots[slot(11)][3] == 2
     routes = [m["route"] for m in g.events[0]["moved"]]
     assert [8, 11, N + 1] in routes
@@ -91,7 +151,7 @@ def test_work_fills_charcoal_first():
     g.slots[slot(4)] = [s, "s", 1, 0]
     g.act(s, {"type": "work", "slots": [slot(4), slot(4, 2)]})
     assert g.slots[slot(4)][3] == 2 and g.slots[slot(4, 2)][3] == 2
-    assert g.seats[s]["money"] == 16
+    assert g.seats[s]["money"] == 14
 
 
 def test_steam_and_third_level_wait_for_second_era():

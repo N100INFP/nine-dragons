@@ -6,12 +6,13 @@
 import copy
 
 from . import _harmony_board as land
-from ._harmony_cards import CARDS, deck
+from ._harmony_cards import CARDS, GROUPED, deck
 from .base import BaseGame, Illegal
 
 HOLD = 4  # 한 번에 가질 수 있는 카드 수
 FULL = 2  # 빈칸이 이만큼 남으면 마지막 라운드
 STARS = (40, 70, 90, 110, 130, 140, 150, 160)  # 혼자 할 때의 별
+EDITION = 2  # 카드나 개인판이 바뀌면 올린다
 
 
 class Game(BaseGame):
@@ -33,6 +34,7 @@ class Game(BaseGame):
     ]
 
     def setup(self):
+        self.edition = EDITION
         o, solo = self.options, self.players == 1
         self.board = o["board"]
         size = len(land.LANDS[self.board].cells)
@@ -62,6 +64,13 @@ class Game(BaseGame):
         self.log = []
         self._fresh()
 
+    def __setstate__(self, state):
+        """규칙이 바뀌기 전에 맡겨 둔 판은 카드와 칸이 달라 이어 갈 수 없으므로, 같은 자리로 새로 시작한다."""
+        self.__dict__.update(state)
+        if state.get("edition") != EDITION:
+            self.over, self.winners = False, []
+            self.setup()
+
     def _draw(self):
         return [self.bag.pop() for _ in range(3)]
 
@@ -74,24 +83,17 @@ class Game(BaseGame):
         self.past = []        # 되돌리기용. 차례가 끝나야 새 토큰과 카드가 나오므로 숨은 정보가 새지 않는다
 
     # ── 행동 ─────────────────────────────────────────
-    def waiting(self):
-        if self.over:
-            return []
-        return [s for s in range(self.players) if self.offers[s]] or [self.turn]
-
     def act(self, seat, action):
+        if seat != self.turn:
+            raise Illegal("아직 내 차례가 아니에요.")
         kind = action.get("type")
-        if self.offers[seat] and not self.over:
+        if self.offers[seat]:  # 첫 차례에 정령부터 고른다
             if kind != "spirit" or action.get("card") not in self.offers[seat]:
                 raise Illegal("먼저 함께할 정령을 골라 주세요.")
             self.lands[seat]["held"].append([action["card"], 0])
             self.offers[seat] = []
-            self._note(seat, type="spirit")
+            self._note(seat, type="spirit", card=action["card"])
             return
-        if any(self.offers):
-            raise Illegal("다른 사람이 정령을 고르고 있어요.")
-        if seat != self.turn:
-            raise Illegal("아직 내 차례가 아니에요.")
         step = {"tokens": self._tokens, "place": self._place, "card": self._card, "shrine": self._shrine,
                 "settle": self._settle, "swap": self._swap, "undo": self._undo, "end": self._end}.get(
                     kind if isinstance(kind, str) else None)
@@ -183,7 +185,7 @@ class Game(BaseGame):
             return []
         taken = me["notes"] if card["group"] == "whisper" else me["cubes"]
         kinds = [None if i in me["towers"] else land.SHAPES.get(s) for i, s in enumerate(me["stacks"])]
-        cells = {spot[0][0] for spot in land.spots(self.board, card["pattern"], card["mirror"])
+        cells = {spot[0][0] for spot in land.spots(self.board, card["pattern"])
                  if spot[0][0] not in taken and all(kinds[c] == kind for c, kind in spot)}
         if card["group"] in ("animal", "trio") and placed == len(card["values"]) - 1:
             color = card["pattern"][0][1][0]  # 마지막 한 마리는 같은 빛깔의 샘터로 바로 갈 수 있다
@@ -240,8 +242,8 @@ class Game(BaseGame):
             self.round += 1
             return
         self.over, self.turn = True, None
-        if self.players == 1:  # 혼자서는 별 두 개(70점)가 목표
-            self.winners = [0] if self.score(0)["total"] >= STARS[1] else []
+        if self.players == 1:  # 혼자서는 이기고 지는 것이 없고 별을 센다
+            self.winners = [0] if self.score(0)["total"] >= STARS[0] else []
             return
         rank = [(self.score(s)["total"], self.settled(s)) for s in range(self.players)]
         self.winners = [s for s in range(self.players) if rank[s] == max(rank)]
@@ -268,30 +270,19 @@ class Game(BaseGame):
                                      for c, (shrine, _) in me["towers"].items()
                                      for n in land.LANDS[self.board].near[c])
         if self.options["spirits"]:
-            out["spirits"] = sum(self.blessing(seat, CARDS[c]["effect"], parts)
+            out["spirits"] = sum(land.blessing(self.board, me["stacks"], me["towers"], CARDS[c]["effect"])
                                  for c in me["done"] if CARDS[c]["group"] == "spirit")
         out["total"] = sum(out.values())
         return out
 
-    def blessing(self, seat, effect, parts):
-        me = self.lands[seat]
-        plain = [None if i in me["towers"] else land.SHAPES.get(s) for i, s in enumerate(me["stacks"])]
-        here = land.LANDS[self.board]
-        if effect in ("meadow", "wide"):
-            fields = land.groups(here, parts["field"][1])
-            return 4 * len(fields) if effect == "meadow" else 9 * sum(len(f) >= 4 for f in fields)
-        if effect == "home":
-            return 4 * len(parts["house"][1])
-        if effect == "friends":
-            return self.settled(seat)
-        if effect == "rain":
-            return plain.count("W") // 2 * 3
-        if effect == "shore":
-            return 2 * sum(k in land.TREE and any(plain[n] == "W" for n in here.near[i])
-                           for i, k in enumerate(plain))
-        kinds, points = {"tall": (("L3",), 4), "low": (("L1",), 3), "peak": (("R2", "R3"), 3),
-                         "pebble": (("R1",), 3)}[effect]
-        return points * sum(k in kinds for k in plain)
+    def stars(self):
+        """혼자 할 때의 별: 점수, 강 개인판 +1, 정령 없이 +2 또는 묶음을 세는 정령 +1."""
+        total, me = self.score(0)["total"], self.lands[0]
+        stars = sum(total >= n for n in STARS) + (self.board == "river")
+        if not self.options["spirits"]:
+            return stars + 2
+        mine = [c for c in [*me["done"], *(h[0] for h in me["held"])] if CARDS[c]["group"] == "spirit"]
+        return stars + any(CARDS[c]["effect"] in GROUPED for c in mine)
 
     # ── NPC ──────────────────────────────────────────
     def bot(self, seat, level, rng, waited):
@@ -309,23 +300,21 @@ class Game(BaseGame):
         """seat가 봐도 되는 정보. 주머니와 더미는 남은 수만 알려 준다."""
         def player(s):
             me = self.lands[s]
-            own = s == seat or self.over
-            held = [h for h in me["held"] if own or not any(self.offers) or CARDS[h[0]]["group"] != "spirit"]
             parts = land.landscape(self.board, me["stacks"], me["towers"])
             return {
-                "stacks": me["stacks"], "held": held, "done": me["done"],
+                "stacks": me["stacks"], "held": me["held"], "done": me["done"],
                 "cubes": list(me["cubes"].items()), "notes": list(me["notes"].items()),
                 "towers": [[c, *t] for c, t in me["towers"].items()],
-                "score": self.score(s), "settled": self.settled(s), "choosing": bool(self.offers[s]),
+                "score": self.score(s), "settled": self.settled(s),
                 "marks": {k: v[1] for k, v in parts.items()},
             }
 
-        mine = seat is not None and not self.over and seat == self.turn and not any(self.offers)
+        mine = seat is not None and not self.over and seat == self.turn and not self.offers[seat]
         me = self.lands[seat] if mine else None
         shape = land.LANDS[self.board]
-        total = self.score(0)["total"]
         players = [player(s) for s in range(self.players)]
-        offer = self.offers[seat] if seat is not None else []
+        choosing = not self.over and bool(self.offers[self.turn])
+        offer = self.offers[seat] if choosing and seat == self.turn else []
         seen = {*self.row, *self.shrines, *offer, *(e["card"] for e in self.log if e.get("card"))} - {None}
         for p in players:
             seen.update([h[0] for h in p["held"]], p["done"], [t[1] for t in p["towers"]])
@@ -337,11 +326,11 @@ class Game(BaseGame):
             "pile": len(self.pile), "hand": self.hand, "took": self.took, "drafted": self.drafted,
             "shrined": self.shrined, "swapped": self.swapped, "canUndo": mine and bool(self.past),
             "offer": offer,
-            "choosing": any(self.offers),
+            "choosing": choosing,
             "players": players,
             "spots": {t: [c for c in range(len(me["stacks"])) if self.fits(me, t, c)]
                       for t in sorted(set(self.hand))} if mine else {},
             "homes": {h[0]: cells for h in me["held"] if (cells := self.homes(me, h))} if mine else {},
-            "stars": sum(total >= n for n in STARS) if self.players == 1 and self.over else None,
+            "stars": self.stars() if self.players == 1 and self.over else None,
             "log": self.log, "over": self.over, "winners": self.winners,
         }

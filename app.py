@@ -15,7 +15,9 @@ from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
 import games
+import records
 import store
+import talk
 from games.base import Illegal
 
 MAX_ROOMS = 200
@@ -24,6 +26,7 @@ BOT_PACE = 1.0  # 테스트에서는 0으로 두어 NPC가 바로 움직이게 �
 IDLE_SECONDS = 2 * 60 * 60
 
 app = Flask(__name__)
+app.register_blueprint(records.api)
 socketio = SocketIO(app, async_mode="threading", ping_interval=20, ping_timeout=20)
 
 lock = threading.RLock()
@@ -32,6 +35,8 @@ sessions = {}  # sid -> (방 번호, 기기 토큰)
 
 
 class Room:
+    talk = ()  # 최근 채팅과 감정표현 (talk.py). 예전에 맡겨 둔 방에는 없어서 여기에 기본값을 둔다
+
     def __init__(self, code, game_id):
         self.code = code
         self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}, "bot": NPC의 단계 또는 None}
@@ -148,6 +153,8 @@ class Room:
             for s in trial.winners:
                 wins = self.members[self.seats[s]]["wins"]
                 wins[self.game_id] = wins.get(self.game_id, 0) + 1
+            seats = [{"token": t, "name": self.members[t]["name"], "bot": self.members[t]["bot"]} for t in self.seats]
+            records.finished(self.game_id, seats, trial.winners)
 
     def view(self, token):
         seat = self.seat_of(token)
@@ -166,6 +173,7 @@ class Room:
                     "online": self.online(t),
                     "ready": t in self.ready or self.is_bot(t),
                     "bot": self.members[t]["bot"],
+                    "rank": records.badges.get(t),
                 }
                 for t in self.seats
             ],
@@ -207,6 +215,13 @@ def broadcast(room):
             for sid in member["sids"]:
                 socketio.emit("state", view, to=sid)
     wake_bots(room)
+
+
+def show_rank(room):
+    """늦게 알아낸 계급을 대기실에 보인다. 판이 진행 중이면 다음에 바뀔 때 함께 간다."""
+    with lock:
+        if room.phase == "lobby":
+            broadcast(room)
 
 
 def wake_bots(room):
@@ -352,7 +367,9 @@ def enter(data):
         if new:
             room.sit(token)
             store.save(code, room)
+        emit("talks", [talk.shown(m, token) for m in room.talk])
         broadcast(room)
+        records.arrived(token, lambda: show_rank(room))
 
 
 def in_room(event):
@@ -515,6 +532,27 @@ def leave(room, token, seat):
         if seat is not None:
             room.seats.remove(token)
         del room.members[token]
+
+
+@socketio.on("talk")
+def on_talk(data):
+    """채팅과 감정표현. 판은 그대로이므로 broadcast하지 않고 말만 전한다."""
+    with lock:
+        code, token = sessions.get(request.sid, (None, None))
+        room = rooms.get(code)
+        if room is None or token not in room.members:
+            return "방에 들어와 있지 않아요."
+        try:
+            message = talk.say(room, token, data)
+        except Illegal as e:
+            return str(e)
+        room.touched = time.time()
+        if "text" in message:  # 감정표현은 다음에 맡길 때 함께 간다
+            store.save(code, room)
+        for t, member in room.members.items():
+            for sid in member["sids"]:
+                socketio.emit("talk", talk.shown(message, t), to=sid)
+        return None
 
 
 @socketio.on("disconnect")

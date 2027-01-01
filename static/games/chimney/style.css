@@ -7,7 +7,7 @@
 .game-chimney .person .name { grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-chimney .person .score { font-size: 21px; line-height: 1.15; }
 .game-chimney .person .money { font-size: 14px; white-space: nowrap; }
-.game-chimney .person small { grid-column: 1 / -1; font-size: 11px; color: var(--soft); white-space: nowrap; }
+.game-chimney .person small { grid-column: 1 / -1; font-size: 11px; color: var(--soft); }
 .game-chimney .person .craft { color: var(--gold); }
 .game-chimney .map { border-radius: 14px; overflow: hidden; background: #a9bd84; display: flex; justify-content: center; }
 .game-chimney .map svg { display: block; width: 100%; max-height: 74dvh; user-select: none; -webkit-user-select: none; }
@@ -42,6 +42,14 @@
 .game-chimney .pick { padding: 0; background: none; border: 3px solid transparent; border-radius: 12px; display: grid; }
 .game-chimney .pick.on { border-color: var(--gold); translate: 0 -4px; }
 .game-chimney .pick.blind { background: #7c3328; color: #ffd98a; place-items: center; padding: 6px; font-weight: 700; }
+.game-chimney .cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.game-chimney .cards:empty { display: none; }
+.game-chimney .hold { padding: 0; background: none; min-height: 44px; transition: translate .15s; }
+.game-chimney .hold.on { translate: 0 -6px; }
+.game-chimney .hold.on .card { box-shadow: 0 0 0 3px var(--gold); }
+.game-chimney .hold.dim { opacity: .5; }
+.game-chimney .card { display: grid; justify-items: center; align-content: center; min-height: 44px; border-radius: 8px; background: var(--v); color: #2a241c; font-size: 12px; line-height: 1.1; }
+.game-chimney .card i { height: 21px; }
 .game-chimney .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .game-chimney .tool { background: var(--deep); border: 1px solid var(--line); padding: 0 2px; font-size: 14px; font-weight: 700; }
 .game-chimney .tool.on { background: #f0b84a30; border-color: var(--gold); }

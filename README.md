@@ -1,6 +1,6 @@
 # 우리집 보드게임
 
-가족끼리 휴대폰이나 컴퓨터로 즐기는 보드게임 모음. 계정 없이 방 번호나 링크로 들어갑니다.
+가족끼리 휴대폰이나 컴퓨터로 즐기는 보드게임 모음. 계정 없이 방 번호나 링크로 들어가고, 원하면 아이디를 만들어 전적을 쌓습니다.
 
 - `app.py` 방, 자리, 재접속 / `static/app.js` 목록과 대기실 화면
 - `games/` 게임별 규칙 / `static/games/` 게임별 화면
@@ -21,8 +21,10 @@ python app.py            # http://localhost:10000
 
 프로세스는 꼭 하나(`-w 1`)여야 합니다. 환경 변수 `REDIS_URL`에 Render Key Value 주소를 넣으면 서버가 다시 켜져도 하던 판이 24시간 동안 이어집니다. 없으면 방은 메모리에만 있습니다.
 
+환경 변수 `DATABASE_URL`에 Postgres 주소(지금은 Neon 무료)를 넣으면 아이디, 전적, 계급이 켜집니다(`records.py`, `static/records.js`). 표는 처음 쓸 때 저절로 만들어집니다. 없으면 화면에 나오지 않습니다.
+
 ## 테스트
 
 ```
-pip install pytest && python -m pytest
+pip install pytest && python -m pytest   # 전적은 TEST_DATABASE_URL에 빈 Postgres 주소를 넣어야 함께 시험합니다
 ```
