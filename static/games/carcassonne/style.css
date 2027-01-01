@@ -51,6 +51,7 @@
 .game-carcassonne .mark path { stroke: #1d1a17; }
 .game-carcassonne .mark > path { stroke-width: 2.4; stroke-linecap: round; }
 .game-carcassonne .say { display: grid; gap: 4px; align-content: center; min-width: 0; }
+.game-carcassonne .dock > .say:only-child { grid-column: 1 / -1; }
 .game-carcassonne .say b { font-size: 17px; }
 .game-carcassonne .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .game-carcassonne .chip { background: none; border: 1px solid var(--line); min-height: 36px; padding: 0 10px; font-size: 14px; }
