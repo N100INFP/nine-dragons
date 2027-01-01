@@ -184,7 +184,7 @@ def test_unknown_room_and_unready_game():
 
 def test_home_lists_every_planned_game():
     html = server.app.test_client().get("/").get_data(as_text=True)
-    assert all(f'"id": "{id}"' in html for id in games.PLANNED)
+    assert all(f'"id": "{id}"' in html for id in games.GAMES)
 
 
 def until(check, seconds=3):

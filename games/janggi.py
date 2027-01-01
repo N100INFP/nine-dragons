@@ -162,6 +162,7 @@ class Game(Duel):
     title = "장기"
     based_on = "장기"
     summary = "초와 한이 겨뤄요. 장군! 멍군!"
+    category, minutes = "classic", 30
     options = [
         first_option("초(먼저)"),
         {"id": "bikjang", "label": "빅장", "type": "choice", "default": "draw", "choices": [

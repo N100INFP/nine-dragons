@@ -18,6 +18,7 @@ class Game(BaseGame):
     title = "허풍 벌레"
     based_on = "바퀴벌레 포커"
     summary = "카드를 건네며 허풍을 치고, 알아맞혀요."
+    category, minutes = "bluff", 20
     min_players, max_players = 2, 6
 
     def setup(self):

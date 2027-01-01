@@ -38,13 +38,51 @@ function gameCard(g, onclick) {
   const icon = el("img");
   icon.src = `/static/games/${g.id}/icon.svg`;
   icon.alt = "";
-  const count = g.ready ? (g.min === g.max ? `${g.min}명` : `${g.min}~${g.max}명`) + (g.bots ? " · 혼자도 가능" : "") : "준비 중";
+  const facts = [
+    g.based_on !== g.title && `${g.based_on} 방식`,
+    g.min === g.max ? `${g.min}명` : `${g.min}~${g.max}명`,
+    g.minutes && `약 ${g.minutes}분`,
+    !g.bots && g.min > 1 && "NPC 없음",
+  ];
   const b = button("", "gamecard", onclick);
-  b.append(icon, el("span", "", el("b", "", g.title), el("em", "", `${g.based_on} 방식 · ${count}`), el("small", "", g.summary)));
-  b.disabled = !g.ready;
+  b.append(icon, el("span", "", el("b", "", g.title), el("em", "", facts.filter(Boolean).join(" · ")), el("small", "", g.summary)));
   return el("li", "", b);
 }
-$("games").append(...catalog.map((g) => gameCard(g, () => enter({ game: g.id }))));
+// 종류, 인원, 시간으로 골라 보는 게임 목록. 첫 화면과 대기실이 같은 선택을 함께 쓴다.
+const COUNTS = [["인원 상관없음"], ["2명이서", 2], ["3명이서", 3], ["4명이서", 4], ["5명이서", 5], ["6명 이상", 6]];
+const TIMES = [["시간 상관없음"], ["20분 안에", 0, 20], ["30~40분", 21, 50], ["1시간 넘게", 51, Infinity]];
+const filter = { category: "", count: 0, time: 0 };
+function gamePicker(list, pick) {
+  const box = el("div", "picker");
+  const choose = (key, labels, name) => {
+    const s = el("select");
+    s.append(...labels.map(([label], i) => new Option(label, i, false, i === filter[key])));
+    s.setAttribute("aria-label", name);
+    s.onchange = () => { filter[key] = +s.value; draw(); };
+    return s;
+  };
+  const chips = el("div", "chips"), found = el("div", "found");
+  const categories = [...new Set(list.map((g) => g.category))];
+  for (const c of ["", ...categories]) {
+    const b = button(c || "전체", "chip", () => { filter.category = c; draw(); });
+    b.dataset.category = c;
+    chips.append(b);
+  }
+  box.append(chips, el("div", "filters", choose("count", COUNTS, "인원"), choose("time", TIMES, "한 판 시간")), found);
+  function draw() {
+    const shown = categories.includes(filter.category) ? filter.category : "";
+    for (const b of chips.children) b.setAttribute("aria-pressed", b.dataset.category === shown);
+    const count = COUNTS[filter.count][1], [, from, to] = TIMES[filter.time];
+    const fits = list.filter((g) => (!shown || g.category === shown)
+      && (!count || (g.min <= count && count <= g.max)) && (to === undefined || (from <= g.minutes && g.minutes <= to)));
+    found.replaceChildren(...categories.map((c) => [c, fits.filter((g) => g.category === c)]).filter(([, games]) => games.length)
+      .map(([c, games]) => el("section", "", el("h3", "", c), el("ul", "games", ...games.map((g) => gameCard(g, () => pick(g.id)))))));
+    if (!fits.length) found.append(el("p", "soft", "조건에 맞는 게임이 없어요. 인원이나 시간을 바꿔 보세요."));
+  }
+  draw();
+  return box;
+}
+$("games").append(el("p", "soft", "가족이 모자라면 NPC를 넣어 혼자서도 할 수 있어요."), gamePicker(catalog, (id) => enter({ game: id })));
 
 function showHome(message = "", linked = false) {
   refreshRecords();
@@ -335,10 +373,9 @@ function drawLobby(before) {
   if (seat !== null) actions.append(button("관전하기", "plain", () => send("stand")));
   box.append(actions);
 
-  const others = catalog.filter((x) => x.ready && x.id !== game_id);
+  const others = catalog.filter((x) => x.id !== game_id);
   if (others.length) {
-    const more = el("details", "", el("summary", "", "다른 게임으로 바꾸기"),
-      el("ul", "games", ...others.map((x) => gameCard(x, () => send("choose", x.id)))));
+    const more = el("details", "", el("summary", "", "다른 게임으로 바꾸기"), gamePicker(others, (id) => send("choose", id)));
     more.open = !!wasOpen;
     box.append(more);
   }
