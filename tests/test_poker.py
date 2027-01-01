@@ -5,7 +5,7 @@ import pytest
 
 from games.base import Illegal
 from games.poker import Game
-from games._poker_hands import RANKS, SUITS, best5, name, strength, value
+from games._poker_hands import RANKS, SUITS, best5, core, name, strength, value
 
 
 def C(text):
@@ -251,3 +251,11 @@ def test_higher_level_wins_more(kind):
             g.act(s, g.bot(s, levels[s], rng, 0))
         wins += levels[g.winners[0]] == 5
     assert wins > 36
+
+
+@pytest.mark.parametrize("text,result", [
+    ("SA HA D3 C4 S5 H9 CJ", "SA HA"), ("SK HK D3 C3 S5 H9", "SK HK D3 C3"), ("SA H9 D3 C5", "SA"),
+    ("S4 H5 D6 C7 S8 HK DK", "S4 H5 D6 C7 S8"),
+])
+def test_cards_that_make_the_hand(text, result):
+    assert sorted(core(C(text))) == sorted(C(result))
