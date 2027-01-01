@@ -216,7 +216,7 @@ export function mount(root, api) {
       await wait(500);
       for (const i of order) {
         shown[i] = s.hands[i];
-        if (i === room.seat) { open = [true, true]; drawMe(); pop(me.querySelector(".hint"), 1.4); }
+        if (i === room.seat) { open = [true, true]; game.hand = s.hands[i].cards; game.name = s.hands[i].name; drawMe(); pop(me.querySelector(".hint"), 1.4); }
         else {
           const box = boxOf(i), cards = [...(box?.querySelectorAll(".hw") ?? [])];
           cards.forEach((node, k) => flip(node, () => { const n = face(s.hands[i].cards[k]); node.replaceWith(n); return n; }, 360));

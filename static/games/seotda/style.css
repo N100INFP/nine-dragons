@@ -19,7 +19,7 @@
 .game-seotda .who { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .game-seotda .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-seotda small { color: var(--soft); font-size: 12px; white-space: nowrap; }
-.game-seotda .sun { background: var(--line); color: var(--text); border-radius: 8px; padding: 0 6px; }
+.game-seotda .sun { justify-self: start; background: var(--line); color: var(--text); border-radius: 8px; padding: 0 6px; }
 .game-seotda .cards { display: flex; gap: 4px; min-height: calc(var(--w) * 1.56); }
 .game-seotda .note { min-height: 24px; font-size: 16px; text-align: center; }
 .game-seotda .note b { display: inline-block; color: var(--gold); }
