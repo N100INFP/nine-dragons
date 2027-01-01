@@ -50,7 +50,7 @@ export function mount(root, api) {
     board.replaceChildren(...room.players.map((p, i) => {
       const worst = game.table[i].findIndex((n) => n >= game.limit - 1);
       const mark = game.over ? "" : step?.to === i && game.phase === "respond" ? "받았어요" : game.seen.includes(i) ? "봤어요" : "";
-      const small = mark || (worst >= 0 && !game.over ? `${NAMES[worst]} 1장 더면 끝!` : `${i === room.seat ? "나 · " : p.bot ? `${p.bot}단계 · ` : "손패 "}${game.left[i]}장`);
+      const small = mark || (worst >= 0 && !game.over ? `${NAMES[worst]} 위험!` : `${i === room.seat ? "나 · " : p.bot ? `${p.bot}단계 · ` : "손패 "}${game.left[i]}장`);
       const row = el("li", "", el("div", "who", el("b", "", p.name), el("small", mark ? "mark" : worst >= 0 ? "alarm" : "", small)),
         el("div", "pile", ...game.table[i].map((n, k) => cell(k, n, game.limit))));
       row.dataset.seat = i;
@@ -182,7 +182,7 @@ export function mount(root, api) {
 
   // 외친 답이 찍히고, 뜸을 들인 뒤 뒤집혀서, 진 사람 앞으로 날아간다.
   // 이번 한 장으로 판이 끝날 수 있는 순간에만 더 길게 뜸을 들인다.
-  async function playReveal(last, { edge, alarm }) {
+  async function playReveal(last, { edge }) {
     const card = flipper(last.kind, false), stamp = el("div", `stamp ${last.truth ? "" : "lie"}`, last.truth ? "진짜!" : "거짓말!");
     const holder = el("div", "holder", card, stamp), result = verdict(last, false);
     arena.replaceChildren(el("div", "scene", holder, result), el("p", "status", `${nameOf(last.by)}: “${last.truth ? "진짜!" : "거짓말!"}”`));
@@ -211,15 +211,6 @@ export function mount(root, api) {
     await Promise.race([fly(card.querySelector(".front .card"), card, cell, { ms: 450, hide: card, scope: root }), wait(600)]);
     card.style.visibility = "hidden";
     sfx("place");
-    if (!alarm) return;
-    // 한 장만 더 모이면 지는 순간은 모두에게 크게 알린다
-    drawBoard();
-    const row = rowOf(last.taker);
-    row.classList.add("shock");
-    shake(row, .7);
-    sfx("bad");
-    arena.querySelector(".status").replaceWith(el("p", "status warning", `${nameOf(last.taker)}: ${NAMES[last.kind]} ${game.limit - 1}장! 한 장 더면 끝이에요`));
-    await wait(1100);
   }
   const REVEAL = 3000;
 
@@ -327,14 +318,16 @@ export function mount(root, api) {
 
       const settle = async () => {
         redraw();
-        if (revealed && !alarm) pop(rowOf(last.taker).querySelectorAll(".pile span")[last.kind], 1.9);
+        if (revealed) pop(rowOf(last.taker).querySelectorAll(".pile span")[last.kind], 1.9);
+        // 한 장만 더 모이면 지는 순간. 큰 글은 guide.js의 news가 모두에게 띄운다.
+        if (alarm) { rowOf(last.taker).classList.add("shock"); shake(rowOf(last.taker), .7); }
         if (revealed && view.over) swarm(last.kind);
         if (offered) await playOffer(step);
         if (peeked) await playPeek(view.turn);
       };
-      if (revealed) playReveal(last, { edge, alarm }).then(settle);
+      if (revealed) playReveal(last, { edge }).then(settle);
       else settle();
-      return (revealed ? REVEAL + (edge ? 650 : 0) + (alarm ? 1100 : 0) : 0) + (offered ? 900 : 0) + (peeked ? 950 : 0) + (revealed && view.over ? 1500 : 0);
+      return (revealed ? REVEAL + (edge ? 650 : 0) : 0) + (offered ? 900 : 0) + (peeked ? 950 : 0) + (revealed && view.over ? 1500 : 0);
     },
     destroy() { scene++; letGo?.(); },
   };

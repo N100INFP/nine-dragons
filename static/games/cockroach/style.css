@@ -2,7 +2,7 @@
 .game-cockroach .bug { display: block; width: 100%; aspect-ratio: 1; }
 .game-cockroach .board { list-style: none; padding: 0; display: grid; gap: 4px; }
 .game-cockroach .board .lost { border-color: var(--red); }
-.game-cockroach .who { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.game-cockroach .who { flex: 1; min-width: 0; text-align: left; display: grid; line-height: 1.25; }
 .game-cockroach .who b, .game-cockroach .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-cockroach .arena { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; text-align: center; padding: 4px 0; }
 .game-cockroach .scene { display: flex; align-items: center; justify-content: center; gap: 18px; max-width: 100%; }
@@ -60,7 +60,8 @@
 .game-cockroach .board .target.over small { color: #2a1c00; }
 .game-cockroach .board .target .pile { pointer-events: none; }
 .game-cockroach .board .chosen { border: 2px solid var(--gold); }
-.game-cockroach .board .shock { background: #6b1f1a; border-color: var(--red); }
+.game-cockroach .board .shock { animation: shock 1.6s ease-out; }
+@keyframes shock { from, 40% { background: #7d231c; border-color: var(--red); } }
 .game-cockroach .who small { font-size: 12.5px; color: var(--soft); }
 .game-cockroach .who .mark { color: var(--gold); font-weight: 700; }
 .game-cockroach .who .alarm { color: #ffa08a; font-weight: 700; letter-spacing: -.3px; }
@@ -74,7 +75,6 @@
 
 /* 가운데 */
 .game-cockroach .status { font-size: 18px; font-weight: 700; }
-.game-cockroach .warning { color: #ffa08a; font-size: 20px; }
 .game-cockroach .result b { font-size: 25px; }
 .game-cockroach .bubble { display: grid; gap: 5px; justify-items: start; min-width: 0; text-align: left; }
 .game-cockroach .bubble > small { font-size: 15px; overflow-wrap: anywhere; }
@@ -102,3 +102,4 @@
 .game-cockroach .kind.picked { outline: 4px solid var(--gold); outline-offset: -1px; transform: translateY(-4px); z-index: 1; }
 .game-cockroach .held { opacity: .35; }
 .game-cockroach .ghost { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; filter: drop-shadow(0 14px 10px #0009); }
+.game-cockroach .board, .game-cockroach .arena { user-select: none; -webkit-user-select: none; }

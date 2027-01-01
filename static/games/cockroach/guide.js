@@ -172,6 +172,9 @@ export const tips = [
 export function news(before, view, { seat, who, name }) {
   const lines = [], step = view.trail.at(-1), last = view.last;
   const revealed = last && last.no !== before.last?.no;
+  if (revealed && !view.over && view.table[last.taker][last.kind] === view.limit - 1) {
+    lines.push({ big: true, text: `${NAMES[last.kind]} ${view.limit - 1}장, 위험!`, sub: `${who(last.taker)} 한 장만 더 모으면 져요` });
+  }
   if (revealed) lines.push({ seat: last.by, text: `${who(last.by)} “${last.truth ? "진짜!" : "거짓말!"}”이라고 했어요`.replace("진짜!”이라고", "진짜!”라고"), at: `.board [data-seat="${last.by}"]`, after: 100 });
   else if (before.phase === "respond" && view.phase === "relay") lines.push({ seat: view.turn, text: `${who(view.turn)} 카드를 몰래 봤어요`, at: `.board [data-seat="${view.turn}"]` });
   if (step && (revealed || view.trail.length > before.trail.length)) {

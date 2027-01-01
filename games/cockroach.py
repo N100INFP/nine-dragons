@@ -153,4 +153,4 @@ class Game(BaseGame):
         last, near = self.last, self.limit - 1
         edge = any(self.table[i][last["claim"]] >= near for i in (last["from"], last["by"]))
         alarm = self.table[last["taker"]][last["kind"]] >= near
-        return 4.1 + 0.7 * edge + 1.1 * alarm
+        return 4.1 + 0.7 * edge + 1.3 * alarm
