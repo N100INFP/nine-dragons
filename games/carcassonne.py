@@ -128,8 +128,8 @@ class Game(BaseGame):
     def bot_delay(self):
         """화면이 타일과 일꾼을 놓고 점수를 보여 주는 시간보다 1초쯤 길게."""
         if not self.last:
-            return 2.2
-        return 2.2 + min(2.4, 1.1 * len(self.last["scored"]))
+            return 2.6
+        return 2.9 + min(3.9, sum(1.3 + 0.4 * (e["points"] >= 10) for e in self.last["scored"]))
 
     def view(self, seat):
         """타일 더미의 순서와 내용만 숨긴다. 나머지는 모두에게 보이는 정보다."""

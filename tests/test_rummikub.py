@@ -192,3 +192,29 @@ def test_browser_judges_the_same_sets():
         mine = arrange(case)
         assert kept and (found and (found["order"], found["points"])) == (mine and mine[:2]), case
     assert json.loads(out[1]) == [[[0, 1, 2, 3], [16, 4, 5, 6]], [[0, 1, 2], [4, 5, 6]]]
+
+
+def test_arranging_is_shown_without_the_numbers():
+    g = game([t(0, 4, 1), t(3, 1)], [run(0, 1, 7)])
+    draft = [run(0, 1, 4), [t(0, 4, 1), *run(0, 5, 7)], []]
+    g.act(1, {"type": "arrange", "table": draft})
+    assert g.view(0)["draft"] is None  # 차례가 아니면 버린다
+    with pytest.raises(Illegal):
+        copy.deepcopy(g).act(0, {"type": "arrange", "table": [run(0, 1, 6)]})
+    g.act(0, {"type": "arrange", "table": draft})
+    assert g.view(0)["draft"] == draft[:2]
+    for other in (1, None):
+        assert g.view(other)["draft"] == [run(0, 1, 4), [*run(0, 5, 7), -1]]
+        assert str(t(0, 4, 1)) not in json.dumps(g.view(other)["draft"]).replace("[", " ").replace(",", " ").replace("]", " ").split()
+    assert g.table == [run(0, 1, 7)] and g.count == 0
+    g.act(0, {"type": "draw"})
+    assert g.view(1)["draft"] is None
+
+
+def test_learner_gets_one_more_minute(monkeypatch):
+    monkeypatch.setattr(time, "time", lambda: 1000.0)
+    g = game([t(0, 1)], opened=False, clock=60)
+    g.since = 1000.0
+    for _ in range(2):
+        g.act(0, {"type": "more"})
+    assert g.left() == 120

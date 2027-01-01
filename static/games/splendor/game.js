@@ -5,10 +5,10 @@ import { defs, gem, treasure } from "./art.js";
 import { createDrag } from "./drag.js";
 import { createMotion } from "./motion.js";
 
-const GOODS = ["jade", "amber", "pearl", "coral", "amethyst"];
+export const GOODS = ["jade", "amber", "pearl", "coral", "amethyst"];
 const ALL = [...GOODS, "orb"];
-const LABEL = { jade: "비취", amber: "호박", pearl: "진주", coral: "산호", amethyst: "자수정", orb: "여의주" };
-const SHELF = ["장신구", "진귀품", "왕실 보물"];
+export const LABEL = { jade: "비취", amber: "호박", pearl: "진주", coral: "산호", amethyst: "자수정", orb: "여의주" };
+export const SHELF = ["장신구", "진귀품", "왕실 보물"];
 const FACE = {
   "거북 재상": "🐢", "문어 학사": "🐙", "고래 장군": "🐋", "상어 무사": "🦈", "복어 대감": "🐡",
   "소라 악사": "🐚", "꽃게 수문장": "🦀", "물범 상인": "🦭", "은어 공주": "🐟", "새우 시종": "🦐",
@@ -27,12 +27,12 @@ function btn(cls, onclick, ...kids) {
   b.append(...kids.filter(Boolean));
   return b;
 }
-function art(cls, html) {
+export function art(cls, html) {
   const i = h("i", cls);
   i.innerHTML = html;
   return i;
 }
-const icon = (good) => art(`t-ico ${good}`, gem(good));
+export const icon = (good) => art(`t-ico ${good}`, gem(good));
 function amount(good, n, cls = "") {
   const s = h("span", `t-amt ${cls}`, icon(good), h("b", "", String(n)));
   s.setAttribute("aria-label", `${LABEL[good]} ${n}`);
@@ -62,7 +62,7 @@ function tap(v, g) {
 }
 
 // me를 주면 이미 낼 수 있는 몫에는 표시를 달아, 무엇이 모자란지 바로 보이게 한다.
-function card(c, { ready = false, me = null } = {}) {
+export function card(c, { ready = false, me = null } = {}) {
   if (!c) return h("div", "t-card gone");
   const price = GOODS.filter((g) => c.cost[g]).map((g) => {
     const done = me && me.goods[g] + me.discount[g] >= c.cost[g];
@@ -270,7 +270,7 @@ function drop(act, e) {
 }
 
 export const rules = `<ul>
-  <li>2~4명이 바닷속 궁전의 보물을 모아요. 누군가 15점을 넘기면 그 라운드까지만 하고, 점수가 가장 높은 사람이 이겨요.</li>
+  <li>2~4명이 바닷속 궁전의 보물을 모아요. 누군가 15점이 되면 그 라운드까지만 하고, 점수가 가장 높은 사람이 이겨요.</li>
   <li>차례마다 하나를 골라요: 보석 가져오기, 보물 찜하기, 보물 얻기.</li>
   <li>보석은 서로 다른 것 3개, 또는 4개 이상 남은 한 가지를 2개 가져와요. 차례가 끝날 때 10개까지만 가질 수 있어요.</li>
   <li>보물은 꾹 눌러 내 자리로 끌어다 놓아요. 값을 치를 수 있으면 얻고, 아니면 찜해 둘 수 있어요. 눌러서 자세히 본 뒤 단추로 해도 돼요.</li>
@@ -294,20 +294,29 @@ function animate(stage, old, before, v, ctx, dropped) {
     const home = find(`[data-seat="${e.seat}"]`);
     const fromPile = (g) => motion.rect(pile(g)), fromHave = (g) => motion.rect(have(g));
     const moon = (at) => (e.moon ? motion.tossAll(["orb"], fromPile, have, at) : at);
-    if (e.type === "gather") t = motion.tossAll(e.goods, fromPile, have, t);
+    if (e.type === "gather") t = motion.tossAll(e.goods, fromPile, have, t, e.seat !== ctx.seat);
     if (e.type === "return") t = motion.tossAll(e.goods, fromHave, pile, t);
     if (e.type === "keep" || e.type === "open") {
       const mine = e.seat === ctx.seat, src = old.cards.get(e.id) ?? (e.type === "keep" ? old.decks.get(e.tier) : null);
-      const seen = src?.node ?? (e.id && card(before.known.get(e.id)));
+      // 더미에서 찜한 보물은 본인에게만 앞면을 보여 주고, 남에게는 뒷면만 지나간다.
+      const secret = mine && e.type === "keep" && !e.id && v.players[e.seat].kept.at(-1);
+      const seen = secret ? card(secret) : src?.node ?? (e.id && card(before.known.get(e.id)));
       const paid = e.type === "open" ? bits(e.pay) : [];
       if (paid.length) motion.tossAll(paid.slice(0, 8), fromHave, pile, t);
       // 내가 끌어다 놓은 카드는 놓은 자리에서, 남이 얻은 카드는 가운데에서 크게 보여 준 뒤 주인에게 간다.
-      const from = (mine && dropped) || src?.at || motion.rect(home);
-      const word = `${ctx.names[e.seat]}, ${e.type === "open" ? "보물을 얻었어요" : "찜했어요"}`;
-      const done = motion.lift(seen, from, motion.rect(home),
-        { show: !(mine && dropped), word: mine ? "" : word, big: e.type === "open", delay: t + (paid.length ? 200 : 0) });
+      let from = (mine && dropped) || src?.at || motion.rect(home);
+      const size = secret && motion.rect(find(".t-shelves [data-card]"));  // 더미는 좁으므로 카드 크기로 편다
+      if (size) from = { ...from, w: size.w, h: size.h };
+      const word = secret ? "나만 볼 수 있어요" : "";
+      const done = motion.lift(seen, from, motion.rect(home), {
+        show: !!secret || !(mine && dropped), word, hold: !mine || !!secret, big: e.type === "open", delay: t + (paid.length ? 200 : 0),
+      });
       const mark = have(v.players[e.seat].menus.at(-1)?.good);
-      if (e.type === "open" && mark) motion.later(done, () => { pop(mark); motion.shine(mark); });
+      if (e.type === "open" && mark) motion.later(done, () => {
+        pop(mark);
+        motion.shine(mark, e.tier);
+        if (mine) buzz(20 + e.tier * 15);
+      });
       t = e.moon ? motion.tossAll(["orb"], fromPile, have, Math.max(t, done - 150)) : done;
     }
     if (e.type === "guest") {
@@ -316,6 +325,10 @@ function animate(stage, old, before, v, ctx, dropped) {
         h("small", "", `${ctx.names[e.seat]} 님에게 +3점`));
       if (e.seat === ctx.seat) buzz([15, 60, 15]);
     }
+  }
+  // 방금 살 수 있게 된 보물은 본인에게만 한 번 반짝인다.
+  if (ctx.seat !== null) for (const id of Object.keys(v.prices)) {
+    if (!before.prices[id]) motion.later(t, () => pop(find(`[data-card="${id}"]`)));
   }
   // 새로 펼쳐진 보물은 뒤집히며 나타난다.
   stage.querySelectorAll(".t-shelves [data-card]").forEach((e) => {
@@ -327,13 +340,6 @@ function animate(stage, old, before, v, ctx, dropped) {
   v.players.forEach((p, s) => {
     if (p.points > before.points[s]) pop(find(`[data-seat="${s}"] strong`));
   });
-  if (v.over) return t;  // 이긴 사람을 축하하는 연출은 공통 화면이 맡는다
-  if (v.turn === ctx.seat && before.turn !== ctx.seat) {
-    find(".t-dock .t-player")?.animate(
-      [{ boxShadow: "0 0 0 0 #ffd98a" }, { boxShadow: "0 0 0 14px #ffd98a00" }],
-      { duration: 700, iterations: 2, delay: t });
-    motion.later(t, () => { sfx("turn"); buzz(35); });
-  }
   return t;
 }
 
@@ -370,9 +376,9 @@ export function mount(root, api) {
       const time = news ? animate(stage, old, { ...before, known }, view, ctx, dropped) : 0;
       before = {
         n: view.log.at(-1)?.n ?? -1, round: view.round, turn: view.turn,
-        points: view.players.map((p) => p.points),
+        points: view.players.map((p) => p.points), prices: view.prices,
       };
-      return Math.min(time, 2800);
+      return Math.min(time, 4300);
     },
     destroy() { drag.destroy(); mine.destroy(); if (motion === mine) motion = null; },
   };

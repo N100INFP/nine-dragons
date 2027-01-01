@@ -1,5 +1,5 @@
 import { el, button } from "/static/ui.js";
-import { shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
 import { arrange, settle, color, number, isJoker } from "./sets.js";
 
 export const width = 1100;
@@ -12,6 +12,7 @@ export const rules = `<ul>
   <li>낼 수 없거나 내기 싫으면 타일 하나를 뽑고 차례를 마쳐요.</li>
   <li>한 차례는 <b>1분</b>이에요. 시간이 다 되면 맞춰 둔 것은 자동으로 나가고, 덜 맞췄으면 되돌린 뒤 벌로 <b>3개</b>를 가져와요. 대기실에서 바꿀 수 있어요.</li>
   <li>더미가 비고 아무도 못 내면 남은 숫자의 합이 가장 작은 사람이 이겨요. 손에 남은 조커는 30점이에요.</li>
+  <li>맞춰 보는 모습은 다른 사람에게도 보여요. 아직 내지 않은 타일은 <b>뒷면으로만</b> 보여요.</li>
   <li><b>다루는 법:</b> 타일을 끌어서 옮기거나, 눌러서 고른 뒤 놓을 곳을 눌러요. 여러 개를 골라 한 번에 옮길 수 있어요.</li>
 </ul>`;
 
@@ -37,7 +38,14 @@ function goblin() {
   }
   return svg;
 }
-function tile(t, tag = "span") {
+export function tile(t, tag = "span") {
+  if (t < 0) {  // 남이 맞춰 보고 있는, 아직 내지 않은 타일
+    const b = el("span", "tile back");
+    b.setAttribute("role", "img");
+    b.setAttribute("aria-label", "뒤집힌 타일");
+    b.dataset.id = t;
+    return b;
+  }
   const e = el(tag, `tile ${isJoker(t) ? "joker" : `c${color(t)}`}`, ...(isJoker(t) ? [goblin()] : [el("b", "", number(t)), el("i", "", SHAPES[color(t)])]));
   if (tag === "button") e.type = "button";
   else e.setAttribute("role", "img");
@@ -62,6 +70,10 @@ export function mount(root, api) {
   let fresh = new Set();      // 방금 뽑은 타일
   let busy = false, fishing = false, from = null;  // from: 뽑기로 고른 뒤집힌 타일의 자리
   let clock = null, asked = "", lastTick = 0;
+  let learner = api.learning();  // 설명을 읽는 첫 차례에는 시간을 더 받는다
+  let split = new Set();      // 저절로 둘로 갈라진 묶음
+  let dealing = false;
+  const pile = el("span", "pile"), seconds = el("b", "seconds");
   let drag = null;
 
   const mine = () => !game.over && game.turn === room.seat;
@@ -94,19 +106,43 @@ export function mount(root, api) {
     if (target === "rack") tiles = tiles.filter(inHand);
     if (!tiles.length) return false;
     const next = [];
+    split = new Set();
+    const lay = (list) => {
+      const sets = settle(list);
+      if (sets.length > 1) sets.forEach((x) => split.add(x));
+      next.push(...sets);
+    };
     for (const s of draft) {
       const rest = s.filter((t) => !tiles.includes(t));
-      if (s === target) next.push(...settle([...rest, ...tiles]));
-      else next.push(...(rest.length === s.length ? [s] : settle(rest)));
+      if (s === target) lay([...rest, ...tiles]);
+      else if (rest.length === s.length) next.push(s);
+      else lay(rest);
     }
-    if (target === "new") next.push(...settle(tiles));
+    if (target === "new") lay(tiles);
     draft = next;
+    share();
     picked.clear();
     fishing = false;
     const good = target !== "rack" && draft.some((s) => tiles.every((t) => s.includes(t)) && arrange(s));
     sfx(target === "rack" ? "card" : "place", good ? .7 : .2);
-    if (good) buzz(12);
+    if (good) { buzz(12); setTimeout(() => snap(tiles), 190); }
     return true;
+  }
+  // 맞아떨어진 묶음이 착 달라붙는다
+  function snap(tiles) {
+    if (calm()) return;
+    for (const box of table.querySelectorAll(".set:not(.bad)")) {
+      const list = [...box.querySelectorAll(".tile")];
+      if (!list.some((e) => tiles.includes(Number(e.dataset.id)))) continue;
+      box.classList.add("snap");
+      list.forEach((e, i) => e.animate([{ transform: `translateX(${(i - (list.length - 1) / 2) * 5}px)` }, { transform: "none" }], { duration: 170, easing: "ease-in" }));
+    }
+  }
+  // 맞춰 보는 모습을 다른 사람에게도 보여 준다. 아직 내지 않은 타일은 서버가 뒷면으로 바꿔 보낸다.
+  let sharing = 0;
+  function share() {
+    clearTimeout(sharing);
+    sharing = setTimeout(() => { if (mine() && !busy) api.act({ type: "arrange", table: draft }); }, 350);
   }
   const targetAt = (node) => {
     const set = node?.closest?.(".set");
@@ -164,8 +200,17 @@ export function mount(root, api) {
     drag.ghost.style.transform = `translate(${e.clientX}px,${e.clientY - up}px) translate(-50%,-50%)`;
     drag.over = document.elementFromPoint(e.clientX, e.clientY - up);
     const set = drag.over?.closest?.(".set");
-    root.querySelectorAll(".aim").forEach((x) => x.classList.toggle("aim", x === set));
-    if (set && root.contains(set)) set.classList.add("aim");
+    drag.lean = (drag.lean ?? 0) * .7 + Math.max(-14, Math.min(14, e.clientX - (drag.px ?? e.clientX))) * .6;
+    drag.px = e.clientX;
+    drag.ghost.style.rotate = `${drag.lean}deg`;
+    if (set === drag.set) return;
+    drag.set = set;
+    root.querySelectorAll(".aim").forEach((x) => x.classList.remove("aim", "wrong"));
+    if (!set || !root.contains(set)) return;
+    const goal = targetAt(set), rest = goal === "new" ? [] : goal.filter((t) => !drag.tiles.includes(t));
+    set.classList.add("aim");
+    set.classList.toggle("wrong", goal !== "new" && !settle([...rest, ...drag.tiles]).every(arrange));
+    sfx("tap");
   }
   function onUp(e) {
     if (e.pointerId !== drag?.id) return;
@@ -191,28 +236,46 @@ export function mount(root, api) {
   /* 그리기 */
   const shownRects = () => new Map([...root.querySelectorAll(".table .tile, .rack .tile")].map((e) => [Number(e.dataset.id), e.getBoundingClientRect()]));
   // 바꾸고 다시 그린 뒤, 타일이 있던 자리에서 새 자리로 미끄러지게 한다. 걸린 시간을 돌려준다.
-  function glide(change, starts = new Map(), { ms = 200, gap = 0, high = 0 } = {}) {
+  function glide(change, starts = new Map(), { ms = 200, gap = 0, high = 0, after = 0, hidden = false, show = null } = {}) {
     const old = shownRects();
     change();
     draw();
+    if (show) reveal(root.querySelectorAll(show));
     if (calm()) return 0;
-    let late = 0;
+    let late = after;
     for (const e of root.querySelectorAll(".table .tile, .rack .tile")) {
       const t = Number(e.dataset.id), start = starts.get(t), a = start ?? old.get(t);
       if (!a?.width) continue;
       const b = e.getBoundingClientRect(), [ax, ay] = middle(a), [bx, by] = middle(b);
-      if (Math.hypot(ax - bx, ay - by) < 2) continue;
+      if (!start && Math.hypot(ax - bx, ay - by) < 2) continue;
       const delay = start ? late : 0, k = a.width / b.width;
       if (start) late += gap;
       const jump = start ? high : 0;
+      if (start && hidden) turnUp(e, delay + ms);
       e.style.zIndex = 5;
       e.animate([
         { transform: `translate(${ax - bx}px,${ay - by}px) scale(${k})` },
-        { transform: `translate(${(ax - bx) * .4}px,${(ay - by) * .4 - jump}px) scale(${1 + (k - 1) * .4 + (jump ? .2 : 0)})`, offset: .6 },
+        { transform: `translate(${(ax - bx) * .4}px,${(ay - by) * .4 - jump}px) scale(${1 + (k - 1) * .4 + (jump ? .25 : 0)})`, offset: .6 },
         { transform: "none" },
-      ], { duration: ms, delay, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" }).finished.catch(() => {}).then(() => (e.style.zIndex = ""));
+      ], { duration: start ? ms : Math.min(ms, 420), delay, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" }).finished.catch(() => {}).then(() => (e.style.zIndex = ""));
     }
     return ms + Math.max(0, late - gap);
+  }
+  // 뒷면으로 날아와 닿는 순간 앞면이 된다
+  function turnUp(e, ms) {
+    e.classList.add("cover");
+    setTimeout(() => {
+      e.classList.remove("cover");
+      e.animate([{ rotate: "y 85deg" }, { rotate: "y 0deg" }], { duration: 150, easing: "ease-out" });
+    }, ms);
+  }
+  // 바닥이 길어 아래에 가려진 곳이면 보이게 넘긴다
+  function reveal(nodes) {
+    const rects = [...nodes].map((n) => n.getBoundingClientRect());
+    if (!rects.length) return;
+    const top = Math.min(...rects.map((r) => r.top)), bottom = Math.max(...rects.map((r) => r.bottom)), floor = dock.getBoundingClientRect().top - 10;
+    if (bottom > floor) scrollBy(0, Math.min(bottom - floor, top - 10));
+    else if (top < 10) scrollBy(0, top - 10);
   }
 
   function draw() {
@@ -234,7 +297,8 @@ export function mount(root, api) {
     const last = game.last?.type === "play" && !dirty() ? new Set(game.last.tiles) : new Set();
     const sets = draft.map((s, i) => {
       const fits = choosing && !s.some((t) => picked.has(t)) && (opened() || s.every(inHand)) && settle([...s, ...picked]).every(arrange);
-      const box = el("div", ["set", !arrange(s) && "bad", fits && "fits"].filter(Boolean).join(" "), ...s.map((t) => {
+      const guess = s.some((t) => t < 0);
+      const box = el("div", ["set", !guess && !arrange(s) && "bad", guess && "guess", fits && "fits", split.has(s) && "split", s.some((t) => last.has(t)) && "hot"].filter(Boolean).join(" "), ...s.map((t) => {
         const e = tile(t, active ? "button" : "span");
         e.classList.toggle("own", mine() && inHand(t));
         e.classList.toggle("picked", picked.has(t));
@@ -242,6 +306,7 @@ export function mount(root, api) {
         return e;
       }));
       box.dataset.i = i;
+      box.style.setProperty("--n", s.length);
       return box;
     });
     if (active) sets.push(el("div", choosing ? "set new fits" : "set new", choosing ? "여기에 새 묶음" : "끌어다 놓는 곳"));
@@ -259,6 +324,10 @@ export function mount(root, api) {
       e.classList.toggle("fresh", fresh.has(t));
       return e;
     }));
+    if (dealing) {
+      shelf.classList.add("deal");
+      [...shelf.children].forEach((e, i) => e.style.setProperty("--i", i));
+    }
     shelf.style.setProperty("--n", many <= 16 ? 8 : many <= 30 ? 10 : 13);
     shelf.setAttribute("aria-label", "내 타일");
     const sort = (key, text) => {
@@ -269,9 +338,10 @@ export function mount(root, api) {
     const tools = el("div", "tools", sort("color", "색깔순"), sort("number", "숫자순"));
     if (mine()) {
       if (dirty()) {
-        const go = button(placed().length ? `${placed().length}개 내기` : "내기", "primary", submit);
+        const go = button(placed().length ? `${placed().length}개 내기` : "내기", "primary go", submit);
         go.disabled = busy || !!problem();
-        const undo = button("되돌리기", "plain", () => { sfx("whoosh"); glide(reset, new Map(), { ms: 300 }); });
+        go.classList.toggle("glow", !go.disabled);
+        const undo = button("되돌리기", "plain", () => { sfx("whoosh"); glide(reset, new Map(), { ms: 300 }); share(); });
         undo.disabled = busy;
         tools.append(undo, go);
       } else {
@@ -314,9 +384,11 @@ export function mount(root, api) {
     } else if (mine()) {
       text = dirty() ? problem() || "다 맞았어요. 내기를 눌러 주세요."
         : opened() ? "내 차례예요. 타일을 내거나 하나 뽑아요." : "내 차례예요. 내 타일로 30점 이상을 만들어 등록해요.";
-    } else text = `${story()}${nameOf(game.turn)} 차례예요.`;
-    status.textContent = text;
-    if (!game.over) status.append(el("small", "", `더미 ${game.pool}개`));
+    } else if (game.draft) text = `${nameOf(game.turn)}님이 타일을 맞춰 보고 있어요…`;
+    else text = `${story()}${nameOf(game.turn)}님 차례예요.`;
+    pile.textContent = `더미 ${game.pool}`;
+    pile.classList.toggle("low", game.pool === 0);
+    status.replaceChildren(el("span", "", text), ...(game.over ? [] : [el("small", "", pile, seconds)]));
   }
   function story() {
     const l = game.last;
@@ -335,12 +407,14 @@ export function mount(root, api) {
 
   /* 행동 */
   function reset() {
-    draft = game.table.map((s) => [...s]);
+    draft = (mine() ? game.table : game.draft ?? game.table).map((s) => [...s]);
+    split = new Set();
     picked.clear();
     fishing = false;
   }
   async function act(action, redraw = true) {
     if (busy) return false;
+    clearTimeout(sharing);
     busy = true;
     if (redraw) draw();
     const ok = await api.act(action);
@@ -352,13 +426,15 @@ export function mount(root, api) {
   /* 제한 시간: 차례인 사람의 화면이 알리고, 조용하면 다른 화면이 대신 알린다 */
   const ticking = setInterval(tick, 200);
   async function tick() {
-    if (!clock) { clockBar.hidden = true; return; }
+    if (!clock || game.over) { clockBar.hidden = true; seconds.textContent = ""; return; }
     const rest = clock.left - (performance.now() - clock.at) / 1000, sec = Math.ceil(rest);
     clockBar.hidden = false;
     clockBar.firstChild.style.width = `${Math.max(0, Math.min(1, rest / clock.total)) * 100}%`;
     clockBar.classList.toggle("hurry", rest <= 10);
+    seconds.textContent = `${Math.max(0, Math.min(sec, clock.total))}초`;
+    seconds.classList.toggle("hurry", rest <= 10);
     clockBar.setAttribute("aria-label", `남은 시간 ${Math.max(0, sec)}초`);
-    if (mine() && sec <= 10 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx("tick", 1 - sec / 12); }
+    if (mine() && sec <= 10 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx("tick", 1 - sec / 12); pop(seconds); }
     const key = `${clock.at}`;
     if (room.seat === null || busy || asked === key || rest > (mine() ? 0 : -3)) return;
     asked = key;
@@ -368,61 +444,130 @@ export function mount(root, api) {
     if (game.no === no) api.act({ type: "timeout", no, messy: messy && mine() });
   }
 
+  // 남이 낸 타일을 보여 주는 시간. games/rummikub.py의 bot_delay가 이보다 길다
+  const playTime = (l) => (l.mixed ? 450 : 0) + Math.min(l.tiles.length, 10) * 140 + 400;
+
+  /* 낸 타일이 바닥에 닿을 때마다 딱. 많이 냈으면 마지막에 쿵 */
+  function clatter(news, own) {
+    const nodes = news.tiles.map((t) => table.querySelector(`[data-id="${t}"]`)).filter(Boolean).sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    const power = Math.min(1, news.tiles.length / 7), gap = own ? 90 : Math.min(140, 1400 / nodes.length), first = own ? 0 : (news.mixed ? 450 : 0) + 400;
+    nodes.forEach((n, i) => setTimeout(() => {
+      sfx("place", .4 + power * .5);
+      pop(n, own ? 1.3 : 1.15);
+      if (isJoker(Number(n.dataset.id))) burst(n, { colors: ["#7a4bb5", "#e0a52e", "#fdf7e8"] });
+    }, first + i * gap));
+    const end = first + nodes.length * gap;
+    if (news.tiles.length >= 4 || news.opening) setTimeout(() => {
+      sfx("slam", power);
+      shake(table, .15 + power * .5);
+      buzz(40);
+      table.querySelectorAll(".hot").forEach((x) => wave(x, { size: 1.25, ms: 600 }));
+      if (own && news.opening) { sfx("good"); burst(table, { count: 26, spread: 170 }); }
+    }, end);
+    return end;
+  }
+  // 더미에서 그 사람에게 뒤집힌 타일이 건너간다
+  function drop(n, to) {
+    const a = pile.getBoundingClientRect(), b = to.getBoundingClientRect();
+    for (let i = 0; i < n; i++) {
+      const t = el("i", "tile back flying");
+      t.style.cssText = `left:${b.left + b.width / 2 - 14}px;top:${b.top + b.height / 2 - 19}px`;
+      root.append(t);
+      t.animate([
+        { transform: `translate(${middle(a)[0] - middle(b)[0]}px,${middle(a)[1] - middle(b)[1]}px) scale(1.3)` }, { transform: "scale(.8)" },
+      ], { duration: 440, delay: i * 140, easing: "cubic-bezier(.3,.6,.3,1)", fill: "both" }).finished.catch(() => {}).then(() => { t.remove(); pop(to); });
+    }
+  }
+  // 마지막 타일까지 냈다: 바닥의 타일이 차례로 일어서는 물결
+  function ripple(wait) {
+    if (calm()) return;
+    const all = [...table.querySelectorAll(".tile")], step = Math.min(30, 800 / all.length);
+    setTimeout(() => {
+      sfx("drum", .5);
+      all.forEach((e, i) => e.animate([{ transform: "none" }, { transform: "translateY(-16px) scale(1.15)", filter: "brightness(1.1)" }, { transform: "none" }], { duration: 380, delay: i * step, easing: "ease-in-out" }));
+    }, wait);
+  }
+
   return {
     update(view, nextRoom) {
       const before = game, last = view.last;
       const news = before && last && last.no !== before.no ? last : null;
       const still = before && before.no === view.no && before.over === view.over;
-      const ended = before && !before.over && view.over;
       const chip = (i) => seats.children[i].querySelector(".left").getBoundingClientRect();
-      const starts = new Map(), mineNews = news && news.seat === nextRoom.seat;
-      if (news?.type === "play" && !mineNews) for (const t of news.tiles) starts.set(t, chip(news.seat));
-      const pond = from ?? dock.querySelector(".tools .primary")?.getBoundingClientRect() ?? status.getBoundingClientRect();
-      if (news?.drawn) for (const t of news.drawn) starts.set(t, pond);
-      from = null;
+      const starts = new Map(), own = news && news.seat === nextRoom.seat;
 
       busy = false;
       clock = view.left === null ? null : { left: view.left, at: performance.now(), total: nextRoom.options.clock || 60 };
-      if (still) {  // 누가 드나들었을 뿐이면 맞추던 것을 그대로 둔다
+      if (still) {  // 누가 드나들었거나, 차례인 사람이 타일을 맞춰 보는 중이다
+        const moved = JSON.stringify(view.draft) !== JSON.stringify(before.draft), people = JSON.stringify(nextRoom.players) !== JSON.stringify(room.players);
         game = view;
         room = nextRoom;
-        if (!drag?.on) draw();
+        if (moved && !mine()) {
+          for (const t of (view.draft ?? []).flat()) if (t < 0 && !(before.draft ?? []).flat().includes(t)) starts.set(t, chip(view.turn));
+          sfx("tap");
+          glide(reset, starts, { ms: 340, high: 20 });
+        } else if (people && !drag?.on) draw();
         return 0;
       }
+
+      if (news?.type === "play" && !own) {
+        // 맞춰 보던 뒤집힌 타일이 있으면 그 자리에서, 없으면 그 사람에게서 날아온다
+        const backs = [...table.querySelectorAll(".tile.back")].map((e) => e.getBoundingClientRect());
+        view.table.flat().filter((t) => news.tiles.includes(t)).forEach((t, i) => starts.set(t, backs[i] ?? chip(news.seat)));
+      }
+      const pond = from ?? dock.querySelector(".tools .primary")?.getBoundingClientRect() ?? status.getBoundingClientRect();
+      if (news?.drawn) for (const t of news.drawn) starts.set(t, pond);
+      from = null;
       if (drag?.on) { drag.ghost.remove(); table.classList.remove("open"); }
       drag = null;
       lastTick = 0;
+      dealing = !before && !view.last && !view.over;
       const change = () => {
         game = view;
         room = nextRoom;
-        fresh = new Set(mineNews ? news.drawn ?? [] : []);
+        fresh = new Set(own ? news.drawn ?? [] : []);
         reset();
+        if (!before && mine() && view.draft) draft = view.draft.map((s) => [...s]);
       };
-      if (!before) { change(); draw(); return 0; }
+      const begin = () => { if (learner && clock && mine() && !opened()) { learner = false; api.act({ type: "more" }); } };
+      if (!before) {
+        change();
+        draw();
+        if (dealing && !calm()) {
+          api.turnIn(2000);
+          for (let i = 0; i < 7; i++) setTimeout(() => sfx("place", .1), 1150 + i * 110);
+        }
+        dealing = false;
+        begin();
+        return 0;
+      }
 
-      const time = glide(change, starts, news?.type === "play" ? { ms: 560, gap: 90, high: 40 } : { ms: 480, gap: 140, high: 50 });
       let hold = 0;
       if (news?.type === "play") {
-        const nodes = news.tiles.map((t) => table.querySelector(`[data-id="${t}"]`)).filter(Boolean), power = Math.min(1, news.tiles.length / 7);
-        const land = mineNews ? 0 : 430;
-        nodes.forEach((n, i) => setTimeout(() => {
-          sfx("place", .3 + power * .6);
-          if (mineNews) pop(n, 1.25);
-          if (isJoker(Number(n.dataset.id))) burst(n, { colors: ["#7a4bb5", "#e0a52e", "#fdf7e8"] });
-        }, land + i * 90));
-        if (news.tiles.length >= 4) setTimeout(() => { sfx("slam", power); shake(table, power * .6); buzz(40); }, land + nodes.length * 90);
-        hold = (mineNews ? 0 : time) + nodes.length * (mineNews ? 90 : 0) + 250;
+        const gap = Math.min(140, 1400 / news.tiles.length);
+        glide(change, starts, own ? { show: ".hot" } : { ms: 400, gap, high: 40, after: news.mixed ? 450 : 0, hidden: true, show: ".hot" });
+        const end = clatter(news, own);
+        hold = own ? end + 250 : Math.max(end + 250, playTime(news) + 250);
+        pop(seats.children[news.seat].querySelector(".left"), 1.5);
+        if (view.over) { ripple(end + 150); hold += 1250; }
       } else if (news) {
+        const time = glide(change, starts, { ms: 480, gap: 140, high: 50, hidden: true });
         sfx(news.type === "pass" ? "tap" : "card");
         if (news.late) sfx("bad");
-        if (news.type === "draw" && !mineNews) { pop(seats.children[news.seat].querySelector(".left")); }
-        hold = mineNews ? time + 100 : 250;
-      }
-      if (!view.over && view.turn === nextRoom.seat && before.turn !== view.turn) setTimeout(() => { sfx("turn"); buzz(20); }, hold);
-      return Math.min(hold + (ended ? 900 : 0), 2200);
+        const left = seats.children[news.seat].querySelector(".left");
+        if (!own && news.n && !calm()) drop(news.n, left);
+        else pop(left);
+        // 조커를 뽑은 기쁨은 내 화면에서만, 소리 없이
+        const joker = own && news.drawn?.find(isJoker), node = joker && dock.querySelector(`[data-id="${joker}"]`);
+        if (node) setTimeout(() => { wave(node, { color: "#b98af0", size: 2.4 }); burst(node, { colors: ["#7a4bb5", "#e0a52e", "#fdf7e8"] }); }, time);
+        hold = Math.max(600, 340 + 140 * (news.n ?? 1)) + 100;  // 누구의 화면에서나, 무엇을 뽑았든 같다
+      } else glide(change);
+      begin();
+      return Math.min(hold, 3600);
     },
     destroy() {
       clearInterval(ticking);
+      clearTimeout(sharing);
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerup", onUp);
       removeEventListener("pointercancel", onUp);

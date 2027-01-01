@@ -17,7 +17,7 @@ def worth(hand):
 class Game(BaseGame):
     """차례마다 손의 타일을 바닥에 내거나(play) 한 개를 뽑는다(draw).
 
-    바닥을 맞춰 보는 동안은 그 사람의 화면에만 있고, 서버에는 다 맞춘 바닥이 한 번에 온다.
+    맞춰 보는 중의 바닥은 draft로 모두에게 보이지만, 아직 내지 않은 타일은 남에게 뒷면으로만 간다.
     """
 
     title = "무지개 타일"
@@ -30,6 +30,10 @@ class Game(BaseGame):
         "id": "clock", "label": "한 차례 제한 시간", "type": "choice", "default": 60,
         "choices": [{"value": 60, "label": "1분"}, {"value": 120, "label": "2분"}, {"value": 0, "label": "없음"}],
     }]
+
+    # 나중에 생긴 값이라, 그전에 맡겨 둔 판을 위해 여기에 기본값을 둔다
+    draft = None  # 차례인 사람이 맞춰 보고 있는 바닥
+    eased = ()  # 설명을 들으며 시간을 더 받은 자리들
 
     def setup(self):
         self.pool = list(range(TILES))
@@ -64,12 +68,16 @@ class Game(BaseGame):
 
     def act(self, seat, action):
         kind = action.get("type")
-        if kind not in ("play", "draw", "timeout"):
+        if kind not in ("play", "draw", "timeout", "arrange", "more"):
             raise Illegal("알 수 없는 행동이에요.")
         if self.over:
             raise Illegal("이미 끝난 판이에요.")
         if kind == "timeout":
             self.timeout(seat, action)
+            return
+        if kind in ("arrange", "more"):  # 차례가 막 끝난 뒤에 늦게 온 것은 조용히 버린다
+            if seat == self.turn:
+                self.arrange(seat, action.get("table")) if kind == "arrange" else self.ease(seat)
             return
         if seat != self.turn:
             raise Illegal("아직 내 차례가 아니에요.")
@@ -78,8 +86,29 @@ class Game(BaseGame):
         else:
             self.play(seat, action.get("table"))
 
-    def check(self, seat, table):
-        """table을 이번 차례의 결과로 낼 수 있으면 (정리한 바닥, 새로 낸 타일)."""
+    def ease(self, seat):
+        """설명을 처음 듣는 사람의 첫 차례에는 1분을 더 준다."""
+        if seat not in self.eased and not self.opened[seat]:
+            self.eased = (*self.eased, seat)
+            self.since += 60
+
+    def arrange(self, seat, table):
+        sets, _ = self.read(seat, table)
+        sets = [s for s in sets if s]
+        self.draft = None if sets == self.table else sets
+
+    def shown_draft(self, seat):
+        if self.draft is None or seat == self.turn:
+            return self.draft
+        down, hidden, sets = {t for s in self.table for t in s}, 0, []
+        for s in self.draft:
+            fresh = len([t for t in s if t not in down])
+            sets.append([t for t in s if t in down] + [-hidden - i - 1 for i in range(fresh)])
+            hidden += fresh
+        return sets
+
+    def read(self, seat, table):
+        """화면에서 온 바닥을 읽는다. (묶음들, 내 손에서 나온 타일)"""
         try:
             sets = [list(s) for s in table]
             flat = [t for s in sets for t in s]
@@ -93,6 +122,11 @@ class Game(BaseGame):
         played = after - before
         if len(after) != len(flat) or before - after or not played <= set(self.hands[seat]):
             raise Illegal("바닥의 타일은 모두 바닥에 남아 있어야 해요.")
+        return sets, played
+
+    def check(self, seat, table):
+        """table을 이번 차례의 결과로 낼 수 있으면 (정리한 바닥, 새로 낸 타일)."""
+        sets, played = self.read(seat, table)
         if not played:
             raise Illegal("내 타일을 하나 이상 내야 해요.")
         arranged = [arrange(s) for s in sets]
@@ -141,6 +175,7 @@ class Game(BaseGame):
 
     def note(self, kind, seat, **more):
         self.count += 1
+        self.draft = None
         self.last = {"no": self.count, "type": kind, "seat": seat, **more}
 
     def next(self):
@@ -162,7 +197,10 @@ class Game(BaseGame):
     def bot_delay(self):
         if not self.last:
             return 2.6
-        return 2.4 if self.last["type"] == "play" else 1.7
+        if self.last["type"] != "play":
+            return 1.9
+        # game.js의 playTime보다 1.1초 길게
+        return 1.95 + 0.14 * min(len(self.last["tiles"]), 10) + (0.45 if self.last["mixed"] else 0)
 
     def view(self, seat):
         last = self.last and dict(self.last)
@@ -173,6 +211,7 @@ class Game(BaseGame):
         return {
             "hand": self.hands[seat] if seat is not None else [],
             "table": self.table,
+            "draft": self.shown_draft(seat),
             "counts": [len(h) for h in self.hands],
             "opened": self.opened,
             "pool": len(self.pool),

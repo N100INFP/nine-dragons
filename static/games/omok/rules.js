@@ -38,3 +38,20 @@ export function doubleThree(cells, i, me) {
   return n >= 2 && !makesFive(cells, i, me);
 }
 export const read = (board) => Uint8Array.from(board, (c) => (c === "." ? 0 : +c + 1));
+/** i의 돌로 생긴 노림(열린 3, 4). 가장 큰 것의 {n: 3 | 4, stones, five: 다섯이 되는 빈 칸들} 또는 null */
+export function threat(cells, i) {
+  const me = cells[i];
+  let best = null;
+  for (let k = 0; k < 4; k++) {
+    const step = (d) => i + d * (DX[k] + DY[k] * N);
+    const five = new Set(), stones = new Set();
+    for (let s = -4; s <= 0; s++) {
+      const w = [0, 1, 2, 3, 4].map((d) => s + d), v = w.map((d) => peek(cells, i, k, d));
+      if (v.filter((c) => c === me).length !== 4 || !v.includes(0)) continue;
+      w.forEach((d, j) => (v[j] ? stones : five).add(step(d)));
+    }
+    if (five.size) return { n: 4, stones: [...stones], five: [...five] };
+    if (!best && openThree(cells, i, k, me)) best = { n: 3, stones: [-3, -2, -1, 0, 1, 2, 3].filter((d) => peek(cells, i, k, d) === me).map(step), five: [] };
+  }
+  return best;
+}
