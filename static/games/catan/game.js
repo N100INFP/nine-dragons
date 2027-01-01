@@ -67,6 +67,7 @@ export const rules = `
   <li><b>7이 나오면:</b> 카드가 8장 이상인 사람은 절반을 버리고, 굴린 사람이 도깨비를 옮겨 한 장을 가져와요. 도깨비가 있는 칸은 재료가 안 나와요.</li>
   <li><b>두루마리:</b> ${costText(COST.scroll)}. 산 다음 차례부터 한 차례에 하나씩 써요.</li>
   <li><b>보너스:</b> 이어진 길 5개부터 가장 긴 사람 2점, 장승 3개부터 가장 많은 사람 2점.</li>
+  <li><b>맵 넓이:</b> 대기실에서 골라요. 본섬이 네 명까지는 19, 24, 30칸, 다섯 명부터는 30, 37, 44칸이에요. 자리가 답답하면 넓게 해 보세요.</li>
   <li><b>5~6명:</b> 섬이 넓어지고, 차례가 끝나면 세 자리 건너 사람도 은행 거래와 짓기를 해요.</li>
 </ul>
 <h3>뱃길 확장 (목표 14점)</h3>
@@ -308,6 +309,13 @@ export function mount(root, api) {
       status.append(dice);
     }
     status.append(line);
+    // 좁은 화면에서 칸이 작아지면 지도를 키워 밀어 가며 볼 수 있다
+    if (stage.clientWidth * 86 < 46 * svg.viewBox.baseVal.width) {
+      status.append(button(stage.classList.contains("big") ? "지도 한눈에" : "지도 크게", "plain small", () => {
+        if (stage.classList.toggle("big")) stage.scrollTo((stage.scrollWidth - stage.clientWidth) / 2, (stage.scrollHeight - stage.clientHeight) / 2);
+        render();
+      }));
+    }
     if (v.options.town && !v.over) {
       const guardPower = v.seats.reduce((n, p) => n + p.power, 0);
       status.append(el("p", "raid", icon("raid"), `도적떼까지 ${7 - v.raid}번 · 도적 ${v.raiders} : 장수 ${guardPower}`));
@@ -443,6 +451,7 @@ export function mount(root, api) {
         const r = o.replies[s], line = el("div", "reply", el("b", "", p.name));
         if (!r) line.append(el("span", "soft", "생각 중"));
         else if (r.answer === "no") line.append(el("span", "soft", "싫대요"));
+        else if (r.answer === "none") line.append(el("span", "soft", "없대요"));
         else {
           const seen = r.answer === "yes" ? { give: o.give, get: o.get } : { give: r.get, get: r.give };
           line.append(r.answer === "yes" ? el("span", "", "좋대요") : el("span", "", "이렇게 하재요: ", bundle(seen.give), " 주고 ", bundle(seen.get), " 받기"));
@@ -455,11 +464,13 @@ export function mount(root, api) {
       box.append(el("p", "", el("b", "", `${nameOf(v.actor)}님의 제안`)), el("p", "", "받을 것 ", bundle(o.give), " · 줄 것 ", bundle(o.get)));
       const r = o.replies[room.seat]?.answer;
       const has = Object.entries(o.get).every(([k, n]) => me.hand[k] >= n);
-      const yes = button(r === "yes" ? "좋다고 했어요" : has ? "좋아요" : "카드가 모자라요", "primary small", () => api.act({ type: "reply", id: o.id, answer: "yes" }));
+      const yes = button(r === "yes" ? "좋다고 했어요" : "좋아요", "primary small", () => api.act({ type: "reply", id: o.id, answer: "yes" }));
       const no = button(r === "no" ? "싫다고 했어요" : "싫어요", "plain small", () => api.act({ type: "reply", id: o.id, answer: "no" }));
+      const none = button(r === "none" ? "없다고 했어요" : "없어요", "plain small", () => api.act({ type: "reply", id: o.id, answer: "none" }));
+      none.disabled = r === "none";
       yes.disabled = !has || r === "yes";
       no.disabled = r === "no";
-      box.append(el("div", "row", yes, no, button(r === "counter" ? "다시 제안하기" : "다르게 제안", "plain small", () => {
+      box.append(el("div", "row", yes, no, none, button(r === "counter" ? "다시 제안하기" : "다르게 제안", "plain small", () => {
         open = { counter: o.id };
         picks = Object.fromEntries(Object.entries(o.get).map(([k, n]) => [k, Math.min(n, me.hand[k])]));
         wants = { ...o.give };
@@ -623,6 +634,12 @@ export function mount(root, api) {
   /* 바뀐 것을 움직임으로 보이기 */
   const center = (e) => { const b = e?.getBoundingClientRect(); return b && [b.left + b.width / 2, b.top + b.height / 2]; };
   const onScreen = ([x, y]) => { const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()); return [p.x, p.y]; };
+  // 키운 지도에서 남이 지은 곳이 밖에 있으면 데려온다
+  const lookAt = (at) => {
+    if (!stage.classList.contains("big")) return;
+    const [x, y] = onScreen(at), b = stage.getBoundingClientRect();
+    if (x < b.left + 30 || x > b.right - 30 || y < b.top + 30 || y > b.bottom - 30) stage.scrollBy(x - b.left - b.width / 2, y - b.top - b.height / 2);
+  };
   const seatAt = (s) => center(people.children[s]);
   // 내 것은 손패로, 남의 것은 그 사람 칸으로
   const purse = (s, k) => {
@@ -687,6 +704,7 @@ export function mount(root, api) {
     // 남이 지은 것은 그 사람 칸에서 지도로 날아온다. 누가 어디에 지었는지 눈이 따라가게.
     const arrive = (g, seat, [x, y], size, loud) => {
       const late = seat === room.seat ? 0 : 430;
+      if (late && v.actor !== room.seat) lookAt([x, y]);
       if (late) fx.toss(SEATS[seat], seatAt(seat), onScreen([x, y]), late);
       drop(g, late);
       ring(x, y, size, late, SEATS[seat]);

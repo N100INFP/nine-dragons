@@ -120,13 +120,13 @@ def test_whole_games(players, sea, town):
         assert g.over and g.score(g.winners[0]) >= g.goal
 
 
-@pytest.mark.parametrize("wide", [False, True])
+@pytest.mark.parametrize("size", [19, 24, 30, 37, 44])
 @pytest.mark.parametrize("sea", [False, True])
-def test_board(wide, sea):
-    for seed in range(30):
-        b = Board(random.Random(seed), wide, sea)
+def test_board(size, sea):
+    for seed in range(40):
+        b = Board(random.Random(seed), size, sea)
         main = [t for t in b.tiles if t["zone"] == "M"]
-        assert len(main) == (30 if wide else 19)
+        assert len(main) == size
         assert all((t["num"] is None) == (t["kind"] in ("mud", "sea")) for t in b.tiles)
         for i, t in enumerate(b.tiles):
             if t["num"] in (6, 8):
@@ -135,7 +135,24 @@ def test_board(wide, sea):
             for j in b._around(i):
                 assert "." in (t["zone"], b.tiles[j]["zone"]) or t["zone"] == b.tiles[j]["zone"]
         ends = [v for h in b.harbors for v in b.edges[h["e"]]]
-        assert len(b.harbors) == (11 if wide else 9) and len(set(ends)) == len(ends)
+        assert len(b.harbors) == {19: 9, 24: 10, 30: 11, 37: 12, 44: 13}[size] and len(set(ends)) == len(ends)
+
+
+@pytest.mark.parametrize("players,lands", [(2, [19, 24, 30]), (4, [19, 24, 30]), (5, [30, 37, 44]), (6, [30, 37, 44])])
+def test_map_size(players, lands):
+    for size, land in enumerate(lands):
+        g = Game(players, {"size": size, "sea": size == 2, "town": size == 1}, seed=size)
+        assert sum(t["zone"] == "M" for t in g.board.tiles) == land
+        # 넓은 맵에서도 판이 끝까지 간다
+        rng = random.Random(size)
+        place(g)
+        for _ in range(250):
+            if g.over:
+                break
+            s, m = bot(g, rng)
+            act(g, s, m) if m else g.auto(s)
+        check(g)
+    assert Game(players).board.tiles and len([t for t in Game(players).board.tiles if t["zone"] == "M"]) == lands[0]
 
 
 def test_setup_order_and_start():
@@ -217,6 +234,8 @@ def test_trade_and_counter():
     o = g.offer["id"]
     assert act(g, c, {"type": "reply", "id": o, "answer": "yes"})  # 흙이 없다
     assert act(g, c, {"type": "reply", "id": o, "answer": "counter", "give": {"stone": 1}, "get": {"rice": 2}}) is None
+    assert act(g, b, {"type": "reply", "id": o, "answer": "none"}) is None
+    assert act(g, g.actor, {"type": "deal", "id": o, "target": b, "seen": None})  # 없다는 사람과는 바꿀 수 없다
     assert act(g, b, {"type": "reply", "id": o, "answer": "yes"}) is None
     # 화면에서 본 조건과 다르면 성사되지 않는다
     assert act(g, a, {"type": "deal", "id": o, "target": c, "seen": {"give": {"rice": 1}, "get": {"clay": 1}}})

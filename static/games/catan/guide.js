@@ -204,8 +204,8 @@ export const tips = [
   { id: "peekPlans", do: true, at: panel, when: (c) => asked(c, "peek"), text: "상대의 계책이 나에게만 보여요. 하나를 골라 내 것으로 만드세요." },
 
   /* 거래 */
-  { id: "offered", do: true, at: ".offer", when: (c) => c.seat !== null && c.view.offer && c.view.actor !== c.seat && !c.view.offer.replies[c.seat], text: "바꾸자는 제안이 왔어요. 내게 필요하면 '좋아요', 조건을 바꾸고 싶으면 '다르게 제안'을 누르세요. 답해도 상대가 정해야 바뀌어요." },
-  { id: "replied", do: true, at: ".offer", when: (c) => now(c) && Object.values(c.view.offer?.replies ?? {}).some((r) => r.answer !== "no"), text: "답이 왔어요! 마음에 드는 사람의 '바꾸기'를 눌러야 카드가 오가요." },
+  { id: "offered", do: true, at: ".offer", when: (c) => c.seat !== null && c.view.offer && c.view.actor !== c.seat && !c.view.offer.replies[c.seat], text: "바꾸자는 제안이 왔어요. 내게 필요하면 '좋아요', 달라는 카드가 없으면 '없어요', 조건을 바꾸고 싶으면 '다르게 제안'을 누르세요. 답해도 상대가 정해야 바뀌어요." },
+  { id: "replied", do: true, at: ".offer", when: (c) => now(c) && Object.values(c.view.offer?.replies ?? {}).some((r) => !["no", "none"].includes(r.answer)), text: "답이 왔어요! 마음에 드는 사람의 '바꾸기'를 눌러야 카드가 오가요." },
   { id: "asking", at: ".offer", when: (c) => now(c) && c.find(".offer"), text: "모두에게 물었어요. 답을 기다리는 동안 다른 일을 해도 되고, 제안은 언제든 거둘 수 있어요." },
   { id: "countering", do: true, at: panel, when: (c) => c.view.offer && c.view.actor !== c.seat && c.find(".counter"), text: "조건을 내 마음대로 고치는 곳이에요. 줄 것과 받을 것을 맞추고 '다르게 제안하기'를 누르세요." },
   { id: "trading", do: true, at: panel, when: (c) => now(c) && c.find('.act.on[data-w="trade"]') && !c.view.partner, text: (c) => `위에서 줄 것, 아래에서 받을 것을 고르세요. 가족에게는 '모두에게 묻기', 은행에는 정해진 장수를 한 종류로 내면 돼요.${town(c) ? " 물품도 바꿀 수 있어요." : ""}` },
@@ -358,7 +358,7 @@ export function news(before, view, { seat, room, name: called, who }) {
   if (view.offer && view.offer.id !== before.offer?.id) add(view.actor, `${who(view.actor)} 바꾸자고 해요: ${words(view.offer.give)} → ${words(view.offer.get)}`, ".offer");
   else if (view.offer && view.actor === seat) {
     for (const [s, r] of Object.entries(view.offer.replies)) {
-      if (before.offer.replies[s]?.answer !== r.answer) add(+s, `${who(+s)} ${{ yes: "좋대요", no: "싫대요", counter: "다르게 하재요" }[r.answer]}`, ".offer");
+      if (before.offer.replies[s]?.answer !== r.answer) add(+s, `${who(+s)} ${{ yes: "좋대요", no: "싫대요", none: "없대요", counter: "다르게 하재요" }[r.answer]}`, ".offer");
     }
   }
   return out;

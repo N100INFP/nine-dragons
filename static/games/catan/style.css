@@ -23,6 +23,8 @@
 
 .game-catan .map { background: #1f5c78; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
 .game-catan .map svg { display: block; width: 100%; max-height: 78dvh; user-select: none; -webkit-user-select: none; }
+.game-catan .map.big { overflow: auto; justify-content: flex-start; align-items: flex-start; max-height: 62dvh; }
+.game-catan .map.big svg { flex: none; width: 190%; max-height: none; }
 .game-catan .map text { text-anchor: middle; font-weight: 800; }
 .game-catan .map .ratio { fill: #3b2a18; }
 .game-catan .picking { cursor: pointer; }

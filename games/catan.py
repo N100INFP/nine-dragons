@@ -64,27 +64,68 @@ RAID_STEPS = 7
 CORNERS = ((0, -2), (1, -1), (1, 1), (0, 2), (-1, 1), (-1, -1))
 NEAR = ((2, 0), (1, 3), (-1, 3), (-2, 0), (-1, -3), (1, -3))
 
-# M은 본섬(늘 19칸, 넓은 섬은 30칸), 다른 글자는 바깥 섬, 점은 바다. 홀수 줄은 반 칸 오른쪽으로 밀린다.
+# 본섬의 땅 수: 맵 넓이 선택(원작대로, 넓게, 아주 넓게)에 따라. 원작은 네 명까지 19칸, 다섯 명부터 30칸.
+SIZES = {False: (19, 24, 30), True: (30, 37, 44)}
+
+# 열쇠는 (본섬의 땅 수, 뱃길). M은 본섬, 다른 글자는 바깥 섬, 점은 바다. 홀수 줄은 반 칸 오른쪽으로 밀린다.
 # 판마다 하나를 골라 좌우, 위아래로 뒤집어 쓴다.
 MAPS = {
-    (False, False): [
+    (19, False): [
         ["MMMM", "MMMM", ".MMMM", ".MMMM", "..MMM"],
         ["..MM", ".MMM", ".MMMM", "MMMM", ".MMMM", "..MM"],
     ],
-    (True, False): [
+    (30, False): [
         ["..MMMM", ".MMMMM", ".MMMMMM", "MMMMMM", ".MMMMM", "..MMMM"],
         ["MMMM", "MMMMM", ".MMMMM", ".MMMMM", "..MMMMM", "..MMMM", "...MM"],
     ],
-    (False, True): [
+    (19, True): [
         ["AAA.BBB", "A.....B", "...MM..", "..MMM..", "..MMMM.", ".MMMM..", "..MMMM.", "..MM...", "C.....D", "CC...DD"],
         ["AAA.BBB", ".....BB", ".MMMM..", ".MMMM..", "..MMMM.", "..MMMM.", "...MMM.", "CC.....", "C...DDD"],
     ],
-    (True, True): [
+    (30, True): [
         ["AAA..BBB", "A.....BB", "..MMMM..", ".MMMMM..", ".MMMMMM.", "MMMMMM..", ".MMMMM..", "..MMMM..",
          "CC.....D", "CCC..DDD"],
         ["AAA..BBB", ".....BBB", ".MMMM...", ".MMMMM..", "..MMMMM.", "..MMMMM.", "...MMMMM", "...MMMM.",
          "....MM..", "CCC...DD", "CC....DD"],
     ],
+    (24, False): [
+        ["..MMM", ".MMMM", ".MMMMM", "MMMMM", ".MMMM", "..MMM"],
+        ["MMMM", "MMMMM", ".MMMMM", ".MMMM", "..MMM", "...MMM"],
+    ],
+    (37, False): [
+        ["..MMMM", ".MMMMM", ".MMMMMM", "MMMMMMM", ".MMMMMM", ".MMMMM", "..MMMM"],
+        ["MMMM", "MMMMM", ".MMMMM", ".MMMMMM", "..MMMMM", "..MMMMM", "...MMMM", "...MMM"],
+    ],
+    (44, False): [
+        ["..MMMM", ".MMMMM", ".MMMMMM", "MMMMMMM", ".MMMMMMM", ".MMMMMM", "..MMMMM", "..MMMM"],
+        ["MMMMM", "MMMMMM", ".MMMMMM", ".MMMMMM", "..MMMMMM", "..MMMMM", "...MMMMM", "...MMMMM"],
+    ],
+    (24, True): [
+        ["AAA.BBB", "A.....B", "...MMM.", "..MMMM.", "..MMMMM", ".MMMMM.", "..MMMM.", "..MMM..", "C.....D", "CC...DD"],
+        ["AAA.BBB", ".....BB", ".MMMM..", "MMMMM..", ".MMMMM.", ".MMMM..", "...MMM.", "...MMM.", "CC.....", "C...DDD"],
+    ],
+    (37, True): [
+        ["AAA..BBB", "A.....BB", "..MMMM..", ".MMMMM..", ".MMMMMM.", "MMMMMMM.", ".MMMMMM.", ".MMMMM..", "..MMMM..",
+         "C......D", "CCC..DDD"],
+        ["AAA..BBB", ".....BBB", ".MMMM...", ".MMMMM..", "..MMMMM.", ".MMMMMM.", "..MMMMM.", "..MMMMM.", "...MMMM.",
+         "...MMM..", "CCC....D", "CC...DDD"],
+    ],
+    (44, True): [
+        ["AAA..BBB.", "A......BB", "...MMMM..", "..MMMMM..", "..MMMMMM.", ".MMMMMMM.", ".MMMMMMM.", ".MMMMMM..",
+         "..MMMMM..", "..MMMM...", "CC.....D.", "CCC...DDD"],
+        ["AAA...BBB", "......BBB", ".MMMMM...", ".MMMMMM..", "..MMMMMM.", "..MMMMMM.", "..MMMMMM.", "..MMMMM..",
+         "...MMMMM.", "...MMMMM.", "CCC......", "CC...DDDD"],
+    ],
+}
+# 본섬의 땅, 가운데 숫자(2와 12를 뺀 나머지)의 개수, 2와 12의 개수, 항구
+LAND = {
+    19: ({"bamboo": 4, "cotton": 4, "rice": 4, "clay": 3, "stone": 3, "mud": 1}, (2, ()), 1, ["any"] * 4),
+    24: ({"bamboo": 5, "cotton": 5, "rice": 5, "clay": 4, "stone": 4, "mud": 1}, (2, (4, 5, 6, 9, 10)), 1, ["any"] * 5),
+    30: ({"bamboo": 6, "cotton": 6, "rice": 6, "clay": 5, "stone": 5, "mud": 2}, (3, ()), 2, ["any"] * 5 + ["cotton"]),
+    37: ({"bamboo": 7, "cotton": 7, "rice": 7, "clay": 7, "stone": 7, "mud": 2}, (3, (3, 4, 5, 6, 8, 9, 10)), 2,
+         ["any"] * 6 + ["cotton"]),
+    44: ({"bamboo": 9, "cotton": 8, "rice": 8, "clay": 8, "stone": 8, "mud": 3}, (4, (4, 5, 9, 10, 11)), 2,
+         ["any"] * 7 + ["rice"]),
 }
 
 
@@ -98,58 +139,64 @@ class Board:
     def __deepcopy__(self, memo):
         return self
 
-    def __init__(self, rng, wide, sea):
+    def __init__(self, rng, size, sea):
         self.sea = sea
         fx, fy = rng.choice((1, -1)), rng.choice((1, -1))
         cells = {
             (fx * (2 * x + y % 2), fy * 3 * y): ch
-            for y, row in enumerate(rng.choice(MAPS[wide, sea])) for x, ch in enumerate(row) if ch != "." or sea
+            for y, row in enumerate(rng.choice(MAPS[size, sea])) for x, ch in enumerate(row) if ch != "." or sea
         }
         self.tiles = [{"x": x, "y": y, "zone": ch} for (x, y), ch in cells.items()]
         self.at = {(t["x"], t["y"]): i for i, t in enumerate(self.tiles)}
-        self._terrain(rng, wide)
+        self._terrain(rng, size)
         self._graph()
-        self.harbors = self._harbors(rng, wide)
+        self.harbors = self._harbors(rng, size)
 
     def _around(self, i):
         t = self.tiles[i]
         return [self.at[p] for dx, dy in NEAR if (p := (t["x"] + dx, t["y"] + dy)) in self.at]
 
-    def _terrain(self, rng, wide):
+    def _terrain(self, rng, size):
         main = [i for i, t in enumerate(self.tiles) if t["zone"] == "M"]
         outer = [i for i, t in enumerate(self.tiles) if t["zone"] not in "M."]
-        if wide:
-            kinds = spread({"bamboo": 6, "cotton": 6, "rice": 6, "clay": 5, "stone": 5, "mud": 2})
-            nums = [2, 2, 12, 12] + [n for n in (3, 4, 5, 6, 8, 9, 10, 11) for _ in range(3)]
+        land, (each, more), ends, _ = LAND[size]
+        kinds = spread(land)
+        nums = [2, 12] * ends + [n for n in (3, 4, 5, 6, 8, 9, 10, 11) for _ in range(each)] + list(more)
+        if size >= 30:
             far = spread({"gold": 3, "bamboo": 3, "clay": 3, "cotton": 3, "rice": 3, "stone": 3})
             far_nums = [2, 12, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11]
         else:
-            kinds = spread({"bamboo": 4, "cotton": 4, "rice": 4, "clay": 3, "stone": 3, "mud": 1})
-            nums = [2, 12] + [n for n in (3, 4, 5, 6, 8, 9, 10, 11) for _ in range(2)]
             far = spread({"gold": 2, "bamboo": 2, "clay": 3, "cotton": 2, "rice": 2, "stone": 3})
             far_nums = [2, 12, 3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11]
         rng.shuffle(kinds)
         rng.shuffle(far)
-        for i, t in enumerate(self.tiles):
+        for t in self.tiles:
             t["num"] = None
             t["kind"] = "sea"
-        for i, k in zip(main, kinds):
+        for i, k in [*zip(main, kinds), *zip(outer, far)]:
             self.tiles[i]["kind"] = k
-        for i, k in zip(outer, far):
-            self.tiles[i]["kind"] = k
-        # 많이 나오는 6과 8은 서로 붙지 않고, 보물섬에도 놓이지 않게 한다.
-        for _ in range(5000):
-            rng.shuffle(nums)
-            rng.shuffle(far_nums)
-            for i, n in zip([i for i in main if self.tiles[i]["kind"] != "mud"], nums):
-                self.tiles[i]["num"] = n
-            for i, n in zip(outer, far_nums):
-                self.tiles[i]["num"] = n
-            hot = [i for i, t in enumerate(self.tiles) if t["num"] in (6, 8)]
-            if all(self.tiles[i]["kind"] != "gold" for i in hot) and not any(
-                self.tiles[j]["num"] in (6, 8) for i in hot for j in self._around(i)
-            ):
+        # 많이 나오는 6과 8은 서로 붙지 않고, 보물섬에도 놓이지 않게 먼저 자리를 잡는다.
+        fields = ([i for i in main if self.tiles[i]["kind"] != "mud"], nums), (outer, far_nums)
+        for spots, pool in fields:
+            rng.shuffle(pool)
+            del pool[len(spots):]
+        while True:
+            hot = set()
+            for spots, pool in fields:
+                free = [i for i in spots if self.tiles[i]["kind"] != "gold"]
+                rng.shuffle(free)
+                want = len(hot) + sum(n in (6, 8) for n in pool)
+                for i in free:
+                    if len(hot) < want and not hot.intersection(self._around(i)):
+                        hot.add(i)
+                if len(hot) < want:
+                    break
+            else:
                 break
+        for spots, pool in fields:
+            big, rest = [n for n in pool if n in (6, 8)], [n for n in pool if n not in (6, 8)]
+            for i in spots:
+                self.tiles[i]["num"] = (big if i in hot else rest).pop()
 
     def _graph(self):
         self.verts, self.vat = [], {}
@@ -187,7 +234,7 @@ class Board:
             next((self.tiles[i]["zone"] for i in ts if self.tiles[i]["zone"] != "."), None) for ts in self.vtiles
         ]
 
-    def _harbors(self, rng, wide):
+    def _harbors(self, rng, size):
         """본섬 바닷가를 한 바퀴 돌며 고르게 항구를 놓는다."""
         coast = {
             e for e, ts in enumerate(self.etiles)
@@ -202,7 +249,7 @@ class Board:
                 break
             ring.append(e)
             v = sum(self.edges[e]) - v
-        kinds = list(RES) + (["any"] * 5 + ["cotton"] if wide else ["any"] * 4)
+        kinds = list(RES) + LAND[size][3]
         rng.shuffle(kinds)
         start = rng.randrange(len(ring))
         return [
@@ -223,6 +270,8 @@ class Game(BaseGame):
     options = [
         {"id": "sea", "label": "뱃길 확장 (배와 바깥 섬)", "type": "bool", "default": False},
         {"id": "town", "label": "고을과 장수 확장 (발전과 도적떼)", "type": "bool", "default": False},
+        {"id": "size", "label": "맵 넓이", "type": "choice", "default": 0, "choices": [
+            {"value": 0, "label": "원작대로"}, {"value": 1, "label": "넓게"}, {"value": 2, "label": "아주 넓게"}]},
         {"id": "goal", "label": "목표 점수", "type": "choice", "default": 0,
          "choices": [{"value": 0, "label": "원작대로"}] + [{"value": n, "label": f"{n}점"} for n in range(7, 19)]},
     ]
@@ -232,7 +281,7 @@ class Game(BaseGame):
         self.sea, self.town = self.options["sea"], self.options["town"]
         self.goal = self.options["goal"] or (16 if self.sea and self.town else 14 if self.sea else 13 if self.town else 10)
         self.wide = players > 4
-        self.board = Board(self.rng, self.wide, self.sea)
+        self.board = Board(self.rng, SIZES[self.wide][self.options.get("size", 0)], self.sea)
         self.bank = {r: 24 if self.wide else 19 for r in RES}
         self.bank.update({g: (18 if self.wide else 12) if self.town else 0 for g in GOODS})
         self.hand = [dict.fromkeys(RES + GOODS, 0) for _ in range(players)]
@@ -996,8 +1045,8 @@ class Game(BaseGame):
             if not self.has(seat, o["get"]):
                 raise Illegal("줄 카드가 모자라요.")
             o["replies"][seat] = {"answer": "yes"}
-        elif answer == "no":
-            o["replies"][seat] = {"answer": "no"}
+        elif answer in ("no", "none"):  # none은 "그 카드가 없어요". 참말인지는 따지지 않는다
+            o["replies"][seat] = {"answer": answer}
         elif answer == "counter":
             give, get = self._terms(seat, data)
             o["replies"][seat] = {"answer": "counter", "give": give, "get": get}
@@ -1009,7 +1058,7 @@ class Game(BaseGame):
         o = self._offer(data)
         target = self._other(seat, data)
         r = o["replies"].get(target, {"answer": "no"})
-        if r["answer"] == "no":
+        if r["answer"] in ("no", "none"):
             raise Illegal("그 사람은 아직 받아들이지 않았어요.")
         give, get = (r["get"], r["give"]) if r["answer"] == "counter" else (o["give"], o["get"])
         if data.get("seen") != {"give": give, "get": get}:

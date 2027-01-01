@@ -440,7 +440,9 @@ class Bot:
         if self.seat in o["replies"]:
             return None
         say = {"type": "reply", "id": o["id"], "answer": "no"}
-        if any(self.hand[k] < n for k, n in o["get"].items()) or self.danger(g.actor):
+        if any(self.hand[k] < n for k, n in o["get"].items()):
+            return {**say, "answer": "none"}
+        if self.danger(g.actor):
             return say
         if self.level == 1:
             ok = self.rng.random() < 0.6
@@ -454,7 +456,7 @@ class Bot:
         g, o = self.g, self.g.offer
         deals = []
         for s, r in o["replies"].items():
-            if r["answer"] == "no" or self.danger(s):
+            if r["answer"] in ("no", "none") or self.danger(s):
                 continue
             give, get = (r["get"], r["give"]) if r["answer"] == "counter" else (o["give"], o["get"])
             if any(self.hand[k] < n for k, n in give.items()) or any(g.hand[s][k] < n for k, n in get.items()):
