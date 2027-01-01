@@ -80,6 +80,8 @@ class Game(StoneGame):
     ]
     kept = StoneGame.kept + ("ko", "caps", "passes")
 
+    actor = None  # 계가에서 마지막으로 죽은 돌을 고치거나 이어 두자고 한 자리
+
     def setup(self):
         self.begin(self.options.get("size", 9))
         stones = stars(self.size, self.options.get("handicap", 0)) if self.options.get("handicap") else []
@@ -158,6 +160,7 @@ class Game(StoneGame):
                 raise Illegal("돌을 눌러 주세요.")
             self.dead ^= group(self.board, self.size, i)[0]
             self.agreed = [False, False]
+            self.actor = seat
         elif kind == "agree":
             # 상대가 방금 고친 내용을 못 보고 동의하는 일을 막는다
             if action.get("dead") != sorted(self.dead):
@@ -169,6 +172,7 @@ class Game(StoneGame):
         elif kind == "resume":
             self.scoring = False
             self.passes = 0
+            self.actor = seat
             self.dead = frozenset()
         else:
             super().other(seat, kind, action)
@@ -180,7 +184,7 @@ class Game(StoneGame):
 
     def bot_delay(self):
         before = dict(zip(self.kept, self.history[-1][1])) if self.history else {}
-        return 1.8 if before.get("caps", self.caps) != self.caps else super().bot_delay()
+        return 2.2 if before.get("caps", self.caps) != self.caps else super().bot_delay()
 
     def score(self):
         """색별 집, 사석(잡은 돌 + 죽은 돌), 합계."""
@@ -198,6 +202,6 @@ class Game(StoneGame):
         return {
             **super().view(seat),
             "ko": self.ko, "caps": list(self.caps), "passes": self.passes, "komi": self.komi,
-            "handicap": self.handicap, "scoring": self.scoring, "dead": sorted(self.dead),
+            "handicap": self.handicap, "scoring": self.scoring, "actor": self.actor, "dead": sorted(self.dead),
             "agreed": self.agreed, "score": self.score() if self.scoring else None,
         }

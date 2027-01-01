@@ -50,6 +50,28 @@
 }
 
 :is(.game-baduk, .game-omok).idle .controls { display: none; }
+/* 남이 방금 둔 돌은 잠깐 더 크게 짚어 준다 */
+:is(.game-baduk, .game-omok) .last.fresh::after { content: ""; position: absolute; inset: -130%; border-radius: 50%; border: 3px solid #d4381f; animation: stones-fresh .6s .42s ease-out 3 backwards; opacity: 0; }
+@keyframes stones-fresh { from { opacity: 1; transform: scale(1.7); } 70% { opacity: 1; transform: scale(1); } to { opacity: 0; } }
+:is(.game-baduk, .game-omok) .stone.proud { box-shadow: 0 0 0 3px #ffd766; transition: box-shadow .15s; z-index: 2; }
+:is(.game-baduk, .game-omok) .player { position: relative; }
+:is(.game-baduk, .game-omok) .plus { position: absolute; left: 14px; top: 4px; font-size: 24px; color: var(--gold); text-shadow: 0 2px 6px #000; pointer-events: none; animation: stones-plus 1.1s ease-out forwards; }
+@keyframes stones-plus { 20% { opacity: 1; transform: translateY(-14px) scale(1.3); } to { opacity: 0; transform: translateY(-38px); } }
+/* 매 수마다 뜨는 차례 표시가 판을 가리지 않게, 판 위의 글 자리로 올린다 */
+body:has(:is(.game-baduk, .game-omok) .frame) > .turnSign:not(.big) { top: calc(env(safe-area-inset-top) + 110px); padding: 4px 16px; }
+body:has(:is(.game-baduk, .game-omok) .frame) > .turnSign:not(.big) b { font-size: 26px; }
+
+/* 튜토리얼 */
+:is(.game-baduk, .game-omok).stage { gap: 10px; }
+:is(.game-baduk, .game-omok).stage .board { width: min(100%, 270px); }
+:is(.game-baduk, .game-omok) .trial { width: min(100%, 300px); text-align: left; display: flex; flex-direction: column; gap: 8px; }
+:is(.game-baduk, .game-omok) .trial :is(.top, .tools) { display: none; }
+:is(.game-baduk, .game-omok) .trial .frame { margin: 0 0 8px; }
+:is(.game-baduk, .game-omok).stage .trial .board { width: min(100%, 300px, max(190px, calc(100dvh - 450px))); }
+.game-omok .trial .bottom { display: none; }
+:is(.game-baduk, .game-omok) .spot { width: calc(70% / var(--n)); aspect-ratio: 1; border-radius: 50%; border: 3px solid #1f7a4d; animation: stones-spot .7s ease-in-out infinite alternate; }
+@keyframes stones-spot { to { box-shadow: 0 0 0 5px #1f7a4d44; } }
+:is(.game-baduk, .game-omok) .cant { width: calc(90% / var(--n)); aspect-ratio: 1; display: grid; place-items: center; font: 700 26px/1 system-ui; color: #b3261e; }
 
 .game-baduk .land { width: calc(36% / var(--n)); aspect-ratio: 1; }
 .game-baduk .land.black { background: #17181a; }
