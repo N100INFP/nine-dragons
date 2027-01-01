@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/records.css">
 <link rel="stylesheet" href="/static/talk.css">
+<link rel="stylesheet" href="/static/guide.css">
 <script type="application/json" id="catalog">{{ catalog|tojson }}</script>
 </head>
 <body>
@@ -60,10 +61,12 @@
 </section>
 <div id="talkPops" aria-hidden="true"></div>
 
+<div id="feed" role="status"></div>
+
 <dialog id="rules">
   <h2>놀이 방법</h2>
   <div id="rulesBody"></div>
-  <form method="dialog"><button class="primary">알겠어요</button></form>
+  <form method="dialog"><button class="primary">알겠어요</button><button type="button" class="plain" id="toTutorial" hidden>튜토리얼 보기</button></form>
 </dialog>
 <dialog id="exitMenu">
   <h2>나갈까요?</h2>

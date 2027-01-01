@@ -56,3 +56,4 @@
   .game-nine_dragons .history li { gap: 1px; }
   .game-nine_dragons .hand .tile { height: 52px; min-height: 0; font-size: 28px; }
 }
+.stage.game-nine_dragons .player { width: min(260px, 100%); text-align: left; }

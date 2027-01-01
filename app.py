@@ -123,8 +123,6 @@ class Room:
                 self.prune()
         if self.game is None and token not in self.seats and len(self.seats) < high:
             self.seats.append(token)
-            if low == high == len(self.seats):  # 인원이 정해진 게임은 다 모이면 바로 시작
-                self.start()
 
     def start(self):
         low, high = self.range
