@@ -90,7 +90,7 @@ export function setupGuide({ store }) {
     core = null;
     dropTip();
     $("feed").replaceChildren();
-    lines.length = 0;
+    lines.length = signs.length = 0;
     showing = false;
     document.querySelectorAll(".turnSign, .ringed").forEach((x) => x.remove());
     $("room").classList.remove("myturn");
@@ -109,7 +109,9 @@ export function setupGuide({ store }) {
     const names = { name: (i) => room.players[i].name, who: (i) => `${room.players[i].name}님이` };
     if (before) {
       for (const n of [guide.news?.(before, view, { room, seat: room.seat, ...names }) ?? []].flat()) {
-        if (!n || n.seat === room.seat) continue;
+        if (!n) continue;
+        if (n.big) { later(n.after ?? wait, () => sign({ title: n.text, sub: n.sub, cls: "big" })); continue; }
+        if (n.seat === room.seat) continue;
         later(n.after ?? 0, () => { game.last = n.text; say(n); });
       }
     }
@@ -126,14 +128,36 @@ export function setupGuide({ store }) {
     const { room } = game, mine = seat === room.seat, name = `${room.players[seat].name}님 차례`;
     if (mine) { $("room").classList.add("myturn"); sfx("turn"); buzz(25); }
     if (core) return;
-    // 둘이 번갈아 두는 게임에서 남의 차례까지 가운데에 띄우면 번쩍거리기만 한다
-    if (!mine && room.players.length === 2) { say({ text: name, short: true }); return; }
-    document.querySelector(".turnSign")?.remove();
-    const sign = el("div", `turnSign${mine ? " mine" : ""}`, el("b", "", mine ? "내 차례!" : name), mine && game.last && el("small", "", game.last));
-    sign.setAttribute("role", "status");
-    document.body.append(sign);
-    setTimeout(() => sign.remove(), mine ? 1300 : 900);
+    sign({ title: mine ? "내 차례!" : name, sub: mine && game.last, cls: mine ? "mine" : "", turn: seat });
     game.last = "";
+  }
+  // 가운데에 지나가는 큰 글. 겹치면 차례로 나오고, 그사이 지나간 차례는 건너뛴다.
+  const signs = [];
+  function sign(s) {
+    signs.push(s);
+    if (!document.querySelector(".turnSign")) nextSign();
+  }
+  function nextSign() {
+    document.querySelector(".turnSign")?.remove();
+    const s = signs.shift();
+    if (!s) return;
+    if (s.turn !== undefined && s.turn !== game.turn) { nextSign(); return; }
+    const box = el("div", `turnSign ${s.cls}`, el("b", "", s.title), s.sub && el("small", "", s.sub));
+    box.setAttribute("role", "status");
+    document.body.append(box);
+    if (s.cls === "big") { sfx("drum", 0.3); buzz(40); }
+    later(s.cls === "big" ? 1400 : s.cls ? 1300 : 900, nextSign);
+  }
+  /** 판이 끝났다. 누가 이겼는지는 모두에게 크게 알린다. */
+  function finish({ seat, players, winners }) {
+    if (!game) return;
+    const names = (list) => list.map((i) => `${players[i].name}님`).join(", "), n = players.length;
+    const losers = players.map((_, i) => i).filter((i) => !winners.includes(i));
+    sign({
+      cls: "big end",
+      title: !winners.length ? "비겼어요!" : winners.includes(seat) ? "승리!"
+        : n > 2 && losers.length === 1 ? (losers[0] === seat ? "내가 졌어요" : `${names(losers)} 패배`) : `${names(winners)} 승리!`,
+    });
   }
 
   /* 남의 행동 알림: 화면 맨 위에 한 줄씩, 일어난 자리는 테두리로 짚는다 */
@@ -151,7 +175,7 @@ export function setupGuide({ store }) {
     if (!line) return;
     $("feed").append(el("p", "", line.text));
     if (line.at) ring(line.at, 1500);
-    later(line.short ? 900 : lines.length ? 1000 : 2400, nextLine);
+    later(lines.length ? 1000 : 2400, nextLine);
   }
   const find = (at) => (at instanceof Element ? at : at ? [...game.root.querySelectorAll(at)].find((x) => x.getClientRects().length) : null);
   function place(mark, node) {
@@ -238,7 +262,7 @@ export function setupGuide({ store }) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTutorial?.(); });
 
   return {
-    lobbyRow, attach, detach, update, rulesButton,
+    lobbyRow, attach, detach, update, finish, rulesButton,
     close: () => closeTutorial?.(),
     /** 이 게임의 설명을 처음 듣는 중인지. 제한 시간을 늘려 줄 때 쓴다. */
     learning: (id) => on(id) && !seen(id).has("core"),

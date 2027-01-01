@@ -1,5 +1,5 @@
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, flip, burst, sfx, buzz, wait, calm } from "/static/fx.js";
+import { fly, shake, pop, flip, burst, wave, sfx, buzz, wait, calm } from "/static/fx.js";
 
 export const rules = `<ul>
   <li>두 사람이 1부터 9까지 타일을 한 장씩 갖고 시작해요. <b>홀수는 흰색, 짝수는 검은색</b>이에요.</li>
@@ -19,6 +19,9 @@ function tile(t) {
   e.setAttribute("aria-label", `${t.color === "white" ? "흰색" : "검은색"} ${t.n ?? "뒷면"}`);
   return e;
 }
+
+// 이번 승부로 판이 끝날 수도 있는지. 모두에게 공개된 점수만 본다.
+export const decisive = (v) => !v.over && Math.abs(v.score[0] - v.score[1]) + 1 > 8 - v.rounds.length;
 
 export function mount(root, api) {
   const them = el("section", "player"), me = el("section", "player");
@@ -114,7 +117,7 @@ export function mount(root, api) {
     if (thrown) { status.textContent = " "; return; }
     const last = game.rounds.at(-1);
     const result = last && !game.pending
-      ? (last.winner === null ? "비겼어요. " : watching ? `${nameOf(last.winner)} 승. ` : last.winner === seat ? "이겼어요! " : "졌어요. ") : "";
+      ? (last.winner === null ? "비겼어요. " : watching ? `${nameOf(last.winner)} 승. ` : upset(last) ? (last.winner === seat ? "내 1이 9를 잡았어요! " : "내 9가 1에게 잡혔어요. ") : last.winner === seat ? "이겼어요! " : "졌어요. ") : "";
     status.textContent = result + (game.turn === seat ? "내 차례예요." : `${nameOf(game.turn)}님 차례예요.`);
     if (game.turn !== seat) return;
     const b = button(picked ? `${picked} 내기` : "타일을 고르거나 위로 던지세요", "primary submit", () => {
@@ -229,7 +232,10 @@ export function mount(root, api) {
     sfx("slam", power);
     buzz(10 + power * 30);
     shake(arena, power);
-    burst(face, { colors: ["#a9c4bb", "#2f5a52"], count: 6 + Math.round(power * 10), spread: 50 + power * 60, size: 6 });
+    // 큰 숫자를 낸 손맛은 낸 사람 화면에서만. 한자리에 모여 하니 소리와 진동은 숫자와 상관없이 같다.
+    const n = seat === room.seat ? thrown?.n ?? 0 : 0;
+    burst(face, { colors: n > 6 ? ["#f0b84a", "#fff3c9"] : ["#a9c4bb", "#2f5a52"], count: 6 + Math.round(power * 10) + n, spread: 50 + power * 60, size: n > 6 ? 8 : 6 });
+    if (n > 6) wave(face);
   }
   const above = (seat) => {  // 상대 타일이 출발하는 곳
     const r = boxOf(seat).getBoundingClientRect();
@@ -237,18 +243,20 @@ export function mount(root, api) {
   };
 
   /* 승부: 두 타일이 떨다가 부딪히고, 진 타일이 밀려난다. */
-  async function clash(round) {
-    const now = show;
+  async function clash(round, big) {
+    const now = show, tense = big ? 1300 : 700;
     const slots = [mine(), 1 - mine()].map(slotOf);
     if (calm()) { await wait(500); return; }
-    sfx("drum", 0.5);
+    sfx("drum", big ? 1 : 0.5);
+    arena.classList.toggle("final", big);
     slots.forEach((s, i) => s.animate(
       [{ transform: "none" }, { transform: `translate(${i ? 14 : -14}px,0) rotate(${i ? 5 : -5}deg)` }],
-      { duration: 700, easing: "ease-in", fill: "forwards" }));
+      { duration: tense, easing: "ease-in", fill: "forwards" }));
     duel.classList.add("tense");
-    await wait(700);
-    if (show !== now) return;
+    await wait(tense);
     duel.classList.remove("tense");
+    arena.classList.remove("final");
+    if (show !== now) return;
     const hit = slots.map((s, i) => s.animate(
       [{ transform: `translate(${i ? 14 : -14}px,0) rotate(${i ? 5 : -5}deg)` }, { transform: `translate(${i ? -13 : 13}px,0)` }],
       { duration: 110, easing: "ease-in", fill: "forwards" }).finished);
@@ -256,7 +264,7 @@ export function mount(root, api) {
     if (show !== now) return;
     sfx("slam", 1);
     buzz([30, 30, 50]);
-    shake(arena, 0.9);
+    shake(big ? root : arena, big ? 1 : 0.9);
     const won = round.winner === null ? -1 : round.winner === mine() ? 0 : 1;
     await Promise.all(slots.map((s, i) => s.animate(
       won === i ? [{ transform: `translate(${i ? -13 : 13}px,0) scale(1.12)` }, { transform: "none" }]
@@ -267,11 +275,15 @@ export function mount(root, api) {
 
   function showResult(round) {
     if (round.winner === null) { sfx("tap"); return; }
-    pop(boxOf(round.winner).querySelector(".score"), 1.7);
-    burst(slotOf(round.winner), { count: 12, spread: 80 });
+    const slot = slotOf(round.winner), score = boxOf(round.winner).querySelector(".score");
+    burst(slot, { count: 12, spread: 80 });
+    fly(el("i", "point", "+1"), slot, score, { ms: 480, arc: 30, scope: root }).then(() => { if (score.isConnected) { pop(score, 1.7); wave(score, { ms: 450 }); } });
+    if (upset(round)) { wave(slotOf(mine()), { color: round.winner === room.seat ? "#f0b84a" : "#e2694f", size: 2.6, ms: 900 }); pop(status, 1.15); }
     if (game.over) return;  // 끝난 판의 소리는 공통 화면이 낸다
     sfx(room.seat === null || round.winner === room.seat ? "good" : "bad");
   }
+  // 내 1이 9를 잡았거나, 내 9가 1에게 잡혔다. 내 숫자를 아는 나만 알 수 있으니 내 화면에서만, 소리 없이 알린다.
+  const upset = (r) => r && r.winner !== null && room.seat !== null && r.tiles[room.seat].n === (r.winner === room.seat ? 1 : 9);
   function cue() {
     if (!myTurn()) return;
     if (learner && clock && !game.rounds.length) { learner = false; api.act({ clock: "more" }); }
@@ -332,7 +344,7 @@ export function mount(root, api) {
     render(here);
     for (const i of [round.lead, 1 - round.lead]) if (!here[i]) await land(i, tile(secret[i]), above(i), 0.6);
     if (show !== now) return;
-    await clash(round);
+    await clash(round, decisive(before));
     if (show !== now) return;
     thrown = null;
     game = view;
@@ -366,7 +378,8 @@ export function mount(root, api) {
         if (led) return 480;
         if (calm()) return 1800;
         // 맞부딪히기까지 약 1.7초. 다음에 낼 사람이 아니면 결과를 볼 틈을 더 준다.
-        return view.over ? 2300 + view.rounds.length * REVEAL : view.turn === room.seat ? 1700 : 2700;
+        const extra = decisive(before) ? 600 : 0;
+        return extra + (view.over ? 2300 + view.rounds.length * REVEAL : view.turn === room.seat ? 1700 : 2700);
       }
       game = view;
       // 누가 들어오거나 나갔을 뿐이면 던지는 중인 타일은 그대로 둔다.

@@ -1,6 +1,7 @@
 // 아홉 용의 튜토리얼과 설명. 약속은 docs/ADDING_A_GAME.md의 "안내".
 import { el, button } from "/static/ui.js";
 import { flip, fly, shake, sfx } from "/static/fx.js";
+import { decisive } from "./game.js";
 
 const shade = (n) => (n % 2 ? "white" : "black");
 const face = (n) => el("i", `tile ${shade(n)}`, n);
@@ -78,6 +79,7 @@ const color = (t) => (t.color === "white" ? "흰색" : "검은색");
 export const tips = [
   { id: "count", do: true, at: ".timer", when: (c) => mineNow(c) && c.find(".timer.count"), text: "초읽기예요! 이 숫자가 0이 되기 전에 한 장을 내야 해요." },
   { id: "over", at: ".history", when: ({ view }) => view.over, text: "판이 끝나서 서로 냈던 숫자가 모두 공개됐어요. 짐작이 맞았는지 보세요." },
+  { id: "upset", at: ".duel", when: (c) => between(c) && last(c.view).winner !== null && last(c.view).tiles[c.seat].n === (last(c.view).winner === c.seat ? 1 : 9), text: "1만이 9를 이겨요. 그래서 상대가 낸 숫자를 지금 확실히 알 수 있어요. 이 설명은 내 화면에만 나와요." },
   { id: "won", at: ".duel", when: (c) => between(c) && last(c.view).winner === c.seat, text: "이겼어요! 1점을 얻고, 다음 타일을 내가 먼저 내요. 상대가 낸 숫자는 아직 비밀이에요." },
   { id: "lost", at: ".duel", when: (c) => between(c) && last(c.view).winner === 1 - c.seat, text: "졌어요. 상대가 1점을 얻고 다음 타일을 먼저 내요. 무엇에 졌을지 기억해 두세요." },
   { id: "draw", at: ".duel", when: (c) => between(c) && last(c.view).winner === null, text: "같은 숫자라 비겼어요. 점수는 없고, 먼저 내던 사람이 다시 먼저 내요." },
@@ -95,7 +97,7 @@ export const tips = [
   { id: "wait", do: true, at: ".player", when: ({ view, seat }) => seat !== null && !view.rounds.length && !view.pending && view.turn === 1 - seat, text: "이번에는 상대가 먼저 내요. 어떤 색을 내는지 잘 보세요." },
   { id: "left", at: ".player small", when: (c) => mineNow(c) && c.view.rounds.length >= 2, text: "상대에게 남은 타일의 색을 여기서 셀 수 있어요. 무엇이 남았을지 짐작해 보세요." },
   {
-    id: "edge", at: ".history", when: (c) => between(c) && Math.abs(c.view.score[0] - c.view.score[1]) + 1 > 9 - c.view.rounds.length - 1,
+    id: "edge", at: ".history", when: (c) => between(c) && decisive(c.view),
     text: "이번 한 번으로 승부가 끝날 수도 있어요. 앞선 사람이 이기면 더는 뒤집을 수 없어요.",
   },
 ];
@@ -105,7 +107,10 @@ export function news(before, view, { who }) {
   if (view.pending && !before.pending) return { seat: view.lead, text: `${who(view.lead)} ${color(view.pending)} 타일을 냈어요`, at: ".duel", after: 420 };
   if (view.rounds.length > before.rounds.length) {
     const r = last(view), second = 1 - r.lead;
-    return { seat: second, text: `${who(second)} ${color(r.tiles[second])} 타일로 맞섰어요`, after: 200 };
+    return [
+      { seat: second, text: `${who(second)} ${color(r.tiles[second])} 타일로 맞섰어요`, after: 200 },
+      decisive(view) && !decisive(before) && { big: true, text: "승부처!", sub: "이번 승부로 끝날 수 있어요" },
+    ];
   }
   return null;
 }
