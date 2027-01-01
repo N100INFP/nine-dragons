@@ -54,3 +54,38 @@ def test_all_draws():
     for n in range(1, 10):
         play(g, (0, n), (1, n))
     assert g.over and g.winners == []
+
+
+def test_clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr("games.nine_dragons.time.time", lambda: now[0])
+    g = Game(2, {"clock": True}, random.Random(1))
+    g.lead = 0
+
+    def ask(event, after):
+        now[0] += after
+        g.act(1, {"clock": event})
+
+    ask("call", 32)
+    ask("timeout", 0)
+    assert g.called is None and not g.over  # 아직 이르다
+    ask("call", 1)
+    ask("timeout", 9)
+    assert g.called and not g.over
+    play(g, (0, 5))  # 초읽기 중에 내면 상대의 시간이 새로 시작된다
+    assert g.view(1)["clock"] == {"left": 31, "count": None}
+    ask("call", 31)
+    ask("timeout", 100)  # 아무도 청하지 못한 초읽기는 다시 센다
+    assert not g.over
+    ask("call", 0)
+    ask("timeout", 10)
+    assert g.over and g.winners == [0] and g.timeout == 1 and g.view(0)["clock"] is None
+
+
+def test_no_clock():
+    g = new()
+    g.since = g.called = 0
+    play(g, (0, 5))
+    g.since = 0
+    g.act(0, {"clock": "call"})
+    assert g.called is None and g.view(0)["clock"] is None

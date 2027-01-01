@@ -5,7 +5,7 @@
 """
 from itertools import combinations
 
-from .splendor import CARDS, FULL_MOON, GOAL, GOODS, HOLD, KEEP, MOON
+from .splendor import CARDS, GOAL, GOODS, HOLD, KEEP, MOON
 
 
 # 형편을 매기는 저울. 단계끼리 수백 판을 겨루게 해서 고른 값이다.
@@ -110,7 +110,7 @@ class Mind:
             for card in table:
                 yield {"type": "keep", "card": card}
 
-    def after(self, me, table, move, moon_night):
+    def after(self, me, table, move):
         """이 수를 둔 뒤의 형편과 남은 메뉴."""
         me, card = me.copy(), move.get("card")
         if card in table:
@@ -125,7 +125,6 @@ class Mind:
             me.pay(card)
             if card in me.kept:
                 me.kept.remove(card)
-            me.goods[MOON] += moon_night
             me.off[CARDS[card]["good"]] += 1
             me.points += CARDS[card]["points"]
             me.menus += 1
@@ -137,10 +136,10 @@ class Mind:
             self.trim(me, table)
         return me, table
 
-    def ranked(self, me, table, moon_night):
+    def ranked(self, me, table):
         result = []
         for move in self.moves(me, table, self.game.supply):
-            then, rest = self.after(me, table, move, moon_night)
+            then, rest = self.after(me, table, move)
             result.append((self.score(then, rest), move, then, rest))
         result.sort(key=lambda r: -r[0])
         return result
@@ -192,12 +191,19 @@ def choose(game, seat, level, rng):
             pool = [g for g, n in me.goods.items() for _ in range(n)]
             return {"type": "return", "goods": rng.sample(pool, len(pool) - HOLD)}
         return {"type": "return", "goods": mind.trim(me, mind.table)}
+    if game.choosing:
+        # 점수는 모두 같으니, 센 NPC는 상대가 곧 데려갈 손님부터 맞이한다
+        ready = game.visitors(seat)
+        def far(guest):
+            return min(sum(max(0, n - game.discount(s, g)) for g, n in guest["needs"].items())
+                       for s in range(game.players) if s != seat)
+        return {"type": "guest", "guest": (min(ready, key=far) if level >= 3 else rng.choice(ready))["name"]}
     if game.stuck(seat):
         return {"type": "pass"}
     move = simple(game, seat, level, rng) if level <= 2 else None
     if move:
         return move
-    ranked = mind.ranked(me, mind.table, game.full_moon() and game.supply[MOON] > 0)
+    ranked = mind.ranked(me, mind.table)
     if not ranked:  # 펼친 메뉴가 없고 재료도 없을 때: 더미에서 찜한다
         return {"type": "keep", "tier": next(t for t in (2, 1, 0) if game.decks[t])}
     if level <= 3:
@@ -205,10 +211,9 @@ def choose(game, seat, level, rng):
     if level == 4:
         return max(ranked, key=lambda r: r[0] + ending(game, seat, r[2]))[1]
     rivals = [Me.of(game, s, kept=False) for s in range(game.players) if s != seat]
-    next_moon = (game.round + 1) % FULL_MOON == 0
     best, pick = None, None
     for now, move, then, rest in ranked[:9]:
-        follow = mind.ranked(then, rest, next_moon)
+        follow = mind.ranked(then, rest)
         s = 0.4 * now + 0.6 * (follow[0][0] if follow else now)
         s += ending(game, seat, then) - 0.35 * threat(mind, rivals, rest)
         if best is None or s > best:

@@ -38,6 +38,9 @@
 .game-nine_dragons .hand .dragged { transition: none; z-index: 5; box-shadow: 0 18px 26px #0007; cursor: grabbing; }
 .game-nine_dragons .arena { border-radius: 16px; transition: background .15s; }
 .game-nine_dragons .arena.aim { background: #f0b84a22; box-shadow: inset 0 0 0 2px var(--gold); }
+.game-nine_dragons .arena { position: relative; }
+.game-nine_dragons .timer { position: absolute; top: 8px; right: 14px; color: var(--soft); font-size: 20px; font-variant-numeric: tabular-nums; }
+.game-nine_dragons .timer.count { color: var(--red); font-size: 46px; line-height: 1; }
 .game-nine_dragons .tense figure { animation: nine-tremble .09s linear infinite alternate; }
 .game-nine_dragons .tense figcaption { visibility: hidden; }
 @keyframes nine-tremble { from { transform: translate(-1.5px, 1px); } to { transform: translate(1.5px, -1px); } }

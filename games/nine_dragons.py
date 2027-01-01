@@ -1,7 +1,10 @@
 """아홉 용 규칙."""
+import time
+
 from .base import BaseGame, Illegal
 
 ROUNDS = 9
+THINK, COUNT = 30, 10  # 생각할 시간과 그 뒤의 초읽기(초)
 
 
 def color(n):
@@ -46,6 +49,7 @@ class Game(BaseGame):
     based_on = "구룡투"
     summary = "1부터 9까지 한 장씩, 아홉 번의 눈치 싸움이에요."
     min_players = max_players = 2
+    options = [{"id": "clock", "label": "제한 시간 (30초 + 초읽기 10초)", "type": "bool", "default": True}]
 
     def setup(self):
         self.hands = [set(range(1, 10)), set(range(1, 10))]
@@ -53,6 +57,37 @@ class Game(BaseGame):
         self.pending = None  # 먼저 낸 사람의 숫자
         self.rounds = []  # {"lead", "tiles": [a, b], "winner": 0 | 1 | None}
         self.score = [0, 0]
+        self.timeout = None  # 시간을 넘겨서 진 자리
+        self.restart_clock(3)
+
+    # ── 제한 시간 ──
+    # 서버에는 시계가 없다. 시간이 되면 자리에 앉은 사람의 화면이 {"clock": "call"}로 초읽기를,
+    # {"clock": "timeout"}으로 패배를 청하고, 여기서는 정말 그 시간이 지났는지만 확인한다.
+    # 아무도 청하지 못한 채(연결 끊김, 서버 재시작) 지나간 초읽기는 처음부터 다시 센다.
+    def restart_clock(self, grace):
+        """grace는 앞의 연출이 끝나기를 기다리는 시간(초)."""
+        self.since = time.time() + grace
+        self.called = None
+
+    def clock(self):
+        if self.over or not self.options.get("clock"):  # 제한 시간이 생기기 전에 시작한 판에는 설정이 없다
+            return None
+        now = time.time()
+        return {
+            "left": self.since + THINK - now,
+            "count": None if self.called is None else self.called + COUNT - now,
+        }
+
+    def tick(self, event):
+        clock = self.clock()
+        if clock is None:
+            return  # 두 화면이 함께 청하므로 늦게 온 쪽은 조용히 넘긴다
+        left, count = clock["left"], clock["count"]
+        if event == "call" and left <= 0 and (count is None or count < -5):
+            self.called = time.time()
+        elif event == "timeout" and count is not None and -5 <= count <= 0:
+            self.timeout, self.winners = self.turn, [1 - self.turn]
+            self.over = True
 
     @property
     def turn(self):
@@ -61,6 +96,9 @@ class Game(BaseGame):
         return self.lead if self.pending is None else 1 - self.lead
 
     def act(self, seat, action):
+        if "clock" in action:
+            self.tick(action["clock"])
+            return
         n = action.get("n")
         if seat != self.turn:
             raise Illegal("아직 내 차례가 아니에요.")
@@ -69,6 +107,7 @@ class Game(BaseGame):
         self.hands[seat].remove(n)
         if self.pending is None:
             self.pending = n
+            self.restart_clock(1)
             return
         tiles = [n, self.pending] if seat == 0 else [self.pending, n]
         self.pending = None
@@ -78,6 +117,7 @@ class Game(BaseGame):
         if winner is not None:
             self.score[winner] += 1
             self.lead = winner  # 비기면 선이 그대로 유지된다
+        self.restart_clock(3)
         left = ROUNDS - len(self.rounds)
         self.over = left == 0 or abs(self.score[0] - self.score[1]) > left
         if self.over and self.score[0] != self.score[1]:
@@ -111,6 +151,8 @@ class Game(BaseGame):
                 for h in self.hands
             ],
             "score": self.score,
+            "clock": self.clock(),
+            "timeout": getattr(self, "timeout", None),
             "over": self.over,
             "winner": self.winners[0] if self.winners else None,
         }
