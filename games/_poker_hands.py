@@ -123,3 +123,13 @@ def name(cards, korean=False):
         second = RANKS[(low >> 4 & 15 if kind == TWO else low & 15) - 1]
         return f"{top}·{second} {NAMES[kind]}"
     return f"{top} {NAMES[kind]}"
+
+
+def core(cards, korean=False):
+    """족보를 이루는 카드만. 원페어면 두 장, 하이 카드면 한 장."""
+    five = best5(cards, korean)
+    kind = value(cards, korean) >> 20
+    if kind in (STRAIGHT, FLUSH, SFLUSH):
+        return five
+    ranks = [c >> 2 for c in five]
+    return [c for c in five if ranks.count(c >> 2) > 1 or kind == HIGH and c >> 2 == max(ranks)]
