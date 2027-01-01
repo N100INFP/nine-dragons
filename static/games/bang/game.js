@@ -1,7 +1,8 @@
 import { el, button } from "/static/ui.js";
-import { fly, shake, pop, burst, sfx, buzz, wait, calm, flip } from "/static/fx.js";
-import { CARDS, GUNS, PEOPLE, ROLES, SUITS, TRIO, rankOf } from "./cards.js";
+import { fly, shake, pop, burst, wave, sfx, buzz, wait, calm, flip } from "/static/fx.js";
+import { CARDS, GUNS, KEEP, PEOPLE, ROLES, SUITS, TRIO, freshEvents, groupOf, lengthOf, rankOf } from "./cards.js";
 import { badge, icon, portrait } from "./art.js";
+import { aimAt, createDrag } from "./drag.js";
 
 const list = (kinds) => kinds.map((k) => `<b>${CARDS[k][0]}</b>: ${CARDS[k][1]}`).join("<br>");
 export const rules = `<ul>
@@ -11,7 +12,7 @@ export const rules = `<ul>
   <li><b>운 보기</b>: 덱 맨 위 한 장을 펼쳐 무늬를 봐요. 나무통과 감옥은 하트면 성공이에요.</li>
   <li><b>쓰러뜨리면</b>: 무법자를 쓰러뜨린 사람은 세 장을 뽑아요. 보안관이 부관을 쓰러뜨리면 보안관은 카드를 모두 버려요.</li>
   <li><b>셋이 할 때</b>: 정체를 모두 공개해요. 부관은 배신자를, 배신자는 무법자를, 무법자는 부관을 직접 쓰러뜨리면 이겨요. 내 목표를 남이 쓰러뜨렸다면 마지막까지 살아남으면 돼요. 누구를 쓰러뜨리든 세 장을 뽑아요.</li>
-  <li>탕!을 쏠 때의 조준 막대는 기분을 내는 연출이에요. 맞고 안 맞고는 카드로만 정해져요.</li>
+  <li><b>카드 내기</b>: 카드를 끌어다 상대나 가운데에 놓으면 돼요. 카드를 누른 뒤 단추로 낼 수도 있어요. 탕!을 상대 한가운데에 놓으면 "정조준!"이 나오지만 연출일 뿐, 맞고 안 맞고는 카드로만 정해져요.</li>
   <li><b>한 번 쓰는 카드</b><br>${list(["bang", "miss", "beer", "panic", "kick", "duel", "store", "wolves", "wagon", "safe", "gatling", "feast"])}</li>
   <li><b>앞에 놓는 카드</b> (같은 카드는 한 장씩, 총은 한 자루만)<br>${list(["barrel", "scope", "horse", "jail", "dynamite", "rapid", "long", "double", "rider", "sniper"])}</li>
 </ul>`;
@@ -22,14 +23,12 @@ function josa(word, withEnd, without) {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
   return word + (code >= 0 && code < 11172 && code % 28 ? withEnd : without);
 }
-const KEEP = new Set(["barrel", "scope", "horse", "jail", "dynamite", ...Object.keys(GUNS)]);
-
-function cardFace(c, tag = "div") {
+export function cardFace(c, tag = "div") {
   if (!c) return el("div", "card back");
-  const e = el(tag, KEEP.has(c.kind) ? "card keep" : "card",
+  const e = el(tag, `card ${groupOf(c.kind)}`,
     el("span", c.suit === 1 || c.suit === 2 ? "suit red" : "suit", `${SUITS[c.suit]}${rankOf(c.rank)}`),
     GUNS[c.kind] ? el("span", "range", `거리 ${GUNS[c.kind]}`) : null,
-    icon(c.kind), el("b", "", CARDS[c.kind][0]));
+    icon(c.kind), el("b", CARDS[c.kind][0].length > 5 ? "long" : "", CARDS[c.kind][0]));
   if (tag === "button") e.type = "button";
   return e;
 }
@@ -60,7 +59,7 @@ export function mount(root, api) {
     if (busy || playing) return;
     busy = true;
     drawPanel();
-    if (!(await api.act(action))) { busy = false; draw(); }
+    if (!(await api.act(action))) { busy = false; drag.clear(); draw(); }
   }
 
   /* 그리기 */
@@ -72,7 +71,7 @@ export function mount(root, api) {
     return box;
   }
   const gearOf = (p) => el("span", "gear", ...p.table.map((c) => { const i = icon(c.kind); i.dataset.card = c.id; return i; }));
-  const classes = (i) => [game.turn === i && "now", game.ask?.seat === i && "asked", !game.players[i].alive && "dead"].filter(Boolean).join(" ");
+  const classes = (i) => [game.turn === i && "now", game.players[i].role === "sheriff" && "star", game.players[i].alive && !game.over && game.players[i].hp === 1 && "weak", game.ask?.seat === i && "asked", !game.players[i].alive && "dead"].filter(Boolean).join(" ");
 
   function drawSeats() {
     const n = room.players.length, start = my() ?? -1;
@@ -135,9 +134,11 @@ export function mount(root, api) {
     const mine = game.ask?.seat === my();
     const shown = game.goods.length ? game.goods : mine && game.ask.cards?.length ? game.ask.cards : null;
     if (shown) {
+      street.classList.remove("danger");
       const store = game.goods.length > 0;
       street.replaceChildren(el("div", "say", text, el("div", "goods", ...shown.map((c) => {
         const b = cardFace(c, "button");
+        if (mine && store) b.dataset.drag = c.id;
         b.setAttribute("aria-label", `${CARDS[c.kind][0]}. ${CARDS[c.kind][1]}`);
         b.classList.toggle("chosen", sel.card === c.id);
         b.disabled = !mine;
@@ -148,8 +149,18 @@ export function mount(root, api) {
     }
     const trash = game.trash ? cardFace(game.trash) : el("div", "card none");
     trash.classList.add("trash");
-    const deck = el("div", "card back deck");
+    const deck = el("div", "card back deck"), { ask } = game;
+    if (ask && ask.kind !== "draw") text.prepend(clash(ask));
+    street.classList.toggle("danger", mine && ask.kind !== "draw");
     street.replaceChildren(el("div", "pile", deck, `덱 ${game.deck}`), text, el("div", "pile", trash, "버린 카드"));
+  }
+
+  // 누가 누구에게 무엇을 했는지 한눈에: 공격한 사람, 카드, 당한 사람
+  function clash({ kind, seat, by, to }) {
+    const rival = kind === "duel" && seat === by ? to : by;
+    const one = (i, cls) => el("span", `who ${cls}`, portrait(game.players[i].person), el("small", "", nameOf(i)));
+    return el("div", `clash ${kind}`, rival == null ? null : one(rival, "from"),
+      el("span", "shot", icon(kind === "dodge" ? "bang" : kind === "save" ? (rival == null ? "dynamite" : "bang") : kind)), one(seat, "to"));
   }
 
   const asking = () => (game.ask?.seat === my() && my() !== null ? game.ask : null);
@@ -186,7 +197,7 @@ export function mount(root, api) {
     hand.style.setProperty("--n", Math.max(2, game.hand.length));
     hand.replaceChildren(...game.hand.map((c) => {
       const b = cardFace(c, "button"), lit = picked.includes(c.id) || (!mode && !replying() && sel.card === c.id);
-      b.dataset.hand = c.id;
+      b.dataset.hand = b.dataset.drag = c.id;
       b.classList.toggle("chosen", lit);
       b.classList.toggle("off", !mode && !lit && (replying() ? !asking().usable.includes(c.id) : game.mine && !c.ok));
       b.setAttribute("aria-pressed", lit);
@@ -228,7 +239,7 @@ export function mount(root, api) {
         button(words[1], "plain", () => send({ type: "reply", cards: [] })), herb));
     } else if (ask?.kind === "store" || (ask?.kind === "draw" && ask.cards.length)) {
       const store = ask.kind === "store";
-      out.push(say(sel.good ? CARDS[sel.good.kind].join(": ") : store ? "위에서 가져갈 카드를 눌러 보세요." : "덱에 돌려놓을 한 장을 눌러 주세요. 나머지 두 장을 가져요."),
+      out.push(say(sel.good ? CARDS[sel.good.kind].join(": ") : store ? "가져갈 카드를 내 쪽으로 끌어 내리세요. 누르면 설명이 나와요." : "덱에 돌려놓을 한 장을 눌러 주세요. 나머지 두 장을 가져요."),
         row(off(button(store ? "이걸로 가져가기" : "이 카드 돌려놓기", "primary", () => send({ type: "reply", card: sel.card })), !sel.good)));
     } else if (ask) {
       const trash = p.person === "recycle";
@@ -240,7 +251,7 @@ export function mount(root, api) {
       if (c) out.push(say(CARDS[c.kind].join(": ")));
       if (c && game.mine && !c.ok) out.push(say(c.why));
       if (c?.ok) out.push(...playButtons(c, say, row));
-      if (game.mine && !c) out.push(say("낼 카드를 눌러 보세요."));
+      if (game.mine && !c) out.push(say("카드를 상대나 가운데로 끌어다 놓으세요. 누르면 설명이 나와요."));
       if (!game.mine && !c) out.push(say(game.trio || p.role === "sheriff" ? goal(p.role) : "다른 사람을 누르면 인물의 능력을 볼 수 있어요."));
       const end = game.mine && !c?.ok ? button(game.extra ? `차례 마치기 (${game.extra}장 버리기)` : "차례 마치기", c ? "plain" : "primary", () => {
         if (!game.extra) { send({ type: "end", cards: [] }); return; }
@@ -256,10 +267,7 @@ export function mount(root, api) {
     if (sel.to == null) return [say("위에서 상대를 눌러 주세요.")];
     const who = nameOf(sel.to);
     if (c.kind === "bang" || c.kind === "miss") {
-      const gauge = el("span", "gauge", el("i"));
-      const b = button(`${who}에게 발사!`, "primary fire", () => go({ aim: aimAt(gauge) }));
-      b.append(gauge);
-      return [row(b)];
+      return [row(button(`${who}에게 발사!`, "primary fire", () => go()))];
     }
     if (c.kind === "panic" || c.kind === "kick") {
       const t = game.players[sel.to];
@@ -268,12 +276,43 @@ export function mount(root, api) {
     }
     return [row(button({ duel: `${who}에게 결투 신청`, jail: `${josa(who, "을", "를")} 가두기` }[c.kind], "primary", () => go()))];
   }
-  // 막대가 가운데에 가까울수록 정조준.
-  function aimAt(gauge) {
-    const bar = gauge.getBoundingClientRect(), pin = gauge.firstChild.getBoundingClientRect();
-    const off = Math.abs((pin.left + pin.width / 2 - bar.left) / bar.width - .5);
-    return off < .1 ? 2 : off < .28 ? 1 : 0;
-  }
+  /* 끌어다 내기 */
+  const drag = createDrag(root, (node) => {
+    if (busy || playing || my() === null) return null;
+    const id = +node.dataset.drag;
+    if (game.goods.length) return { zones: [me, hand], drop: () => send({ type: "reply", card: id }) };
+    const c = game.hand.find((x) => x.id === id), again = () => { drag.clear(); draw(); };
+    const choose = () => {
+      const limit = mode === "discard" ? game.extra : mode === "herb" ? 2 : asking().need ?? 1;
+      if (!picked.includes(id)) picked = [...picked, id].slice(-limit);
+      return picked.length === limit;
+    };
+    if (mode) return say(street, "여기에 놓아 버리기", () => { choose(); again(); });
+    if (replying()) {
+      if (!asking().usable.includes(id)) { api.toast("지금은 낼 수 없는 카드예요."); return null; }
+      if (asking().kind === "save" && c.kind !== "beer") return null;
+      return say(street, { dodge: "여기에 던져 피하기", save: "먹고 버티기" }[asking().kind] ?? "여기에 내서 맞서기", () => {
+        if (asking().kind === "save") picked = [id];
+        if (asking().kind === "save" || choose()) send({ type: "reply", cards: picked }); else again();
+      });
+    }
+    if (!game.mine) return null;
+    if (!c.ok) { api.toast(c.why); return null; }
+    sel = {};
+    looking = null;
+    if (!c.to) return say(street, KEEP.has(c.kind) ? "여기에 놓아 앞에 두기" : "여기에 놓아 쓰기", () => send({ type: "play", card: id }));
+    return { zones: c.to.map(seatOf), drop: (zone, e) => {
+      const to = +zone.dataset.seat, t = game.players[to];
+      // 무엇을 가져올지 골라야 하면 아래 단추로 이어 간다
+      if ((c.kind === "panic" || c.kind === "kick") && t.table.length) {
+        if (t.hand || t.table.length > 1) { sel = { card: id, to }; again(); return; }
+        send({ type: "play", card: id, to, pick: t.table[0].id });
+        return;
+      }
+      send({ type: "play", card: id, to, aim: aimAt(zone, e) });
+    } };
+  });
+  function say(zone, words, drop) { zone.dataset.drop = words; return { zones: [zone], drop }; }
   function tell(e) {
     const c = e.card ?? e.cards?.[0], card = c ? CARDS[c.kind][0] : "카드";
     const all = (e.cards ?? []).map((x) => (x ? CARDS[x.kind][0] : "카드")).join(", ");
@@ -343,6 +382,18 @@ export function mount(root, api) {
   const slot = (x) => { const [cx, cy] = center(x); return { left: cx - 33, top: cy - 46, width: 66, height: 92 }; };
   const send1 = (c, from, to, options) => { if (from && to) fly(cardFace(c), slot(from), slot(to), { scope: root, ...options }); };
 
+  // 남이 낸 카드: 누가 누구에게 무엇을 냈는지 가운데에서 읽을 틈을 준다
+  async function reveal(e, at) {
+    const big = cardFace(e.card), box = el("div", "shown", el("small", "", e.to == null ? nameOf(e.seat) : `${nameOf(e.seat)} → ${nameOf(e.to)}`), big);
+    const [ax, ay] = center(at), [bx, by] = center(spot(".say"));
+    fx.append(box);
+    box.style.left = `${bx}px`;
+    box.style.top = `${by}px`;
+    box.animate([{ translate: `${ax - bx}px ${ay - by}px`, scale: .4, opacity: .4 }, { translate: "0 0", scale: 1, opacity: 1, offset: .4, easing: "ease-out" }, { translate: "0 0", scale: 1 }], { duration: 480, fill: "both" });
+    await wait(480);
+    box.remove();
+  }
+
   async function act(e) {
     const at = e.seat == null ? null : seatOf(e.seat), mine = e.seat === my();
     switch (e.type) {
@@ -350,7 +401,6 @@ export function mount(root, api) {
         seats.querySelectorAll(".now").forEach((x) => x.classList.remove("now"));
         me.classList.remove("now");
         at?.classList.add("now");
-        if (mine) { sfx("turn"); buzz(25); shout(e.seat, "내 차례!"); }
         break;
       case "look": sfx("flip"); break;
       case "shuffle": sfx("flip"); pop(spot(".deck")); break;
@@ -361,9 +411,10 @@ export function mount(root, api) {
       case "play": {
         const source = (mine && hand.querySelector(`[data-hand="${e.card.id}"]`)) || at, goal_ = e.to != null ? seatOf(e.to) : spot(".trash");
         if (source !== at) source.style.visibility = "hidden";
+        if (!mine) { sfx("card"); await reveal(e, at); }
         if (e.as_ === "bang") {
           at?.animate([{ transform: "none" }, { transform: `scale(${1.04 + e.aim * .03})` }, { transform: "none" }], 200);
-          await wait(120);
+          await wait(mine ? 120 : 40);
           sfx("slam", .6 + e.aim * .2);
           buzz(30);
           shout(e.seat, e.aim === 2 ? "정조준! 탕!" : e.aim ? "탕!" : "타… 탕!", 520);
@@ -374,12 +425,12 @@ export function mount(root, api) {
           const all = game.players.flatMap((p, i) => (p.alive && i !== e.seat ? [seatOf(i)] : []));
           for (let k = 0; k < 6; k++) { sfx("slam", .3); bullet(at, all[k % all.length], 200); await wait(80); }
         } else {
-          shout(e.seat, CARDS[e.card.kind][0] + (e.as_ === "wolves" ? " 아우우!" : ""));
+          if (mine) shout(e.seat, CARDS[e.card.kind][0]);
           sfx(KEEP.has(e.card.kind) ? "place" : "whoosh", .6);
           if (e.as_ === "duel" || e.as_ === "wolves") sfx("drum", .4);
-          send1(e.card, source, goal_, { ms: 450, spin: e.to != null ? 360 : 0 });
-          if (e.as_ === "jail") { await wait(430); sfx("slam", .8); if (goal_) shake(goal_, .5); }
-          if (e.as_ === "kick") { await wait(400); if (goal_) shake(goal_, .7); }
+          send1(e.card, mine ? source : spot(".say"), KEEP.has(e.card.kind) && e.to == null ? at : goal_, { ms: 380, spin: e.to != null ? 360 : 0 });
+          if (e.as_ === "jail") { await wait(370); sfx("slam", .8); if (goal_) shake(goal_, .5); }
+          if (e.as_ === "kick") { await wait(360); if (goal_) shake(goal_, .7); }
         }
         break;
       }
@@ -428,7 +479,7 @@ export function mount(root, api) {
         setHp(e.seat, hp[e.seat] - e.hits);
         sfx("bad");
         shout(e.seat, `-${e.hits}`);
-        if (at) { shake(at, .8); burst(at, { colors: ["#d8200a", "#7a0f05"], count: 10, spread: 60 }); }
+        if (at) { shake(at, .9); wave(at, { color: "#ff4a2a", size: 1.35, ms: 500 }); burst(at, { colors: ["#d9a23d", "#d8200a", "#7a0f05"], count: 12, spread: 70 }); }
         if (mine) { flash(); buzz([60, 30, 60]); }
         break;
       case "heal":
@@ -449,7 +500,7 @@ export function mount(root, api) {
       case "pass": sfx("whoosh"); send1(e.cards[0], at, seatOf(e.to), { ms: 600, arc: 90, spin: 360 }); shout(e.to, "이크!", 650); break;
       case "skip": sfx("lose"); shout(e.seat, "쉬어 갑니다"); break;
       case "die": {
-        sfx("drum", .3);
+        sfx("drum", .35);
         at?.animate([{ transform: "none", filter: "none" }, { transform: "rotate(-9deg) translateY(10px)", filter: "grayscale(1) brightness(.6)" }], { duration: 500, easing: "ease-in", fill: "forwards" });
         await wait(500);
         const box = el("div", "stamp", `${sub(e.seat)} 쓰러졌어요`, badge(e.role), ROLES[e.role].name);
@@ -467,17 +518,13 @@ export function mount(root, api) {
 
   return {
     update(view, nextRoom) {
-      const last = game?.events.at(-1)?.no ?? 0, before = game;
-      let fresh = before ? view.events.filter((e) => e.no > last) : [];
-      // 연출이 너무 밀리면 뒤쪽만 보여 준다.
-      let total = 0;
-      const from = fresh.findLastIndex((e) => (total += e.ms) > 9000);
-      fresh = fresh.slice(from + 1);
+      const last = game?.events.at(-1)?.no ?? 0, before = game, fresh = freshEvents(before, view);
       const moved = !before || view.events.at(-1)?.no !== last;
       const mine = ++scene;
       room = nextRoom;
       busy = false;
       fx.replaceChildren();
+      drag.clear();
 
       const settle = () => {
         playing = false;
@@ -494,10 +541,10 @@ export function mount(root, api) {
       if (!fresh.length) { settle(); return 0; }
       playing = true;
       drawPanel();
-      const time = fresh.reduce((n, e) => n + e.ms, 0);
+      const time = fresh.reduce((n, e) => n + lengthOf(e, my()), 0);
       (async () => {
         for (const e of fresh) {
-          const end = wait(e.ms);
+          const end = wait(lengthOf(e, my()));
           act(e).catch(console.error);
           await end;
           if (mine !== scene) return;
@@ -506,6 +553,6 @@ export function mount(root, api) {
       })();
       return time;
     },
-    destroy() { scene++; },
+    destroy() { scene++; drag.destroy(); },
   };
 }

@@ -107,10 +107,10 @@ class Game(BaseGame):
         {"id": "sea", "label": "확장: 바다 세계 (수족관, 바다 동물, 물결, 표식)", "type": "bool", "default": False},
         {"id": "variants", "label": "확장: 특기 행동 (행동 카드 두 장이 저마다 달라요)", "type": "bool", "default": False},
         {"id": "maps", "label": "지도", "type": "choice", "default": "0", "choices": [
-            {"value": "0", "label": "모두 첫나들이 공원"}, {"value": "A", "label": "모두 새내기 공원 (처음 해 볼 때)"},
-            {"value": "each", "label": "재주 있는 지도 여덟 장 (두 장 받아 하나 고르기)"}]},
+            {"value": "0", "label": "첫나들이 공원"}, {"value": "A", "label": "새내기 공원 (처음일 때)"},
+            {"value": "each", "label": "재주 있는 지도 (둘 중 하나)"}]},
         {"id": "goal", "label": "판 길이", "type": "choice", "default": 114, "choices": [
-            {"value": 114, "label": "원작 길이"}, {"value": 90, "label": "조금 짧게 (원작에는 없어요)"}, {"value": 65, "label": "짧게 (원작에는 없어요)"}]},
+            {"value": 114, "label": "원작 길이"}, {"value": 90, "label": "조금 짧게 (원작에 없음)"}, {"value": 65, "label": "짧게 (원작에 없음)"}]},
     ]
 
     def setup(self):

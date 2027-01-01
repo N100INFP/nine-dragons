@@ -64,6 +64,22 @@
 .game-chimney th, .game-chimney td { padding: 5px 6px; text-align: center; overflow-wrap: anywhere; }
 .game-chimney .sum { border-top: 1px solid var(--line); font-weight: 800; color: var(--gold); }
 .game-chimney .log { list-style: none; padding: 9px 12px; max-height: 150px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--soft); background: var(--deep); border-radius: 12px; }
+.game-chimney .person .pile { grid-column: 1 / -1; height: 13px; }
+.game-chimney .person .pile svg { height: 13px; display: block; }
+.game-chimney .last { fill: none; stroke-width: 6; stroke-dasharray: 10 6; animation: chimney-pulse .8s ease-in-out infinite alternate; }
+.game-chimney .pinned text { font: 900 17px system-ui, sans-serif; text-anchor: middle; fill: #7c3328; }
+.game-chimney .lanterns { animation: chimney-pulse 1.1s ease-in-out infinite alternate; }
+.game-chimney .fest { pointer-events: none; }
+.game-chimney .shop.faint { opacity: .4; }
+.game-chimney .raining { filter: saturate(.7) brightness(.88); }
+.game-chimney .float.big { font-size: 52px; }
+.game-chimney .tutorial-map { width: min(100%, 420px); }
+.game-chimney .try { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.game-chimney .try .hold { width: 84px; }
+.game-chimney .try .card { min-height: 62px; font-size: 15px; }
+.game-chimney .order.money { width: 140px; padding: 14px 8px; font-size: 18px; }
+.game-chimney .order.money svg { width: 96px; }
+.game-chimney .wrong { opacity: .35; }
 @keyframes chimney-pulse { from { opacity: .5; } to { opacity: 1; } }
 @keyframes chimney-smoke { from { transform: none; opacity: .75; } to { transform: translate(7px, -13px); opacity: 0; } }
 @keyframes chimney-flow { to { stroke-dashoffset: -66; } }
