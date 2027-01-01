@@ -82,7 +82,7 @@ def test_resume_after_dispute():
     g = finished()
     play(g, None, None)
     g.act(0, {"type": "resume"})
-    assert g.turn == 0 and g.passes == 0
+    assert g.turn == 0 and g.passes == 0 and g.view(1)["actor"] == 0
     play(g, (1, 1))
 
 

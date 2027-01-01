@@ -1,7 +1,7 @@
 import { el, button } from "/static/ui.js";
 import { sfx, pop, calm } from "/static/fx.js";
 import { mountStones, sideOf } from "./stones.js";
-import { legal } from "./rules.js";
+import { legal, group, around } from "./rules.js";
 import { guessDead } from "./ai.js";
 
 export const width = 720;
@@ -24,10 +24,20 @@ export function mount(root, api) {
       box.append(el("b", "", v.caps[c]));
       return box;
     },
+    // 내 수로 단수가 된 상대 돌
+    proud(v, i, color) {
+      const out = new Set();
+      for (const n of around(v.size, i)) {
+        if (v.board[n] !== `${1 - color}` || out.has(n)) continue;
+        const g = group(v.board, v.size, n);
+        if (g.edge.size === 1) g.stones.forEach((x) => out.add(x));
+      }
+      return [...out].slice(0, 12);
+    },
     status(v, room, me) {
       if (v.over) {
         const who = room.players[room.winners[0]]?.name;
-        if (v.reason === "resign") return `상대가 기권해서 ${who}님이 이겼어요.`;
+        if (v.reason === "resign") return `기권으로 ${who}님이 이겼어요.`;
         const [b, w] = v.score.total;
         return `${who}님이 ${num(Math.abs(b - w))} 차이로 이겼어요.`;
       }
@@ -54,7 +64,7 @@ export function mount(root, api) {
       if (v.board[i] !== "." && !v.over && root.dataset.seated) api.act({ type: "dead", at: i });
     },
     paint(v, ui, { first, prev, ms }) {
-      if (!first && !v.over && v.passes > prev.passes) sfx("whoosh");
+      if (!first && !v.over && v.passes > prev.passes) { sfx("whoosh"); pop(ui.seats[prev.turn].bar, 1.05); }
       if (v.ko !== null) ui.marks.append(ui.place(el("i", "ko"), v.ko));
       const dead = new Set(v.dead);
       for (let i = 0; i < v.board.length; i++) ui.cell(i)?.classList.toggle("dead", dead.has(i));
@@ -77,8 +87,7 @@ export function mount(root, api) {
         ui.marks.append(m);
       });
       if (!first && !fresh && !final && prev.dead.length !== v.dead.length) sfx("pick");
-      if (fresh) sfx("good");
-      if (!v.over) return 0;
+      if (!v.over) return fresh ? 900 : 0;
       return count(v, ui, final, ms + far + 250);
     },
   };
