@@ -8,6 +8,7 @@ export const rules = `<ul>
   <li>누가 이겼는지만 알려 주고, 낸 숫자는 판이 끝날 때까지 비밀이에요.</li>
   <li>이긴 사람이 다음 라운드의 선이 돼요. 비기면 점수 없이 선이 그대로예요.</li>
   <li>아홉 라운드 동안 더 많이 이기면 승리! 뒤집을 수 없게 되면 바로 끝나요.</li>
+  <li>한 장을 낼 때마다 <b>30초</b>가 있고, 그다음 <b>10초 초읽기</b>가 끝날 때까지 못 내면 점수와 상관없이 져요. 대기실에서 끌 수 있어요.</li>
 </ul>`;
 
 const colorOf = (n) => (n % 2 ? "white" : "black");
@@ -21,12 +22,35 @@ function tile(t) {
 
 export function mount(root, api) {
   const them = el("section", "player"), me = el("section", "player");
-  const duel = el("div", "duel"), status = el("p", "status"), actions = el("div", "actions");
-  const arena = el("section", "arena", duel, status, actions);
+  const duel = el("div", "duel"), status = el("p", "status"), timer = el("b", "timer"), actions = el("div", "actions");
+  const arena = el("section", "arena", timer, duel, status, actions);
   const past = el("ol", "history"), hand = el("section", "hand");
   status.setAttribute("aria-live", "polite");
   past.setAttribute("aria-label", "지난 라운드");
+  timer.setAttribute("aria-hidden", "true");
   root.append(them, arena, past, me, hand);
+
+  /* 제한 시간. 시간이 되면 차례인 사람의 화면이 서버에 알리고, 조용하면 상대의 화면이 대신 알린다. */
+  let clock = null;    // {left, count, turn, at: 받은 시각}
+  let asked = "";      // 마지막으로 청한 일. 답이 올 때까지 또 청하지 않는다
+  const ticking = setInterval(tick, 200);
+  function tick() {
+    const who = clock && room.players[clock.turn];
+    if (!who || who.bot || !who.online) { timer.textContent = ""; return; }
+    const gone = (performance.now() - clock.at) / 1000;
+    const counting = clock.count !== null && clock.count - gone > -5;
+    const rest = (counting ? clock.count : clock.left) - gone;
+    const text = counting ? String(Math.max(0, Math.ceil(rest))) : rest > 30 || rest <= 0 ? "" : String(Math.ceil(rest));
+    if (timer.textContent !== text) {
+      timer.textContent = text;
+      timer.classList.toggle("count", counting);
+      if (counting && text !== "0") { sfx("tick", 1 - rest / 10); pop(timer); if (clock.turn === room.seat) buzz(30); }
+    }
+    if (room.seat === null || rest > (clock.turn === room.seat ? 0 : -1.5)) return;
+    const event = counting ? "timeout" : "call", key = `${event}/${clock.at}`;
+    if (asked !== key) { asked = key; api.act({ clock: event }); }
+  }
+  const still = ({ clock: _, ...rest }) => JSON.stringify(rest);
 
   let game = null, room = null, picked = null;
   let thrown = null;   // 내가 던져서 서버의 답을 기다리는 타일 {n, power, landed}
@@ -82,7 +106,8 @@ export function mount(root, api) {
     actions.replaceChildren();
     if (faces) { status.textContent = "승부!"; return; }
     if (game.over) {
-      status.textContent = game.winner === null ? "비겼어요!" : watching ? `${nameOf(game.winner)} 승리!` : game.winner === seat ? "이겼어요!" : "아쉽게 졌어요.";
+      const late = game.timeout === null ? "" : game.timeout === seat ? "시간이 다 됐어요. " : `${nameOf(game.timeout)}님 시간이 다 됐어요. `;
+      status.textContent = late + (game.winner === null ? "비겼어요!" : watching ? `${nameOf(game.winner)} 승리!` : game.winner === seat ? "이겼어요!" : "아쉽게 졌어요.");
       return;
     }
     if (thrown) { status.textContent = " "; return; }
@@ -323,6 +348,11 @@ export function mount(root, api) {
     update(view, nextRoom) {
       const before = game;
       room = nextRoom;
+      const called = clock?.count !== view.clock?.count && view.clock?.count != null;
+      clock = view.clock && { ...view.clock, turn: view.turn, at: performance.now() };
+      tick();
+      // 초읽기가 시작됐을 뿐이면 고르거나 끌던 타일을 그대로 둔다.
+      if (called && before && !playing && still(before) === still(view)) { game = view; return 0; }
       if (view.turn !== room.seat || !view.hand?.includes(picked)) picked = null;
       const skip = playing;  // 앞의 연출이 덜 끝났으면 따라잡는다
       const now = ++show;
@@ -345,6 +375,6 @@ export function mount(root, api) {
       if (!before && !view.rounds.length && !view.pending) { deal(); wait(1300).then(() => show !== now || cue()); }
       return 0;
     },
-    destroy() { show++; thrown = null; },
+    destroy() { clearInterval(ticking); show++; thrown = null; },
   };
 }
