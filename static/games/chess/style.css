@@ -1,6 +1,6 @@
 @import "/static/games/_duel/style.css";
-.game-chess .chip.side0 { background: #f7f0dd; }
-.game-chess .chip.side1 { background: #26211f; }
+.game-chess .sidedot.side0 { background: #f7f0dd; }
+.game-chess .sidedot.side1 { background: #26211f; }
 .game-chess .marks .from { background: #f0c94a66; }
 .game-chess .marks .to { background: #f0c94aa0; }
 .game-chess .marks .picked { background: #4fb58a99; }

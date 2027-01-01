@@ -22,9 +22,9 @@ const SHAPES = {
   Q: `<path d="M36 58H64L69 79H31Z"/><path d="M22 30L37 45L38 20L50 42L62 20L63 45L78 30L68 61H32Z"/><circle cx="21" cy="27" r="5"/><circle cx="38" cy="17" r="5"/><circle cx="62" cy="17" r="5"/><circle cx="79" cy="27" r="5"/><path class="ink" d="M33 61H67M32 71H68"/>${BASE}`,
   K: `<path d="M35 60H65L69 79H31Z"/><path d="M50 33C58 25 78 26 78 42C78 52 69 55 67 63H33C31 55 22 52 22 42C22 26 42 25 50 33Z"/><path d="M46 6H54V13H61V20H54V31H46V20H39V13H46Z"/><path class="ink" d="M50 35V56M33 63H67M32 71H68"/>${BASE}`,
 };
-function draw(ch) {
+export function draw(ch) {
   const svg = document.createElementNS(NS, "svg"), white = ch === ch.toUpperCase();
-  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("viewBox", "7 2 86 91");
   const [fill, edge, ink] = white ? ["#fbf4e2", "#43331f", "#8a7350"] : ["#3b3431", "#0f0c0b", "#a3978c"];
   svg.innerHTML = `<g fill="${fill}" stroke="${edge}" stroke-width="3.5" stroke-linejoin="round">${SHAPES[ch.toUpperCase()]
     .replaceAll('class="ink"', `fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"`)
@@ -32,17 +32,20 @@ function draw(ch) {
   return svg;
 }
 
-let squares = "";
-for (let s = 0; s < 64; s++) if ((Math.floor(s / 8) + s) % 2) squares += `M${s % 8} ${Math.floor(s / 8)}h1v1h-1z`;
-const background = `<svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" fill="#ecd9b5"/><path d="${squares}" fill="#a97850"/></svg>`;
+export function background(cols = 8, rows = 8) {
+  let squares = "";
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if ((r + c) % 2) squares += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${cols} ${rows}" aria-hidden="true"><rect width="${cols}" height="${rows}" fill="#ecd9b5"/><path d="${squares}" fill="#a97850"/></svg>`;
+}
 
 const ENDINGS = {
   mate: "체크메이트예요.", stalemate: "체크는 아닌데 둘 수 있는 수가 없어요.", dead: "남은 말로는 아무도 이길 수 없어요.",
   repeat: "같은 모양이 세 번 나왔어요.", fifty: "50수 동안 잡은 말도, 움직인 폰도 없어요.", agreed: "서로 비기기로 했어요.",
 };
 
-export const mount = (root, api) => mountDuel(root, api, {
-  cols: 8, rows: 8, background, draw,
+export const spec = {
+  cols: 8, rows: 8, background: background(), draw,
+  weight: (ch) => ({ Q: 1, R: 0.7, B: 0.35, N: 0.35 })[ch.toUpperCase()] ?? 0,
   sides: ["흰색", "검은색"],
   names: { Q: "퀸", R: "룩", B: "비숍", N: "나이트" },
   counts: { Q: 1, R: 2, B: 2, N: 2, P: 8 }, order: ["Q", "R", "B", "N", "P"],
@@ -56,4 +59,5 @@ export const mount = (root, api) => mountDuel(root, api, {
   crowns: (view, from, to) => "Pp".includes(view.board[from]) && [0, 7].includes(Math.floor(to / 8)),
   notes: (last, view) => (view.reason === "mate" ? ["체크메이트!"] : view.check != null ? ["체크!"] : []),
   ending: (view, loser) => (view.reason === "resign" ? `${loser}님이 기권했어요.` : ENDINGS[view.reason]),
-});
+};
+export const mount = (root, api) => mountDuel(root, api, spec);

@@ -11,11 +11,12 @@
 .game-carcassonne .crew { display: flex; align-items: center; gap: 3px; font-size: 14px; color: var(--soft); }
 .game-carcassonne .man { width: 19px; height: 23px; display: block; }
 
-.game-carcassonne .map { position: relative; flex: 1; min-height: max(300px, 46dvh); border-radius: 14px; overflow: hidden; background: #2b5a63 radial-gradient(#ffffff14 1.5px, transparent 2px) 0 0 / 18px 18px; box-shadow: inset 0 0 40px #0006; }
+.game-carcassonne .map { position: relative; flex: 1; min-height: max(230px, 38dvh); border-radius: 14px; overflow: hidden; background: #2b5a63 radial-gradient(#ffffff14 1.5px, transparent 2px) 0 0 / 18px 18px; box-shadow: inset 0 0 40px #0006; }
 .game-carcassonne .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .game-carcassonne .fit { position: absolute; right: 8px; bottom: 8px; background: var(--deep); }
 .game-carcassonne .opens rect { fill: #ffffff0f; stroke: #ffffff30; stroke-width: 2; stroke-dasharray: 8 7; }
 .game-carcassonne .opens.mine rect { cursor: pointer; fill: #f0b84a2e; stroke: #f0b84a; stroke-width: 3.5; animation: carcassonne-open 1.3s ease-in-out infinite alternate; }
+.game-carcassonne .opens.mine.set rect { fill: #f0b84a14; stroke-opacity: .45; animation: none; }
 .game-carcassonne .opens.mine .near { fill: #f0b84ab0; animation: none; }
 .game-carcassonne .tile { filter: drop-shadow(0 2px 2px #0005); }
 .game-carcassonne .body { transform-origin: 50px 50px; }
@@ -25,32 +26,46 @@
 .game-carcassonne .last { fill: none; stroke-width: 5; opacity: .85; }
 .game-carcassonne .men, .game-carcassonne .glows { pointer-events: none; }
 .game-carcassonne .fig { filter: drop-shadow(0 2px 1px #0007); }
+.game-carcassonne .size { transform: scale(calc(1.05 * var(--man, 1))); }
+.game-carcassonne .spot rect { fill: none; stroke-width: 9; animation: carcassonne-spot .5s ease-in-out 3 alternate both; }
 .game-carcassonne .score rect { fill: #fff6c9; opacity: 0; stroke: var(--c); stroke-width: 6; animation: carcassonne-glow .8s ease-out both; }
 .game-carcassonne .gain { position: absolute; translate: -50% -100%; pointer-events: none; display: grid; justify-items: center; background: #fffaf0; color: #1d1a17; border: 3px solid var(--c); border-radius: 12px; padding: 3px 12px; white-space: nowrap; animation: carcassonne-gain .28s cubic-bezier(.2,1.7,.4,1) both; }
 .game-carcassonne .gain b { font-size: 24px; line-height: 1.1; }
-.game-carcassonne .gain span { font-size: 13px; }
+.game-carcassonne .gain span { font-size: 13px; font-weight: 700; }
+.game-carcassonne .gain small { font-size: 12px; color: #5c554a; }
+.game-carcassonne .gain.g1 b { font-size: 32px; }
+.game-carcassonne .gain.g2 { background: #ffd45a; }
+.game-carcassonne .gain.g2 b { font-size: 44px; }
+.game-carcassonne .gain.g2 span { font-size: 17px; }
+.game-carcassonne .pile { position: absolute; left: 12px; bottom: 12px; width: 46px; height: 46px; border-radius: 7px; display: grid; place-items: center; pointer-events: none; background: repeating-linear-gradient(45deg, #7a4b2c 0 6px, #8c5a36 6px 12px); box-shadow: inset 0 0 0 2px #e9cf9d, calc(var(--n) * .6px) calc(var(--n) * 1px) 0 #5b3720, calc(var(--n) * 1.2px) calc(var(--n) * 2px) 0 #3c2415, 4px 14px 12px #0006; }
+.game-carcassonne .pile b { font-size: 16px; background: #2a1a0edd; border-radius: 6px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
 
-.game-carcassonne .dock { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 14px; align-items: center; min-height: 164px; }
+.game-carcassonne .dock { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 8px 14px; align-items: center; min-height: 164px; }
 .game-carcassonne .hold { grid-row: 1 / 3; position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; box-shadow: 0 5px 14px #0007; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .game-carcassonne .hold.set { cursor: pointer; }
 .game-carcassonne .hold.lifted { opacity: .35; }
 .game-carcassonne .hold svg, .game-carcassonne .peek svg, .game-carcassonne .drag svg, .game-carcassonne .flyer svg { display: block; width: 100%; height: 100%; }
 .game-carcassonne .back { background: repeating-linear-gradient(45deg, #7a4b2c 0 8px, #8c5a36 8px 16px); }
 .game-carcassonne .mark circle { fill: #fffdf2; stroke: #1d1a17; stroke-width: 1.5; animation: carcassonne-mark 1s ease-in-out infinite alternate; }
+.game-carcassonne .mark.near circle { fill: var(--gold); animation: none; r: 13px; }
 .game-carcassonne .mark path { stroke: #1d1a17; }
 .game-carcassonne .mark > path { stroke-width: 2.4; stroke-linecap: round; }
 .game-carcassonne .say { display: grid; gap: 4px; align-content: center; min-width: 0; }
+.game-carcassonne .dock > .say:only-child { grid-column: 1 / -1; }
 .game-carcassonne .say b { font-size: 17px; }
-.game-carcassonne .leftover { color: var(--soft); font-size: 13px; }
 .game-carcassonne .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .game-carcassonne .chip { background: none; border: 1px solid var(--line); min-height: 36px; padding: 0 10px; font-size: 14px; }
 .game-carcassonne .chip.on { background: var(--gold); border-color: var(--gold); color: #2a1c00; font-weight: 700; }
 .game-carcassonne .acts { display: flex; gap: 7px; }
 .game-carcassonne .acts:empty { display: none; }
-.game-carcassonne .acts .plain { padding: 0 12px; white-space: nowrap; }
+.game-carcassonne .acts .plain { padding: 0 9px; white-space: nowrap; }
+.game-carcassonne .worker { background: #fffaf01c; border: 2px dashed var(--gold); width: 46px; flex: none; display: grid; place-items: center; touch-action: none; cursor: grab; -webkit-touch-callout: none; }
+.game-carcassonne .worker .man { width: 27px; height: 33px; animation: carcassonne-hop 1.1s ease-in-out infinite alternate; }
+.game-carcassonne .worker.lifted { opacity: .3; }
+.game-carcassonne .carry .man { width: 48px; height: 58px; }
 .game-carcassonne .stamp { position: relative; overflow: hidden; flex: 1; padding: 4px 8px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-carcassonne .stamp span { position: relative; display: block; line-height: 1.15; }
-.game-carcassonne .stamp small { display: block; font-size: 11px; font-weight: 400; }
+.game-carcassonne .stamp small { display: block; white-space: nowrap; font-size: 11px; font-weight: 400; }
 .game-carcassonne .gauge { position: absolute; inset: 0; background: var(--red); transform-origin: left; transform: scaleX(var(--p, 0)); }
 .game-carcassonne .wait { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; }
 .game-carcassonne .peek { width: 92px; height: 92px; flex: none; border-radius: 9px; overflow: hidden; box-shadow: 0 4px 10px #0007; }
@@ -79,3 +94,21 @@
 @keyframes carcassonne-mark { to { r: 7px; } }
 @keyframes carcassonne-glow { 25% { opacity: .75; } 100% { opacity: .15; } }
 @keyframes carcassonne-gain { from { transform: scale(.3); opacity: 0; } }
+@keyframes carcassonne-spot { from { opacity: .15; } to { opacity: 1; } }
+@keyframes carcassonne-hop { to { transform: translateY(-4px); } }
+
+/* 튜토리얼 */
+.game-carcassonne .scene { max-width: 100%; }
+.game-carcassonne .scene > svg { display: block; width: 100%; overflow: visible; }
+.game-carcassonne .scenes { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: center; }
+.game-carcassonne .scenes > div { display: grid; gap: 8px; }
+.game-carcassonne figure { margin: 0; display: grid; gap: 8px; justify-items: center; font-weight: 700; }
+.game-carcassonne .sample { position: relative; width: 118px; height: 118px; cursor: pointer; }
+.game-carcassonne .sample.big { width: min(250px, 70vw); height: min(250px, 70vw); }
+.game-carcassonne .sample > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.game-carcassonne .sample.man-home { display: flex; align-items: center; gap: 10px; cursor: default; width: auto; height: auto; font-size: 34px; color: var(--gold); min-width: 110px; }
+.game-carcassonne .man-home > .man { width: 42px; height: 51px; }
+.game-carcassonne .dot { position: absolute; width: 44px; height: 44px; translate: -50% -50%; border-radius: 50%; background: #fffdf2; color: #1d1a17; font-size: 24px; font-weight: 700; border: 2px solid #1d1a17; padding: 0; line-height: 1; }
+.game-carcassonne .crowd { display: flex; gap: 6px; }
+.game-carcassonne .crowd .man { width: 36px; height: 44px; }
+@media (min-width: 900px) { .stage.game-carcassonne { flex-direction: column; } }

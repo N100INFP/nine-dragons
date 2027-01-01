@@ -125,7 +125,7 @@ class StoneGame(BaseGame):
         return self.waiting() if self.ask is None else [1 - self.ask]
 
     def bot_delay(self):
-        return 0.9 if self.count else 1.6
+        return 1.5 if self.count else 1.8
 
     def play(self, i):
         raise NotImplementedError
