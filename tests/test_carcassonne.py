@@ -30,6 +30,9 @@ def put(g, kind, x, y, rot, what=None, index=0):
 
 def test_tiles_are_consistent():
     assert sum(land.FULL.values()) == 72
+    flags = sum(n for kind, n in land.FULL.items() if "F" in land.KINDS[kind][3])
+    temples = sum(n for kind, n in land.FULL.items() if "T" in land.KINDS[kind][3])
+    assert (flags, temples) == (10, 6)  # 원작 기본판의 깃발과 수도원 수
     for kind, (_, _, _, _, spots) in land.KINDS.items():
         for tile in land.TILES[kind]:
             # 들판 칸은 성이 아닌 변마다 두 칸씩, 겹치지 않는다
