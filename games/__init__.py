@@ -9,12 +9,13 @@ import pkgutil
 
 from .base import BaseGame
 
-# 목록 순서와, 아직 없는 게임에 보여 줄 소개. 게임이 생기면 Game 클래스의 값이 쓰인다.
-PLANNED = {
-    "nine_dragons": {"title": "아홉 용", "based_on": "구룡투", "summary": ""},
-    "splendor": {"title": "보석 상인", "based_on": "스플렌더", "summary": "보석을 모아 카드를 사고 점수를 겨뤄요."},
-    "cockroach": {"title": "허풍 벌레", "based_on": "바퀴벌레 포커", "summary": "카드를 건네며 허풍을 치고, 알아맞혀요."},
-    "catan": {"title": "섬 개척", "based_on": "카탄", "summary": "자원을 모으고 바꾸며 섬에 마을을 넓혀요."},
+# 목록에서 게임을 묶는 이름. 이 순서로 보이고, 게임이 하나도 없는 묶음은 나오지 않는다.
+CATEGORIES = {
+    "bluff": "눈치 싸움",
+    "light": "가벼운 보드게임",
+    "cards": "카드와 화투",
+    "classic": "바둑과 장기",
+    "strategy": "깊은 전략",
 }
 
 GAMES = {}
@@ -33,15 +34,18 @@ for info in pkgutil.iter_modules(__path__):
 
 
 def catalog():
-    result = []
-    for id in [*PLANNED, *(g for g in GAMES if g not in PLANNED)]:
-        g = GAMES.get(id)
-        if g is None:
-            result.append({"id": id, "ready": False, **PLANNED[id]})
-        else:
-            result.append({
-                "id": id, "ready": True, "title": g.title, "based_on": g.based_on,
-                "summary": g.summary, "min": g.min_players, "max": g.max_players,
-                "options": g.options, "bots": g.has_bots(),
-            })
-    return result
+    """묶음 순서로, 묶음 안에서는 짧은 게임부터."""
+    order = list(CATEGORIES)
+
+    def place(item):
+        g = item[1]
+        return order.index(g.category) if g.category in order else len(order), g.minutes, g.title
+
+    return [
+        {
+            "id": id, "title": g.title, "based_on": g.based_on, "summary": g.summary,
+            "category": CATEGORIES.get(g.category, "그 밖의 게임"), "minutes": g.minutes,
+            "min": g.min_players, "max": g.max_players, "options": g.options, "bots": g.has_bots(),
+        }
+        for id, g in sorted(GAMES.items(), key=place)
+    ]

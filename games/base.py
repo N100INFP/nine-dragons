@@ -13,6 +13,8 @@ class BaseGame:
     title = ""
     based_on = ""  # 원작 이름. 목록에 "○○ 방식"으로 보인다
     summary = ""
+    category = ""  # 목록에서 묶일 곳. games/__init__.py의 CATEGORIES 가운데 하나
+    minutes = 0  # 여기서 한 판 하는 데 걸리는 시간(분). 대강 적는다
     min_players = 2
     max_players = 2
     # 대기실에서 고르는 설정(확장판 등). 값은 self.options[id]로 들어온다.

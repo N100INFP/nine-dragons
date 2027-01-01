@@ -5,7 +5,7 @@
 
 ## 파일
 
-`<id>`는 영문 소문자와 `_`. 목록에 자리가 있는 게임은 `games/__init__.py`의 `PLANNED`에 있는 id를 그대로 씁니다.
+`<id>`는 영문 소문자와 `_`.
 
 | 파일 | 내용 |
 | --- | --- |
@@ -22,6 +22,7 @@
 자세한 약속은 `games/base.py`에 있습니다.
 
 - `title`, `based_on`, `summary`, `min_players`, `max_players`, `options` (확장판은 여기에)
+- `category`, `minutes`: 목록에서 나누는 기준. 종류는 `games/__init__.py`의 `CATEGORIES`에 있는 `"bluff"`, `"light"`, `"cards"`, `"classic"`, `"strategy"` 가운데 하나, 시간은 한 판에 걸리는 대강의 분
 - `player_range(options)`: 설정에 따라 인원이 바뀔 때만
 - `setup()`: `self.players`, `self.options`, `self.rng`로 첫 상태를 만듭니다. 자리는 들어온 순서이므로 첫 차례는 `self.rng`로 정합니다
 - `act(seat, action)`: `action`은 dict. 안 되는 행동은 `raise Illegal("이유")`. 복사본에서 실행되므로 되돌릴 필요가 없습니다

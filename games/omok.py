@@ -69,6 +69,7 @@ class Game(StoneGame):
     title = "오목"
     based_on = "오목"
     summary = "가로, 세로, 대각선으로 다섯 개를 먼저 이어요."
+    category, minutes = "classic", 10
     options = [
         BLACK_CHOICE,
         {"id": "samsam", "label": "쌍삼 금지", "type": "bool", "default": True},

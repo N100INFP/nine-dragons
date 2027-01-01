@@ -56,6 +56,7 @@ class Game(BaseGame):
     title = "낙타와 양탄자"
     based_on = "마라케시"
     summary = "낙타를 몰아 시장을 누비며, 양탄자를 넓게 깔아요."
+    category, minutes = "light", 30
     min_players, max_players = 2, 4
 
     def setup(self):

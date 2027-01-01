@@ -117,6 +117,7 @@ class Game(Duel):
     title = "체스"
     based_on = "체스"
     summary = "킹을 피할 곳 없이 몰아넣으면 이겨요."
+    category, minutes = "classic", 30
     options = [first_option("흰색(먼저)")]
 
     def begin(self):

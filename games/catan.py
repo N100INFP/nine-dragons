@@ -215,6 +215,7 @@ class Game(BaseGame):
     title = "다도해 개척기"
     based_on = "카탄"
     summary = "섬에 길과 마을을 짓고, 물건을 바꾸며 먼저 점수를 채워요."
+    category, minutes = "strategy", 80
     min_players = 2
     max_players = 6
     stall, due, crops = None, None, 0  # 이 값이 생기기 전에 맡겨 둔 판도 이어지게

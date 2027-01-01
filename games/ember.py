@@ -23,6 +23,7 @@ class Game(BaseGame):
     title = "마지막 불씨"
     based_on = "반지의 제왕: 중간계를 위한 결투"
     summary = "불씨를 지키는 여명과 뒤쫓는 그믐, 둘이서 겨루는 세 갈래 승부예요."
+    category, minutes = "strategy", 40
     min_players = 2
     max_players = 2
     options = [{"id": "allies", "label": "확장: 동료와 기운", "type": "bool", "default": False}]

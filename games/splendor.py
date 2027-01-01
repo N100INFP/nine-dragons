@@ -64,6 +64,7 @@ class Game(BaseGame):
     title = "달빛 찻집"
     based_on = "스플렌더"
     summary = "재료를 모아 메뉴를 열고 단골손님을 맞이해요."
+    category, minutes = "light", 30
     min_players = 2
     max_players = 4
 
