@@ -57,3 +57,7 @@
   .game-nine_dragons .hand .tile { height: 52px; min-height: 0; font-size: 28px; }
 }
 .stage.game-nine_dragons .player { width: min(260px, 100%); text-align: left; }
+/* 승부처에서 부딪히기 직전: 주위가 어두워지고 두 타일만 남는다 */
+.game-nine_dragons .arena.final { z-index: 4; box-shadow: 0 0 0 100vmax #000a; background: #0e2b27; }
+.game-nine_dragons .arena.final .duel { scale: 1.18; transition: scale 1.2s ease-in; }
+.game-nine_dragons .point { display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 26px; color: var(--gold); text-shadow: 0 2px 8px #000; }
