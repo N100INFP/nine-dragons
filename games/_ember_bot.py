@@ -101,7 +101,7 @@ def worth(g, s):
     total += len(p["links"]) * 0.45 * min(1, left / 2)
     # 길
     total += p["step"] * 0.55 + 15 * (p["step"] / TRACK) ** 3 - p["jam"] * 1.1
-    # 부족
+    # 종족
     count = min(6, g.tribes(s))
     total += TRIBE[count] * (0.35 + 0.65 * min(1, left / 1.2)) if count < 6 else 900
     total += sum(0.7 for n in p["tribes"] if n == 1) * min(1, left / 2)

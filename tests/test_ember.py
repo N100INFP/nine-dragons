@@ -68,7 +68,7 @@ def test_view_hides_secrets():
 def test_prices():
     g = game()
     p = g.people[0]
-    card = find(name="바람 타는 연")  # SCC
+    card = find(name="바람을 탄 날개")  # SCC
     assert g.card_price(0, card) == 3
     p["skills"] = [0, 0, 1, 0, 0]
     p["choices"] = ["TSC", "LW"]  # 여럿 가운데 하나만 쓴다
@@ -117,7 +117,7 @@ def test_path_rides_along_and_wins():
 def test_tokens_that_last():
     g = game()
     g.people[0]["tokens"] = ["market", "stride"]
-    give(g, find(name="야시장"))
+    give(g, find(name="국경의 밤시장"))
     assert g.turn == 0 and g.people[0]["coins"] == 24 and g.people[0]["step"] == 1
     g = game()
     g.people[0]["tokens"] = ["muster", "anywhere"]
@@ -145,7 +145,7 @@ def test_sites():
 def test_tribes():
     g = game()
     g.people[0]["tribes"] = [1, 1, 0, 0, 0, 0]
-    give(g, find(chapter=0, tribe=0))  # 같은 부족 둘: 그 부족 징표 둘 가운데 하나
+    give(g, find(chapter=0, tribe=0))  # 같은 종족 둘: 그 종족 징표 둘 가운데 하나
     values = g.view(0)["ask"]["values"]
     assert [TOKENS[t]["tribe"] for t in values] == [0, 0]
     assert g.view(1)["ask"] == {"kind": "token", "count": 1}

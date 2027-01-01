@@ -24,13 +24,13 @@ const ART = {
   // 두 편
   side0: '<path d="M12 1c1 5 7 7 7 14a7 7 0 0 1-14 0c0-4 3-5 3-9 2 1 3 2 4 4 1-3 1-6 0-9z"/>',
   side1: '<path d="M15 2a10 10 0 1 0 7 14A9 9 0 0 1 15 2z"/>',
-  // 부족: 사슴 곰 여우 수달 부엉이 두꺼비
-  tribe0: '<path d="M7 11C3 10 2 6 3 2M4 6l-3-1M17 11c4-1 5-5 4-9M20 6l3-1M7 11h10l-2 8-3 3-3-3z"/><path class="eye" d="M10 14v1M14 14v1"/>',
-  tribe1: '<circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="12" cy="13" r="9"/><path class="eye" d="M9 11v1M15 11v1M11 16h2"/>',
-  tribe2: '<path d="M3 2l6 5h6l6-5-1 11-8 9-8-9z"/><path class="eye" d="M8.500 12l2 1M15.500 12l-2 1"/>',
-  tribe3: '<circle cx="5" cy="8" r="2"/><circle cx="19" cy="8" r="2"/><ellipse cx="12" cy="12" rx="8" ry="9"/><path class="eye" d="M9 10v1M15 10v1M12 14v2M8 15l-6-1M8 17l-5 2M16 15l6-1M16 17l5 2"/>',
-  tribe4: '<path d="M4 2l4 3h8l4-3v12c0 5-4 8-8 8s-8-3-8-8z"/><path class="eye" d="M8.500 9v2M15.500 9v2M12 13v2"/>',
-  tribe5: '<circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><ellipse cx="12" cy="14" rx="11" ry="8"/><path class="eye" d="M6 5v2M18 5v2M6 15c4 3 8 3 12 0"/>',
+  // 종족: 숲요정 난쟁이 작은이 기사단 마법사 나무거인
+  tribe0: '<path d="M20 2C9 2 3 8 4 18c10 1 17-5 16-16zM2 23C6 15 11 10 16 6" /><path class="eye" d="M5 18C8 13 12 9 16 6"/>',
+  tribe1: '<path d="M11 6h2v17h-2zM10 3C6 1 2 3 1 8c2 4 6 5 9 3zM14 3c4-2 8 0 9 5-2 4-6 5-9 3z"/>',
+  tribe2: '<circle cx="8" cy="7" r="4"/><circle cx="16" cy="7" r="4"/><circle cx="8" cy="14" r="4"/><circle cx="16" cy="14" r="4"/><path d="M12 11l-1 12h3z"/>',
+  tribe3: '<path d="M12 1l2.500 4v10h-5V5zM5 15h14v3H5zM11 18h2v5h-2z"/>',
+  tribe4: '<path d="M14 1L7 16h11zM2 17c6-3 14-3 20 0-5 4-15 4-20 0z"/><path class="eye" d="M12 9l1 2 2 0-1.500 1.500"/>',
+  tribe5: '<path d="M12 1c5 0 8 3 7 7 4 2 3 8-3 8h-2l1 7H9l1-7H8c-6 0-7-6-3-8-1-4 2-7 7-7z"/><path class="eye" d="M9 9v1.500M15 9v1.500M10 13h4"/>',
 };
 export function icon(name, cls = "") {
   const i = el("i", `e-ico ${name} ${cls}`);
@@ -40,3 +40,11 @@ export function icon(name, cls = "") {
 // 이어지는 카드의 표식. 같은 글자끼리 짝이다
 const MARKS = { a: "●", b: "▲", c: "■", d: "◆", e: "★", f: "✚", g: "◐", h: "▼", i: "⬟", j: "◎", k: "✦", l: "◗", m: "⬢", n: "✖", o: "♣", p: "♠", q: "♦" };
 export const mark = (id) => (MARKS[id] ?? id) + "\uFE0E";
+
+// 지도의 땅마다 지형 그림. 이름을 읽기 전에 눈으로 구별된다
+const HILL = '<path d="M0 12L7 0l7 12zM10 12l5-8 6 8z"/>', TREE = '<path d="M6 0l6 9H8v5H4V9H0z"/>', WAVE = '<path d="M0 4c3-4 6-4 9 0s6 4 9 0" />', REED = '<path d="M2 12C2 6 0 4 0 0M5 12C5 5 8 4 9 1M9 12c0-4 3-5 5-7" />', THORN = '<path d="M0 12C4 0 12 0 16 12M4 5L1 2M8 3V-2M12 5l3-3" />', DUNE = '<path d="M0 8c5-8 10-8 15 0M8 8c3-5 7-5 10 0" />', FIRE = '<path d="M0 14L6 2h6l6 12zM7 2C5-1 9-3 8-6M11 2c0-3 3-3 2-7" />';
+const LAND = [[HILL, [[26, 100], [44, 132], [48, 56]]], [TREE, [[78, 60], [92, 50], [104, 62], [84, 160], [98, 168], [112, 176], [96, 36]]], [WAVE, [[148, 24], [224, 24], [210, 52], [146, 58]]], [REED, [[150, 96], [186, 98], [140, 170], [156, 182]]], [THORN, [[252, 50], [214, 128], [250, 118], [230, 74]]], [DUNE, [[192, 188], [236, 190], [256, 150], [172, 196]]], [FIRE, [[316, 76], [286, 152], [322, 162], [300, 100]]]];
+export const TERRAIN = LAND.map(([d, at]) => at.map(([x, y]) => `<g transform="translate(${x} ${y})">${d}</g>`).join("")).map((g, r) => `<g class="e-ground r${r}">${g}</g>`).join("");
+
+// 길의 풍경: 왼쪽은 어둠, 오른쪽 끝은 봉화가 오를 샛별봉
+export const RANGE = `<svg class="e-range" viewBox="0 0 340 42" preserveAspectRatio="none" aria-hidden="true"><path d="M0 42V30l22-9 18 8 26-14 22 13 30-10 26 9 28-15 30 14 26-9 24 8 30-17 18 10 12-16 18-2 10 22v10z"/><path d="M0 42v-6l40-5 34 6 42-8 40 7 48-9 44 7 46-10 30 6 16-3v15z"/></svg>`;
