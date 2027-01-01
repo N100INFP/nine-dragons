@@ -121,3 +121,16 @@
   .game-splendor .n3 .t-player header > small { display: none; } .game-splendor .t-goods { margin-top: 5px; } .game-splendor .t-game { padding: 6px; }
   .game-splendor .t-pile { min-height: 50px; } .game-splendor .t-pile .t-ico { width: 27px; height: 27px; transform: translateX(-7px); } .game-splendor .t-pantry { padding: 4px; } .game-splendor .t-bar { min-height: 42px; }
 }
+
+/* 튜토리얼 장면 */
+.game-splendor .t-lesson { width: min(330px, 100%); gap: 16px !important; padding: 16px !important; }
+.game-splendor .t-gems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: center; font-weight: 700; } .game-splendor .t-gems span { display: grid; gap: 4px; justify-items: center; } .game-splendor .t-gems .t-ico { width: 46px; height: 46px; }
+.game-splendor .t-one { display: grid; justify-items: center; } .game-splendor .t-one .t-card { width: 104px; min-height: 130px; } .game-splendor .t-lesson .t-card .t-art { height: 52px; }
+.game-splendor .t-read { position: relative; display: grid; grid-template-columns: 1fr 120px 1fr; align-items: start; gap: 8px; color: var(--glow); } .game-splendor .t-read .t-card { min-height: 150px; } .game-splendor .t-read > b:first-child { text-align: right; } .game-splendor .t-read > b:last-child { grid-column: 2; text-align: center; }
+.game-splendor .t-mine { display: grid; gap: 4px; padding: 8px; border-radius: 12px; border: 2px solid var(--edge); background: #0b2c48; min-height: 84px; }
+.game-splendor .five { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } .game-splendor .t-lesson .t-have { min-height: 36px; }
+.game-splendor .t-lesson .t-zone { position: static; } .game-splendor .t-guests.one .t-name { display: block; font-size: 14px; } .game-splendor .t-guests.one .t-amt { font-size: 18px; } .game-splendor .t-guests.one .t-guest { padding: 12px; }
+
+/* 이름이 먼저, 덧붙인 말이 나중에 줄어든다 */
+.game-splendor .t-who { flex: 0 1 auto; } .game-splendor .t-player header > small { flex: 0 999 auto; min-width: 0; } .game-splendor .t-player header > strong { flex: none; }
+
