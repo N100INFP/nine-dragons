@@ -5,7 +5,7 @@
   1 거의 아무렇게나  2 형세를 자주 잘못 본다  3 가끔 잘못 본다
   4 제대로 본다      5 상대의 다음 수까지 본다
 """
-from ._ember_data import ALLIES, CARDS, EMBER, GAP, GOAL, LAYOUTS, TOKENS
+from ._ember_data import ALLIES, CARDS, TRACK
 
 BLUR = {2: 5.0, 3: 2.0, 4: 0.3, 5: 0.0}
 WIDE = 5  # 5단계가 상대의 대답까지 보는 후보 수
@@ -16,7 +16,7 @@ class Dice:
     """복사본 안에서 장이 바뀔 때 쓰는 가벼운 무작위."""
 
     def __init__(self, rng):
-        self.sample = rng.sample
+        self.sample, self.choice = rng.sample, rng.choice
 
 
 def twin(g):
@@ -25,7 +25,7 @@ def twin(g):
     new.people = [{k: v[:] if type(v) is list else v for k, v in p.items()} for p in g.people]
     for name in ("units", "forts", "stacks"):
         setattr(new, name, [row[:] for row in getattr(g, name)])
-    for name in ("pile", "sites", "decks", "discard", "queue", "slots", "up", "charms", "winners"):
+    for name in ("pile", "sites", "decks", "discard", "buried", "blocks", "queue", "slots", "up", "charms", "winners"):
         setattr(new, name, getattr(g, name)[:])
     new.log = []
     return new
@@ -35,17 +35,18 @@ def imagine(g, seat, rng):
     """seat가 모르는 것을 다시 섞은 복사본."""
     new = twin(g)
     new.rng = Dice(rng)
-    k = g.chapter
-    # 이번 장에서 한 번이라도 앞면이었던 카드만 안다
+    k, choosing = g.chapter, g.queue[0][0] if g.queue else None
     hidden = [i for i, c in enumerate(g.slots) if c is not None and not g.up[i]]
-    down = {g.slots[i] for i in hidden}
-    unseen = [c for c in CARDS if CARDS[c]["chapter"] == k and (c not in g.decks[k] or c in down)]
-    for i, c in zip(hidden, rng.sample(unseen, len(hidden))):
-        new.slots[i] = c
+    if choosing != "revive":  # 버린 카드를 고르는 중이면 빠진 카드까지 본 것이다
+        out = [c for c in g.buried if CARDS[c]["chapter"] == k]
+        mixed = rng.sample(out + [g.slots[i] for i in hidden], len(out) + len(hidden))
+        for i in hidden:
+            new.slots[i] = mixed.pop()
+        new.buried = [c for c in g.buried if CARDS[c]["chapter"] != k] + mixed
     for later in range(k + 1, 3):
-        new.decks[later] = rng.sample([c for c in CARDS if CARDS[c]["chapter"] == later], 20)
+        new.decks[later] = rng.sample(g.decks[later], 23)
     new.pile = rng.sample(g.pile, len(g.pile))
-    if not (g.queue and g.queue[0][0] == "token"):  # 고르는 중이면 이미 펼쳐 본 것이다
+    if choosing != "token":  # 고르는 중이면 이미 펼쳐 본 것이다
         new.stacks = [rng.sample(s, len(s)) for s in g.stacks]
     foe = new.people[1 - seat]
     if foe["hand"]:
@@ -60,26 +61,32 @@ def moves(g):
     s = g.turn
     if g.queue:
         out = [{"type": "pick", "value": v} for v in g.choices()]
-        if g.queue[0][0] in ("move", "grey", "forget", "revive"):
+        if g.queue[0][0] == "move":
             out.append({"type": "pick", "value": None})
         return out
     if g.acted:
         return [{"type": "end"}] + [{"type": "ally", "ally": a} for a in g.callable(s)]
-    out, purse = [], g.people[s]["coins"]
+    out, purse, order = [], g.people[s]["coins"], g.order(s)
+    if order:
+        if not order[2] and g.card_price(s, g.slots[order[1]]) <= purse:
+            out.append({"type": "take", "slot": order[1], "how": "play"})
+        return [*out, {"type": "take", "slot": order[1], "how": "sell"}]
     for i, c in enumerate(g.slots):
         if c is not None and g.free(i):
             if g.card_price(s, c) <= purse:
                 out.append({"type": "take", "slot": i, "how": "play"})
             out.append({"type": "take", "slot": i, "how": "sell"})
-    out += [{"type": "site", "region": r} for r in g.sites if g.site_price(s, r) <= purse]
+    out += [{"type": "site", "region": r} for r in g.sites
+            if r not in g.people[s]["barred"] and g.site_price(s, r) <= purse]
     return out
 
 
 TRIBE = (0, 0.8, 2.2, 4.2, 7.0, 11.5, 900)
 LAND = (0, 0.8, 1.8, 3.0, 4.8, 7.8, 14.0, 900)
 FIRST = (1.9, 1.3, 0.6, 0.2)
-LONG = {"feather": 5.0, "pilgrim": 3.0, "muster": 2.8, "ambush": 2.8, "guide": 2.0, "deed": 2.0, "peddler": 1.6,
-        "stride": 3.4, "sage": 4.0, "festival": 2.0}
+LONG = {"feather": 5.0, "pilgrim": 3.0, "muster": 2.8, "anywhere": 2.6, "guide": 2.2, "deed": 2.0, "peddler": 1.8,
+        "stride": 2.0, "sage": 4.0, "market": 2.4, "march": 2.4, "escort": 3.0}
+DENY = {"skill": 1.0, "coin": 0.8, "path": 1.8, "army": 1.6, "tribe": 2.0, "trick": 1.4}
 
 
 def worth(g, s):
@@ -93,11 +100,7 @@ def worth(g, s):
     total += len(p["choices"]) * 1.7 * keen
     total += len(p["links"]) * 0.45 * min(1, left / 2)
     # 길
-    if g.sides[s] == EMBER:
-        near = p["step"] / GOAL
-    else:
-        near = max(0, 1 - g.distance() / (GAP + 3))
-    total += p["step"] * 0.55 + 15 * near ** 3
+    total += p["step"] * 0.55 + 15 * (p["step"] / TRACK) ** 3 - p["jam"] * 1.1
     # 부족
     count = min(6, g.tribes(s))
     total += TRIBE[count] * (0.35 + 0.65 * min(1, left / 1.2)) if count < 6 else 900
@@ -116,6 +119,14 @@ def worth(g, s):
         total += LONG.get(t, 0) * (1 if t == "feather" else min(1, 0.2 + left * 0.45))
     if p["power"]:
         total += min(p["power"], 4) * 1.3 + 0.7 * (len(p["hand"]) + len(p["out"]) > 0)
+    # 상대 동료에게 막힌 것
+    total -= sum(0.6 + 1.6 * (p["tribes"][k] == 1) for k in p["locked"])
+    total -= sum(1.2 for r in p["barred"] if r in g.sites) + 0.4 * sum(b[1] == s for b in g.blocks)
+    order = g.order(s)
+    if order:
+        c = CARDS[g.slots[order[1]]]
+        good = DENY[c["kind"]] + (c["kind"] == "tribe" and not p["tribes"][c["tribe"]])
+        total -= 1.5 + good if order[2] else 2.5 - good / 2
     return total
 
 

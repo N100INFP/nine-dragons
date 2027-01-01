@@ -117,3 +117,12 @@
   .game-ember .e-game { gap: 5px; padding: 6px 8px; } .game-ember .e-tabs button { min-height: 36px; }
   .game-ember .e-track { height: 38px; } .game-ember .e-map { width: 78%; justify-self: center; }
 }
+.game-ember .e-gift.up { top: 12px; } .game-ember .e-run { z-index: 2; }
+.game-ember .e-jam { position: absolute; right: -7px; bottom: -3px; background: #7ce0e6; color: #10303a; border-radius: 50%; width: 16px; height: 16px; display: grid; place-items: center; font-size: 11px; }
+.game-ember .e-need.many .e-ico { width: 10.5px; height: 10.5px; } .game-ember .e-cost .e-need.many .e-ico { width: 20px; height: 20px; } .game-ember .e-site .e-need.many .e-ico { width: 13px; height: 13px; }
+.game-ember .e-face.any .e-ico { width: 16px !important; height: 16px !important; }
+.game-ember .e-have > .two { flex: 1.5; gap: 0; } .game-ember .e-have > .two .e-ico { width: .8em; height: .8em; }
+.game-ember .e-gate { position: absolute; translate: -50% -50%; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--k, #14152a); color: #fff; border: 2px solid #fff; font-size: 11px; font-weight: 900; pointer-events: none; z-index: 1; }
+.game-ember button.e-gate { width: 34px; height: 34px; min-height: 0; padding: 0; background: #ffe08a; color: #3a2a00; pointer-events: auto; animation: ember-can 1s ease-in-out infinite; }
+@media (min-width: 900px) { .game-ember .e-need.many .e-ico { width: 15px; height: 15px; } .game-ember .e-site .e-need.many .e-ico { width: 17px; height: 17px; } }
+.game-ember .e-have:has(.two) > span { font-size: 12px; gap: 0; } .game-ember .e-have:has(.two) > span:not(.two) .e-ico { width: 1em; height: 1em; }
