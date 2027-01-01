@@ -251,7 +251,6 @@ class Game(BaseGame):
 
     def bot_delay(self):
         # 사람이 카드를 자꾸 들었다 놓아도 차례가 미뤄지지 않게 시작한 때부터 잰다.
-        show = 2.6 if self.last and not self.points and not self.fuss else 0.9
-        if self.last and self.last["pair"] and show > 1:
-            show += 0.5
+        # 짝이 맞았는지와 상관없이 같은 틈을 둔다. 뽑은 카드와 "○○님 차례"가 보일 시간이다.
+        show = 3.3 if self.last and not self.points and not self.fuss else 1.0
         return show if time.time() - self.since < 8 else 0.3

@@ -60,3 +60,24 @@
 .game-oldmaid .jail i:nth-of-type(5) { left: 86%; }
 .game-oldmaid .jail.drop i { animation: om-bars .35s ease-in both; }
 @keyframes om-bars { from { transform: translateY(-100%); } }
+
+.game-oldmaid .pick.held { z-index: 5; transition: none; }
+.game-oldmaid .pick.held .pcard { animation: none; scale: 1.1; }
+.game-oldmaid .pick.held.out .pcard { filter: drop-shadow(0 0 14px var(--gold)) brightness(1.2); }
+.game-oldmaid .pick.held .finger { display: none; }
+.game-oldmaid .arena { transition: box-shadow .3s; }
+/* 내 카드가 뽑힐 차례 */
+.game-oldmaid .arena.hunted { box-shadow: inset 0 0 0 3px #b79cf0, inset 0 0 34px #b79cf077; }
+.game-oldmaid .arena.cursed { box-shadow: inset 0 0 0 4px var(--red), inset 0 0 60px #e2442faa; }
+.game-oldmaid .show.freed { animation: om-freed .4s ease-out; }
+@keyframes om-freed { 50% { transform: translateY(-14px) scale(1.06); } }
+.game-oldmaid .panel .thief .pcard { filter: drop-shadow(0 0 7px var(--red)); }
+.game-oldmaid .secret { text-align: center; font-size: 14px; color: #ffb09c; }
+
+/* 튜토리얼 */
+.stage.game-oldmaid { border-radius: 16px; background: radial-gradient(circle at 50% 40%, #4a3674, #2a1e47 75%); gap: 9px; padding: 12px 8px; }
+.stage.game-oldmaid > small { padding: 4px 0 18px; }
+.stage.game-oldmaid .hand { width: 100%; }
+.stage.game-oldmaid button.pick { touch-action: none; }
+.stage.game-oldmaid .show { margin: 0 auto; }
+.stage.game-oldmaid .show .pcard { width: var(--hc); }
