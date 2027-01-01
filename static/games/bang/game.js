@@ -28,7 +28,7 @@ export function cardFace(c, tag = "div") {
   const e = el(tag, `card ${groupOf(c.kind)}`,
     el("span", c.suit === 1 || c.suit === 2 ? "suit red" : "suit", `${SUITS[c.suit]}${rankOf(c.rank)}`),
     GUNS[c.kind] ? el("span", "range", `거리 ${GUNS[c.kind]}`) : null,
-    icon(c.kind), el("b", "", CARDS[c.kind][0]));
+    icon(c.kind), el("b", CARDS[c.kind][0].length > 5 ? "long" : "", CARDS[c.kind][0]));
   if (tag === "button") e.type = "button";
   return e;
 }
