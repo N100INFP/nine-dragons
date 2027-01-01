@@ -7,10 +7,12 @@ from collections import deque
 from itertools import combinations
 
 from .base import Illegal
-from .chimney import EDGES, ERAS, HAND, KINDS, MARKETS, N, NEAR, SLOTS, Game
+from .chimney import DEBT, EDGES, ERAS, HAND, LOANS, KINDS, MARKETS, N, NEAR, SLOTS, Game
 
 BLUR = {1: 14.0, 2: 5.5, 3: 2.4, 4: 1.1, 5: 0}
 COIN = 0.22   # 냥 하나의 값. NPC끼리 겨루게 해서 골랐다
+THIRST = 0.2  # 밑천이 모자랄 때 냥의 값에 더하는 몫
+CARD = 0.5    # 기별패 한 장의 값
 UNKNOWN = {"market": 0, "goods": {}, "points": 0, "money": 0}
 
 
@@ -21,9 +23,11 @@ def clone(g, seat):
     c.sim, c.rng = True, None
     c.slots = [s and s[:] for s in g.slots]
     c.roads = g.roads[:]
-    c.seats = [{**s, "parts": dict(s["parts"]), "orders": s["orders"] if i == seat else [UNKNOWN] * len(s["orders"])}
+    c.seats = [{**s, "parts": dict(s["parts"]), "orders": s["orders"] if i == seat else [UNKNOWN] * len(s["orders"]),
+                "cards": s["cards"] if i == seat else [None] * len(s["cards"])}
                for i, s in enumerate(g.seats)]
     c.board = g.board[:]
+    c.deck = c.pile = None
     return c
 
 
@@ -75,7 +79,9 @@ class Mind:
     def value(self, g, spent):
         me, left = g.seats[self.seat], self.acts - spent
         road, shop = g.era_points(self.seat)
-        total = me["score"] + (road + shop) * self.eras + me["money"] * self.coin
+        cart = sum(1 for r in g.roads if r and r[0] == self.seat and not r[1])
+        total = me["score"] + (road + shop) * self.eras - cart * (self.eras > 1)  # 수레길은 마지막 연대 전에 사라진다
+        total += me["money"] * self.coin + min(me["money"], 14, left * 2) * THIRST - DEBT * me["loans"]
         if left <= 0:
             return total - 2 * len(me["orders"])
         later = max(0, left - 2) / 2          # 앞으로 받을 벌이의 횟수
@@ -85,6 +91,7 @@ class Mind:
                 total += later * self.coin
                 total += min(s[3], left) * 0.55
                 kinds.add(s[1])
+        total += later * self.coin * -me["loans"] + min(len(me["cards"]), left) * CARD
         total += len(kinds) * min(1.6, left * 0.12)
         dists, hopes = {}, []
         for o in me["orders"]:
@@ -126,6 +133,8 @@ def moves(g, seat):
         for pair in combinations(range(len(g.board)), 2):
             yield {"type": "take", "picks": list(pair)}
     yield {"type": "labor"}
+    if me["loans"] < LOANS:
+        yield {"type": "loan"}
 
 
 def ranked(mind, g, seat, spent):
@@ -136,6 +145,7 @@ def ranked(mind, g, seat, spent):
             c.do(seat, move)
         except Illegal:
             continue
+        c.left -= 1
         out.append((mind.value(c, spent + 1), n, move, c))
     out.sort(key=lambda x: (-x[0], x[1]))
     return out

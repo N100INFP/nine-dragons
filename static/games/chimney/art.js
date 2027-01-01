@@ -1,5 +1,6 @@
 // 굴뚝골의 그림. 모두 이 게임을 위해 새로 그린 도형이다.
 export const SEATS = ["#e2604a", "#4d9be0", "#e9b63c", "#a77ad9"];
+export const VALE = [["윗골", "#cfdcec"], ["볕골", "#f6dca0"], ["여울골", "#bfe3dc"], ["아랫골", "#efc9b4"]];
 export const GOOD = { c: "숯", s: "쇠", w: "천", p: "그릇" };
 export const SHOP = { c: "숯가마", s: "대장간", w: "베틀집", p: "가마터" };
 
@@ -64,7 +65,7 @@ export function towns(map, L) {
   let s = "";
   map.places.forEach(([name, x, y], p) => {
     const w = L.wide[p] * 47 + 10;
-    s += `<rect x="${x - w / 2}" y="${y - 27}" width="${w}" height="54" rx="12" fill="#efe2bd" stroke="#6b5836" stroke-width="2"/>` + label(x, y + 45, name);
+    s += `<rect x="${x - w / 2}" y="${y - 27}" width="${w}" height="54" rx="12" fill="${VALE[map.district[p]][1]}" stroke="#6b5836" stroke-width="2"/>` + label(x, y + 45, name);
   });
   map.markets.forEach(([name, x, y]) => {
     s += `<g transform="translate(${x} ${y})"><circle r="30" fill="#7c3328" stroke="#ffd98a" stroke-width="4"/><path d="M-17-3 0-16 17-3z" fill="#ffd98a"/><path d="M-13-2h26v14h-26z" fill="#fbf3e0"/><path d="M-13-2h6v7h-6zM-1-2h6v7h-6zM11-2h2v7h-2z" fill="#d95b43"/></g>` + label(x, y + 49, name, "big");
