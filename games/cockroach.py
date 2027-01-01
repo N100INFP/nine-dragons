@@ -147,5 +147,10 @@ class Game(BaseGame):
         return choose(self.view(seat), seat, level, rng)
 
     def bot_delay(self):
-        # game.js의 연출 시간(뒤집기 3.2초, 내밀기 1초)보다 넉넉히 둔다.
-        return 4.3 if self.phase == "offer" and self.last else 2.2
+        # game.js가 보여 주는 연출이 끝나고 1초쯤 뒤에 움직인다.
+        if self.phase != "offer" or not self.last:
+            return 2.1
+        last, near = self.last, self.limit - 1
+        edge = any(self.table[i][last["claim"]] >= near for i in (last["from"], last["by"]))
+        alarm = self.table[last["taker"]][last["kind"]] >= near
+        return 4.1 + 0.7 * edge + 1.1 * alarm
