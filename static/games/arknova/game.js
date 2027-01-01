@@ -1,9 +1,10 @@
 // 온누리 동물원 화면. 상태가 올 때마다 전체를 다시 그리고, 바뀐 것은 motion.js가 움직여 보여 준다.
 import { el, button } from "/static/ui.js";
-import { sfx, buzz } from "/static/fx.js";
+import { sfx, buzz, pop, shake } from "/static/fx.js";
 import * as I from "./info.js";
 import * as M from "./map.js";
-import { play, gauge } from "./motion.js";
+import { play } from "./motion.js";
+import { createDrag } from "./drag.js";
 const { CARDS, KINDS, ACTIONS, ICON, RES, MAPS } = I;
 
 export const width = 1240;
@@ -41,7 +42,7 @@ const put = (node, ...kids) => { node.append(...kids.filter((k) => k != null && 
 const josa = (word, a, b) => { const code = word.charCodeAt(word.length - 1) - 0xac00; return word + (code >= 0 && code % 28 ? a : b); };
 
 export function mount(root, api) {
-  let v, room, seat, me, p, tab = "zoo", look = 0, mode = null, picks = [], detail = null, key = "", asked = "", first = true, gone = false, busy = false, sent = -1;
+  let v, room, seat, me, p, tab = "zoo", look = 0, mode = null, picks = [], detail = null, key = "", asked = "", landed = null, first = true, gone = false, busy = false, sent = -1;
 
   const nameOf = (s) => room.players[s]?.name ?? "?";
   const send = async (m) => {
@@ -78,12 +79,15 @@ export function mount(root, api) {
     return null;
   }
 
+  /** 행동을 고르기 전에도 지금 낼 수 있는 카드를 알려 준다 */
+  const canPlay = (id) => id[0] !== "p" && myTurn() && !mode && me.hand.includes(id) && !why(id) && extra(id) !== null;
+
   /* ── 카드 ── */
   function badge(k) { return el("i", `z-tag ${k}`, ICON[k]); }
   const iconsOf = (c) => (c.t === "animal" ? [...c.sp, ...c.land, ...Array(c.rock ?? 0).fill("rock"), ...Array(c.water ?? 0).fill("water")] : c.icons ?? (c.icon ? [c.icon] : []));
   const costOf = (id) => me?.play[id]?.cost ?? CARDS[id].cost;
   function card(id, { on = false, dim = false, glow = false, n = null, onclick } = {}) {
-    const c = CARDS[id], b = button("", `z-card ${c.t}${c.sp ? ` ${c.sp[0]}` : ""}${on ? " on" : ""}${dim ? " dim" : ""}${glow ? " glowing" : ""}`, onclick ?? (() => { sfx("tap"); detail = id; draw(); }));
+    const c = CARDS[id], b = button("", `z-card ${c.t}${c.sp ? ` ${c.sp[0]}` : ""}${on ? " on" : ""}${dim ? " dim" : ""}${glow ? " glowing" : ""}${canPlay(id) ? " can" : ""}`, onclick ?? (() => { sfx("tap"); detail = id; draw(); }));
     b.dataset.card = id;
     const halls = { rept: "파충류관", bird: "새장", farm: "농장", sea: "수족관" };
     const top = c.t === "animal" ? [el("b", "", `💰${costOf(id)}`), el("small", "", c.only ? halls[Object.keys(c.hall)[0]] : `${c.size}칸`)]
@@ -120,7 +124,8 @@ export function mount(root, api) {
     const q = v.players[look], mineToo = look === seat, g = mineToo ? ghostNow() : null;
     const rooms = mineToo && (me?.ask?.rooms ?? (mode?.card?.[0] === "a" ? me.house[mode.card] : null));
     const map = M.draw(q, {
-      ghost: g?.cells, rooms,
+      ghost: g?.cells, rooms, spots: g?.all,
+      onmove: g && ((cells, end) => { mode.cells = cells; mode.at = undefined; if (end) { sfx("place", 0.3); draw(); } else { sfx("tick", 0.4); buzz(5); } }),
       ontap: g ? (cell) => turn(cell) : rooms ? (_, b) => rooms.includes(b) && (me.ask ? send({ type: "choose", b }) : house(b)) : null,
     });
     const facts = el("div", "z-facts");
@@ -271,8 +276,10 @@ export function mount(root, api) {
       if (by !== null) { const m = el("i", "z-token", by < 0 ? "🔒" : nameOf(by).slice(0, 2)); if (by >= 0) m.style.background = COLORS[by]; b.append(m); }
       return b;
     }));
-    return el("div", `z-project${done ? " done" : ""}`, el("span", "z-pic", c.pic), el("div", "", el("strong", "", c.name, t.own && el("em", "", me.hand.includes(t.id) ? " 손패" : ` 진열대 (돈 ${slotNo(t.id)})`)),
+    const row = el("div", `z-project${done ? " done" : ""}`, el("span", "z-pic", c.pic), el("div", "", el("strong", "", c.name, t.own && el("em", "", me.hand.includes(t.id) ? " 손패" : ` 진열대 (돈 ${slotNo(t.id)})`)),
       el("small", "", `${I.condition(c)}${me && !["release", "breed"].includes(c.kind) ? ` · 지금 ${have}` : ""}`), levels));
+    row.dataset.project = t.id;
+    return row;
   }
 
   /* ── 아래: 내 형편, 행동 카드, 지금 할 일 ── */
@@ -331,7 +338,7 @@ export function mount(root, api) {
     if (v.allow?.back) return [el("p", "z-say mine", "배수 표식으로 힘 토큰을 1개 더 받을 수 있어요"), bar(button("그만두기", "plain", () => send({ type: "done" })), main("힘 토큰 받기", true, () => send({ type: "token", a: v.allow.only[0] })))];
     if (!mode) {
       const text = v.allow ? (v.allow.own != null ? `${nameOf(v.allow.own)} 님의 행동 카드 하나를 쓸 수 있어요.` : `${v.allow.only.map((a) => ACTIONS[a].name).join(", ")} 행동을 한 번 더 할 수 있어요.`)
-        : v.last !== null ? "마지막 차례예요! 행동 카드를 골라 주세요." : "내 차례예요. 행동 카드를 골라 주세요.";
+        : v.last !== null ? "마지막 차례예요! 행동 카드를 골라 주세요." : "행동 카드를 고르거나, 밝은 카드를 끌어다 놓으세요.";
       return [el("p", "z-say mine", text), v.allow && bar(button("하지 않기", "plain", () => send({ type: "done" }))), sides()];
     }
     const a = mode.a, up = isUp(a), out = [], head = el("div", "z-line", el("strong", "", `${ACTIONS[a].name} · 힘 ${v.cur && a !== "animals" && a !== "cards" ? `${v.cur.left} 남음` : a === "animals" || a === "cards" ? force() : limit()}`));
@@ -364,11 +371,11 @@ export function mount(root, api) {
       if (mode.card) out.push(el("p", "z-hint", `${josa(CARDS[mode.card].name, "이", "가")} 살 곳을 지도에서 눌러 주세요.`), bar(button("다른 동물", "plain", () => { mode = { a, x: mode.x }; tab = "cards"; draw(); })));
       else {
         const c = limit();
-        out.push(el("p", "z-hint", c ? `빛나는 카드를 누르면 들일 수 있어요. ${v.cur?.plus ? "작은 동물 " : ""}${c}마리까지예요.` : "힘이 2는 되어야 해요. 힘 토큰을 보태 보세요."));
+        out.push(el("p", "z-hint", c ? `빛나는 카드를 꾹 눌러 우리로 끌어오세요. ${v.cur?.plus ? "작은 동물 " : ""}${c}마리까지예요.` : "힘이 2는 되어야 해요. 힘 토큰을 보태 보세요."));
       }
     } else if (a === "sponsors") {
       const m = (v.cur ? v.cur.power : force()) * (up ? 2 : 1);
-      if (!v.cur || v.cur.left > 0 && !(v.cur.did.length && !up)) out.push(el("p", "z-hint", v.cur?.did.length ? "후원 카드를 더 낼 수 있어요." : "빛나는 후원 카드를 누르거나 돈을 받아요."));
+      if (!v.cur || v.cur.left > 0 && !(v.cur.did.length && !up)) out.push(el("p", "z-hint", v.cur?.did.length ? "후원 카드를 더 낼 수 있어요." : "빛나는 후원 카드를 끌어 올리거나 돈을 받아요."));
       if (!v.cur || !v.cur.did.length) out.push(bar(alt(a) > 0 && alt(a) !== 2 && !v.cur && button("특기 먼저", "plain", () => go({ type: "sponsors", open: 1 })), main(`돈 ${m} 받기 · 휴식 ${v.cur ? v.cur.power : force()}칸`, true, () => go({ type: "sponsors", money: true }))));
     } else out.push(...assocWork());
     out.push(sides());
@@ -483,9 +490,50 @@ export function mount(root, api) {
   async function house(b) {
     const m = { type: "animals", card: mode.card, house: b };
     tab = "zoo"; draw();
-    await gauge(root, CARDS[mode.card]);
     if (!gone && !(await go(m))) { mode = v.cur ? { a: v.cur.a, x: 0 } : { a: "animals", x: mode?.x ?? 0 }; tab = "cards"; draw(); }
   }
+
+  /* ── 끌어서 놓기 ── */
+  // 카드를 집었을 때 놓을 곳. 놓을 수 없는 카드면 까닭을 알려 준다
+  function plan(node) {
+    const id = node.dataset.card, c = CARDS[id], e = me?.ask;
+    if (detail || !mine() || !c || node.closest(".z-work")) return null;
+    const box = (pic, title, drop) => {
+      const spot = el("div", "z-spot", el("span", "z-pic", pic), el("b", "", title));
+      return { zone: el("div", "z-dropzone", spot), spots: () => [{ node: spot, value: 0 }], drop: (_, rect) => { landed = rect; drop(); } };
+    };
+    if (e) {
+      if (!e.pool?.includes(id) || e.k === "start") return null;
+      const yes = CARD_ASKS[e.k]?.[1] ?? "고르기", pic = { 가지기: "🖐️", 버리기: "🗑️", 팔기: "💰", "버리고 돈 4": "💰", "표식 놓기": "📍", 내기: "🤝", 품기: "🎫", 바꾸기: "🔄" }[yes] ?? "👇";
+      if (e.hi > 1) return picks.includes(id) ? null : box(pic, `${yes} (${picks.length + 1}/${e.hi})`, () => togglePick(id, e));
+      return box(pic, yes, () => send({ type: "choose", ids: [id] }));
+    }
+    const no = (text) => { sfx("bad"); shake(node, 0.5); api.toast(text); return null; };
+    const shelf = v.display.includes(id);
+    if (shelf && (mode?.a === "cards" || !isUp(c.t === "animal" ? "animals" : "sponsors") || c.t === "project")) {
+      const x = mode?.a === "cards" ? mode.x : 0;
+      if (v.cur && v.cur.a !== "cards" || v.allow && !v.allow.only.includes("cards")) return null;
+      if (isUp("cards") && near().includes(id)) return picks.includes(id) ? null : box("🖐️", "가져올 카드로 고르기", () => { if (mode?.a !== "cards") start("cards"); tapShelf(id); });
+      if ((v.cur ? v.cur.power : me.base.cards[x]) < me.snapat) return no(`진열대 카드는 카드 행동의 힘이 ${me.snapat}일 때 가져올 수 있어요.`);
+      return box("🖐️", "내 손패로", () => { mode = { a: "cards", x }; go({ type: "cards", snap: id }); });
+    }
+    if (c.t === "project") {
+      if (v.cur && v.cur.a !== "assoc" || !me.levels[id]?.some((x) => (Array.isArray(x) ? x.length : x))) return no("아직 이 사업의 조건을 채우지 못했어요.");
+      return box("🌿", "보전 사업으로 내기", () => { if (mode?.a !== "assoc") start("assoc"); tab = "assoc"; draw(); root.querySelector(`[data-project="${id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    }
+    const reason = why(id), x = reason ? 0 : extra(id);
+    if (reason || x === null) return no(reason || "힘이 모자라요. 힘 토큰도 부족해요.");
+    const cost = costOf(id) ? ` · 💰${costOf(id)}` : "", more = !v.cur && x ? ` · ⚡${x}` : "";
+    if (c.t === "sponsor") return box("🤝", `후원받기${cost}${more}`, () => use(id, x));
+    const map = M.draw(p, { rooms: me.house[id] });
+    return {
+      zone: el("div", "z-dropzone map", el("b", "", `${c.name}: 빛나는 우리에 내려놓으세요${cost}${more}`), map),
+      spots: () => [...map.querySelectorAll(".pick")].map((n) => ({ node: n, value: Number(n.dataset.b) })),
+      drop: (b, rect) => { landed = rect; look = seat; mode = { a: "animals", x: v.cur ? 0 : x, card: id }; house(b); },
+      miss: () => api.toast("빛나는 우리 위에서 놓아 주세요."),
+    };
+  }
+  const drag = createDrag(root, plan);
 
   function result() {
     const order = v.result.map((_, s) => s).sort((a, b) => v.result[b].score - v.result[a].score);
@@ -501,6 +549,7 @@ export function mount(root, api) {
 
   function draw() {
     if (gone) return;
+    drag.cancel();
     const keep = ["z-kinds", "z-people"].map((c) => [c, root.querySelector(`.${c}`)?.scrollLeft ?? 0]);
     const y = scrollY;
     const tabs = el("nav", "z-tabs", ...Object.entries(TABS).map(([k, t]) => { const b = button(t, tab === k ? "on" : "", () => { sfx("tap"); tab = k; draw(); }); if (tab === k) b.setAttribute("aria-current", "true"); return b; }));
@@ -538,10 +587,14 @@ export function mount(root, api) {
       }
       draw();
       if ((me?.ask?.spots || me?.ask?.rooms || me?.ask?.grow) && fresh) show();
+      // 내 차례가 아닌데 내가 골라야 하면 아래 칸을 한 번 튕겨 알린다
+      if (fresh && me?.ask && v.turn !== seat && !first) { sfx("pick"); pop(root.querySelector(".z-work")); }
+      const from = landed;
+      if (fresh) landed = null;
       const quiet = first || !before || !fresh;
       first = false;
-      return quiet ? 0 : play({ root, v, before, rects, seat, look, nameOf, colors: COLORS });
+      return quiet ? 0 : play({ root, v, before, rects, seat, look, nameOf, colors: COLORS, landed: from });
     },
-    destroy() { gone = true; },
+    destroy() { gone = true; drag.destroy(); },
   };
 }

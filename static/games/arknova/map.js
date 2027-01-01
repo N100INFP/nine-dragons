@@ -13,8 +13,11 @@ const hexes = (cells, extra, k) => cells.map((c) => `<polygon points="${hex(c, k
 const middle = (cells) => [0, 1].map((i) => cells.reduce((s, c) => s + at(c)[i], 0) / cells.length);
 const pic = (x, y, size, t) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" dominant-baseline="central">${t}</text>`;
 
-/** 지도 그림. ghost는 지으려는 자리, rooms는 고를 수 있는 건물 번호, ontap(cell, 건물 번호) */
-export function draw(p, { ghost = null, rooms = null, ontap = null } = {}) {
+const shadow = (cells) => hexes(cells, 'class="edge"', 0.93) + hexes(cells, 'class="fill"', 0.93);
+const shape = (cells) => cells.map((c) => at(c).map((x, i) => Math.round(x - at(cells[0])[i])).join()).join(";");
+
+/** 지도 그림. spots와 onmove(cells)를 주면 건물을 끌어서 옮길 수 있다. ghost는 지으려는 자리, rooms는 고를 수 있는 건물 번호, ontap(cell, 건물 번호) */
+export function draw(p, { ghost = null, rooms = null, ontap = null, spots = null, onmove = null } = {}) {
   const box = document.createElement("div"), map = MAPS[p.map];
   box.className = "z-map";
   const full = new Set(p.build.flatMap((b) => b.cells));
@@ -50,14 +53,36 @@ export function draw(p, { ghost = null, rooms = null, ontap = null } = {}) {
     } else s += pic(x, y, k.fun && k.size > 1 ? 13 : 11, k.pic);
     s += "</g>";
   });
-  if (ghost) s += `<g class="ghost">${hexes(ghost, 'class="edge"', 0.93)}${hexes(ghost, 'class="fill"', 0.93)}</g>`;
+  if (ghost) s += `<g class="ghost">${shadow(ghost)}</g>`;
   box.innerHTML = `${s}</svg>`;
+  const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(box.firstChild.getScreenCTM().inverse());
+  let slid = false;
+  if (spots?.length && onmove) {
+    let now = ghost, from = null;
+    box.classList.add("slide");
+    box.onpointerdown = (e) => { slid = false; if (!e.button) { from = e; box.setPointerCapture(e.pointerId); } };
+    box.onpointermove = (e) => {
+      if (!from || (!slid && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) < 7)) return;
+      slid = true;
+      const q = point(e), turn = now && shape(now), lift = e.pointerType === "touch" ? 9 : 0;
+      const far = (c) => { const [x, y] = middle(c); return Math.hypot(x - q.x, y - q.y + lift) + (turn && shape(c) !== turn ? 14 : 0); };
+      const best = spots.reduce((a, b) => (far(b) < far(a) ? b : a));
+      if (best.join() === now?.join()) return;
+      now = best;
+      const g = box.querySelector(".ghost");
+      if (g) g.innerHTML = shadow(best);
+      onmove(best, false);
+    };
+    box.onpointerup = () => { from = null; if (slid) onmove(now, true); };
+    box.onpointercancel = () => { from = null; };
+  }
   if (ontap) {
     box.classList.add("tap");
     box.onclick = (e) => {
+      if (slid) { slid = false; return; }
       const g = e.target.closest("[data-cell]");
       // 여러 칸 건물이나 미리보기 위를 눌렀으면 좌표로 칸을 찾는다
-      const svg = box.firstChild, pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const pt = point(e);
       const cell = ALL.reduce((a, b) => ((at(a)[0] - pt.x) ** 2 + (at(a)[1] - pt.y) ** 2 < (at(b)[0] - pt.x) ** 2 + (at(b)[1] - pt.y) ** 2 ? a : b));
       ontap(cell, g?.dataset.b ? Number(g.dataset.b) : null);
     };

@@ -1,42 +1,11 @@
 // 온누리 동물원의 움직임: 이동 상자, 공사, 동전, 휴식, 알림 띠.
 import { el } from "/static/ui.js";
-import { fly, shake, pop, burst, sfx, buzz, wait, calm } from "/static/fx.js";
+import { fly, shake, pop, burst, wave, sfx, buzz, wait, calm } from "/static/fx.js";
 import { CARDS, ACTIONS, KINDS, RES, RESNAME, ICON, UNIS, tile } from "./info.js";
+import { draw as drawMap } from "./map.js";
 
 const run = (n, frames, o) => (calm() ? Promise.resolve() : n.animate(frames, o).finished.catch(() => {}));
 const token = (t) => el("span", "z-coin", t);
-
-/** 동물을 들일 때 상자를 내려놓는 놀이. 결과는 재미일 뿐 규칙에는 영향이 없다. */
-export async function gauge(root, c) {
-  if (calm()) return;
-  const needle = el("i", "z-needle"), crate = el("div", "z-crate", "📦"), msg = el("p", "", "초록 칸에서 멈추면 사뿐히!");
-  const stop = el("button", "primary", "내려놓기"), back = el("div", "z-back z-drop", el("div", "z-lift", el("h3", "", `${c.name} 도착!`), el("div", "z-sky", crate), el("div", "z-gauge", el("i", "z-zone"), needle), msg, stop));
-  stop.type = "button";
-  root.firstChild.append(back);
-  sfx("whoosh");
-  const t0 = performance.now();
-  let at = 0, raf = 0, last = 0;
-  const step = (t) => {
-    const k = ((t - t0) / 1100) % 2; at = k > 1 ? 2 - k : k;
-    needle.style.left = `${at * 100}%`;
-    crate.style.transform = `translateY(${Math.sin(t / 260) * 5}px) rotate(${Math.sin(t / 330) * 5}deg)`;
-    if (t - last > 140) { last = t; sfx("tick", at); }
-    raf = requestAnimationFrame(step);
-  };
-  raf = requestAnimationFrame(step);
-  await Promise.race([new Promise((r) => { stop.onclick = r; back.onclick = r; }), wait(4000)]);
-  cancelAnimationFrame(raf);
-  stop.disabled = true;
-  const good = Math.abs(at - 0.5) < 0.11;
-  await run(crate, [{ transform: "translateY(0)" }, { transform: "translateY(58px)" }], { duration: good ? 420 : 240, easing: good ? "ease-out" : "ease-in", fill: "forwards" });
-  sfx(good ? "place" : "slam", 0.7); buzz(good ? 15 : 40);
-  if (!good) shake(crate.parentElement, 0.8);
-  crate.textContent = c.pic; crate.classList.add("out");
-  msg.textContent = good ? "사뿐히 내렸어요! 기분이 좋아 보여요." : "쿵! 깜짝 놀랐지만 괜찮아요.";
-  if (good) burst(crate, { colors: ["#ffd166", "#8fce7a", "#fff"], count: 16 });
-  await wait(650);
-  back.remove();
-}
 
 function banner(root, pic, title, text, color, ms) {
   const b = el("div", "z-banner", el("span", "z-pic", pic), el("b", "", title), text && el("small", "", text));
@@ -48,10 +17,12 @@ function banner(root, pic, title, text, color, ms) {
 }
 
 /** 방금 일어난 일을 보여 주고, 다음 상태를 미룰 시간(ms)을 돌려준다. */
-export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
+export function play({ root, v, before, rects, seat, look, nameOf, colors, landed }) {
   const ev = v.ev, find = (k) => ev.find((e) => e.k === k), who = ev.find((e) => e.s !== undefined)?.s, own = who === seat && seat !== null;
   const q = (s) => root.querySelector(s);
   let hold = 350;
+  // 모두에게 보이는 이득: "매력 5, 보전 1"
+  const got = (s) => { const sum = {}; for (const e of ev) if (e.k === "gain" && e.s === s && ["appeal", "cons", "rep"].includes(e.r)) sum[e.r] = (sum[e.r] ?? 0) + e.n; const t = Object.entries(sum).map(([r, n]) => `${RESNAME[r]} ${n}`).join(", "); return t && ` · ${t}`; };
 
   // 행동 카드 자리바꿈
   if (seat !== null) {
@@ -75,17 +46,23 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
   if (played) {
     const c = CARDS[played.card], g = c.t === "animal" && played.s === look && root.querySelector(`.z-map [data-b="${played.house}"]`);
     if (own) {
-      const from = rects.cards[played.card] ?? { left: innerWidth / 2 - 40, top: innerHeight - 120, width: 80, height: 80 };
+      const from = landed ?? rects.cards[played.card] ?? { left: innerWidth / 2 - 40, top: innerHeight - 120, width: 80, height: 80 };
       if (g && g.getBoundingClientRect().width) {
         sfx("whoosh");
-        fly(token(c.pic), from, g, { arc: 90, spin: 360, ms: 480, scope: root }).then(() => { sfx("good"); buzz([15, 30, 15]); burst(g, { colors: ["#ffd166", "#8fce7a", "#fff"], count: 18 }); });
+        const big = c.size >= 4;  // 큰 동물은 쿵 하고 내려앉는다
+        fly(el("span", "z-hop", c.pic), from, g, { arc: landed ? 30 : 90, ms: landed ? 300 : 460, scope: root }).then(() => {
+          sfx(big ? "slam" : "place", big ? 0.9 : 0.5); buzz(big ? 40 : 15);
+          burst(g, { colors: ["#ffd166", "#8fce7a", "#fff"], count: big ? 26 : 14 });
+          if (big) { wave(g, { color: "#ffd166", size: 190 }); if (q(".z-map")) shake(q(".z-map"), 0.6); }
+          setTimeout(() => sfx("good"), 160);
+        });
         const t = [...g.querySelectorAll("text")].at(-1);
         if (t) { t.style.transformBox = "fill-box"; t.style.transformOrigin = "50% 100%"; run(t, [{ transform: "scale(0)" }, { transform: "scale(0)", offset: 0.45 }, { transform: "scale(1.35)", offset: 0.65 }, { transform: "scale(.9)", offset: 0.8 }, { transform: "scale(1)" }], { duration: 1000 }); }
       } else { sfx("card"); sfx("good"); banner(root, c.pic, c.name, c.t === "animal" ? "새 가족이 왔어요!" : "후원을 받아요!", colors[played.s], 1300); }
       hold = 1050;
     } else {
       sfx(c.t === "animal" ? "good" : "card");
-      banner(root, c.pic, `${nameOf(played.s)}: ${c.name}`, c.t === "animal" ? "새 가족이 왔어요" : "후원을 받아요", colors[played.s], 1700);
+      banner(root, c.pic, `${nameOf(played.s)}: ${c.name}`, `${c.t === "animal" ? "새 가족이 왔어요" : "후원을 받아요"}${got(played.s)}`, colors[played.s], 1700);
       hold = 1750;
     }
   }
@@ -93,13 +70,14 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
   const news = [];
   const sup = find("support"), free = find("release"), last = find("last"), rest = find("break");
   if (sup) news.push(["🌿", `${nameOf(sup.s)}: ${CARDS[sup.card].name}`, `${free ? `${CARDS[free.card].pic} ${CARDS[free.card].name}, 자연으로! ` : ""}보전 ${sup.n}`, colors[sup.s]]);
-  if (rest) news.push(["☕", "휴식 시간", seat === null ? "모두 수입을 받아요" : `돈 ${ev.filter((e) => e.k === "gain" && e.s === seat && e.r === "money").reduce((a, e) => a + e.n, 0)}을 받았어요. 직원도 돌아왔어요`]);
-  if (last) news.push(["🔔", "마지막 바퀴!", last.s === undefined ? "이제 한 번씩만 더 해요" : `${nameOf(last.s)} 님이 목표에 닿았어요`]);
+  // 휴식과 마지막 바퀴는 guide.js의 news가 모두에게 크게 띄운다
+  if (rest) hold = 900;
   if (!played && !sup && !rest && !own && who !== undefined) {
-    const mv = find("move"), pt = find("partner"), un = find("uni"), bd = find("build"), up = find("up"), tl = find("tile"), dn = find("donate"), tk = find("token");
+    const pt = find("partner"), un = find("uni"), bd = find("build"), up = find("up"), tl = find("tile"), dn = find("donate"), tk = find("token");
     const line = pt ? ["🤝", `${ICON[pt.land]} 협력 동물원`] : un ? ["🎓", UNIS[un.uni].name] : bd ? ["🔨", `${KINDS[bd.kind].name} 짓기`] : up ? ["✨", `${ACTIONS[up.a].name} 강화`] : tl ? ["🎁", tl.tile === "money" ? "돈 5" : tl.tile === "appeal" ? "매력 1" : tile(tl.tile)]
-      : dn ? ["💝", "기부"] : tk ? ["⚡", "힘 토큰 받기"] : mv ? [ACTIONS[mv.a].pic, `${ACTIONS[mv.a].name}, 힘 ${mv.power}`] : null;
-    if (line) { sfx("card"); banner(root, line[0], nameOf(who), line[1], colors[who], 1050); hold = Math.max(hold, 1100); }
+      : dn ? ["💝", "기부"] : null;
+    // 남이 지은 건물은 그 동물원의 작은 지도로 보여 준다
+    if (line) { sfx(bd ? "place" : "card"); banner(root, bd && !pt && !un ? drawMap(v.players[who], { ghost: bd.cells }) : line[0], nameOf(who), line[1], colors[who], bd ? 1400 : 1050); hold = Math.max(hold, bd ? 1450 : 1100); }
   }
   const bad = { venom: ["☠️", "독을 퍼뜨렸어요", "독이 묻은 행동 카드를 쓰면 풀려요"], tight: ["⛓️", "꽉 조였어요", "조인 행동은 힘이 2 줄어요"] };
   for (const k in bad) { const hit = ev.filter((e) => e.k === k).map((e) => nameOf(e.v)); if (hit.length) news.push([bad[k][0], `${nameOf(find(k).s)}: ${bad[k][1]}`, `${hit.join(", ")} 님에게. ${bad[k][2]}`, colors[find(k).s]]); }
@@ -112,14 +90,24 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
   news.forEach((n) => {
     setTimeout(() => {
       if (!root.firstChild) return;
-      sfx(n[0] === "🔔" ? "start" : n[0] === "☕" ? "turn" : "good");
-      banner(root, ...n, n[0] === "🌿" || n[0] === "🔔" ? 1600 : 1400);
+      sfx(n[0] === "☠️" || n[0] === "⛓️" || n[0] === "🐒" ? "bad" : n[0] === "🌿" ? "drum" : "good", 0.4);
+      banner(root, ...n, n[0] === "🌿" ? 1600 : 1300);
       if (n[0] === "🌿") burst({ left: innerWidth / 2 - 5, top: innerHeight * 0.35, width: 10, height: 10 }, { colors: ["#8fce7a", "#4c8c4a", "#ffd166"], count: 26, spread: 150 });
     }, delay);
     delay += 900;
   });
   if (news.length) hold = delay + 600;
   if (own && find("up")) { sfx("good"); const n = q(`[data-act="${find("up").a}"]`); if (n) burst(n, { colors: ["#ffd166", "#fff"] }); }
+  // 남이 얻은 것과 진열대에서 가져간 카드는 그 사람 칸으로 날아간다
+  {
+    const all = {};
+    for (const e of ev) if (e.k === "gain" && e.s !== seat && RES[e.r]) { const k = `${e.s}/${e.r}`; all[k] = (all[k] ?? 0) + e.n; }
+    Object.entries(all).slice(0, 8).forEach(([k, n], i) => {
+      const [s, r] = k.split("/"), to = q(`[data-who="${s}"]`);
+      if (to) { fly(token(`${RES[r]}+${n}`), { left: innerWidth / 2 - 18, top: innerHeight * 0.42, width: 36, height: 36 }, to, { delay: 200 + i * 130, ms: 460, arc: 20, scope: root }).then(() => to.isConnected && pop(to)); }
+    });
+    ev.filter((e) => e.k === "take" && e.s !== seat && rects.cards[e.card]?.width).forEach((e) => { const to = q(`[data-who="${e.s}"]`); if (to) { sfx("whoosh"); fly(el("span", "z-hop", CARDS[e.card].pic), rects.cards[e.card], to, { ms: 620, arc: 60, scope: root }).then(() => to.isConnected && pop(to)); } });
+  }
   // 내가 얻은 것들이 아래 칸으로 모인다
   if (seat !== null) {
     let i = 0;
@@ -140,7 +128,6 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors }) {
     });
     const shelf = new Set(before.display);
     root.querySelectorAll(".shelf [data-card]").forEach((n) => { if (!shelf.has(n.dataset.card)) run(n, [{ transform: "translateX(70px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 350, easing: "ease-out", fill: "backwards" }); });
-    if (v.turn === seat && before.turn !== seat && !v.over) setTimeout(() => { sfx("turn"); buzz(30); }, hold);
   }
   // 내가 이어서 할 일이 있으면 오래 붙잡지 않는다
   if (own && v.wait.includes(seat) && v.turn === seat) hold = Math.min(hold, 650);
