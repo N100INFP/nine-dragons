@@ -18,7 +18,8 @@ def test_all_games_load():
 
 
 @pytest.mark.parametrize("id", games.GAMES)
-def test_contract(id):
+def test_contract(id, monkeypatch):
+    monkeypatch.setattr("time.time", lambda: 1000.0)  # 남은 시간을 보여 주는 게임도 같은 화면이 나오게
     cls = games.GAMES[id]
     assert cls.title and cls.summary
     for file in ("game.js", "style.css", "icon.svg"):

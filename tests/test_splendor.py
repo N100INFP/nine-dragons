@@ -40,9 +40,10 @@ def test_log_numbers_and_secrets():
     g = game()
     ok(g, 0, {"type": "keep", "tier": 1})
     assert g.view(1)["log"][-1]["id"] is None
-    for i in range(8):
-        assert ok(g, g.turn, {"type": "gather", "goods": [GOODS[i % 5]]})
-    assert [e["n"] for e in g.view(0)["log"]] == [3, 4, 5, 6, 7, 8]
+    rng = random.Random(3)
+    for _ in range(12):
+        assert ok(g, g.turn, bot(g, rng))
+    assert [e["n"] for e in g.view(0)["log"]] == list(range(len(g.log) - 6, len(g.log)))
 
 
 def test_keep_is_secret():
@@ -56,7 +57,7 @@ def test_keep_is_secret():
         assert CARDS[card]["name"] not in str(g.view(seat))
 
 
-def test_open_uses_discount_moon_and_full_moon_gift():
+def test_open_uses_discount_and_moon():
     g = game()
     g.shelves[0][0] = "0leaf0"  # 유자 2, 대추 1, 꽃 1
     g.shops[0]["menus"] = ["0flower1"]
@@ -64,18 +65,37 @@ def test_open_uses_discount_moon_and_full_moon_gift():
     assert g.price(0, "0leaf0") is None
     assert not ok(g, 0, {"type": "open", "card": "0leaf0"})
     g.shops[0]["goods"]["moon"] = 2
-    g.round = 4
     assert g.price(0, "0leaf0") == {"yuja": 1, "moon": 2}
     assert ok(g, 0, {"type": "open", "card": "0leaf0"})
-    assert g.shops[0]["goods"]["moon"] == 1 and "0leaf0" in g.shops[0]["menus"]
+    assert g.shops[0]["goods"]["moon"] == 0 and "0leaf0" in g.shops[0]["menus"]
     assert not ok(g, 1, {"type": "open", "card": "없는 메뉴"})
     assert not ok(g, 1, {"type": "open", "card": []})
 
 
+def test_gather_needs_three_kinds_when_available():
+    g = game()
+    assert not ok(g, 0, {"type": "gather", "goods": ["leaf", "yuja"]})
+    g.supply.update(honey=0, jujube=0, flower=0)
+    assert ok(g, 0, {"type": "gather", "goods": ["leaf", "yuja"]})
+
+
+def test_choose_between_two_guests():
+    g = game()
+    g.guests = [{"name": n, "points": 3, "needs": {"leaf": 1}} for n in ("가", "나", "다")]
+    g.shops[0]["menus"] = ["0leaf0"]
+    assert ok(g, 0, {"type": "gather", "goods": ["yuja", "yuja"]})
+    assert g.turn == 0 and g.view(0)["choosing"] == ["가", "나", "다"]
+    assert not ok(g, 0, {"type": "gather", "goods": ["honey", "honey"]})
+    for bad in (None, "라", ["가"]):
+        assert not ok(g, 0, {"type": "guest", "guest": bad})
+    assert ok(g, 0, {"type": "guest", "guest": "나"})
+    assert g.turn == 1 and g.points(0) == 3 and [x["name"] for x in g.guests] == ["가", "다"]
+
+
 def test_return_extra():
     g = game()
-    g.shops[0]["goods"].update(leaf=5, yuja=4)
-    assert ok(g, 0, {"type": "gather", "goods": ["honey", "jujube"]})
+    g.shops[0]["goods"].update(leaf=4, yuja=4)
+    assert ok(g, 0, {"type": "gather", "goods": ["honey", "jujube", "flower"]})
     assert g.turn == 0 and g.view(0)["returning"] == 1
     assert not ok(g, 0, {"type": "gather", "goods": ["flower"]})
     assert not ok(g, 0, {"type": "return", "goods": ["moon"]})
@@ -87,15 +107,17 @@ def test_everyone_gets_equal_turns_and_tie_break():
     g.guests = []
     g.shops[0]["menus"] = ["2leaf2", "2yuja2", "2honey2"]
     g.shops[1]["menus"] = ["2flower2", "2jujube2", "2leaf1", "0leaf6"]
-    ok(g, 0, {"type": "gather", "goods": ["leaf"]})
+    ok(g, 0, {"type": "gather", "goods": ["leaf", "leaf"]})
     assert not g.over
-    ok(g, 1, {"type": "gather", "goods": ["leaf"]})
+    ok(g, 1, {"type": "gather", "goods": ["yuja", "yuja"]})
     assert g.over and g.winners == [0]  # 점수가 같으면 메뉴가 적은 쪽
 
 
 def bot(g, rng):
     s = g.turn
     p = g.shops[s]
+    if g.choosing:
+        return {"type": "guest", "guest": rng.choice(g.visitors(s))["name"]}
     if g.returning:
         pool = [k for k, n in p["goods"].items() for _ in range(n)]
         return {"type": "return", "goods": rng.sample(pool, g.held(s) - HOLD)}
