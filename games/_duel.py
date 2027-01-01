@@ -31,7 +31,10 @@ class Duel(BaseGame):
         return self.waiting()
 
     def bot_delay(self):
-        return 0.7 if self.offer else 1.6
+        """화면이 마지막 수를 다 보여 준 뒤에 움직인다. 장군처럼 크게 알리는 수는 더 오래 걸린다."""
+        if self.offer:
+            return 0.7
+        return 2.3 if self.last and (self.last.get("escaped") or self.checked() is not None) else 1.7
 
     def setup(self):
         pick = self.options["first"]

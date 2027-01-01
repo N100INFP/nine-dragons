@@ -27,32 +27,35 @@ const octagon = (r) => Array.from({ length: 8 }, (_, i) => {
   const a = ((i + 0.5) * Math.PI) / 4;
   return `${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`;
 }).join(" ");
-function draw(ch) {
+export function draw(ch) {
   const kind = ch.toUpperCase(), side = ch === kind ? 0 : 1, r = SIZE[kind];
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 100 100");
-  svg.innerHTML = `<g stroke-linejoin="round"><polygon points="${octagon(r)}" transform="translate(0 3)" fill="#9b6a35" stroke="#5d3a16" stroke-width="2"/>
-    <polygon points="${octagon(r)}" fill="#f7e3b5" stroke="#7a4f22" stroke-width="2"/>
-    <polygon points="${octagon(r - 6)}" fill="none" stroke="${side ? "#c0291f" : "#157240"}" stroke-width="1.5" opacity=".55"/></g>
-    <text x="50" y="51" text-anchor="middle" dominant-baseline="central" font-size="${r * 1.22}" font-weight="800" fill="${side ? "#c0291f" : "#157240"}" font-family="${script === "hanja" ? "'Songti SC','STSong','AppleMyungjo','Batang','Noto Serif CJK KR',serif" : "inherit"}">${FACES[script][kind][side]}</text>`;
+  const [rim, dark, ink] = side ? ["#c8362a", "#7c1710", "#b3231a"] : ["#1f8a4c", "#0c4d27", "#0f6636"];
+  svg.innerHTML = `<g stroke-linejoin="round"><polygon points="${octagon(r)}" transform="translate(0 4)" fill="${dark}" stroke="${dark}" stroke-width="2"/>
+    <polygon points="${octagon(r)}" fill="${rim}" stroke="${dark}" stroke-width="2"/>
+    <polygon points="${octagon(r - 6.5)}" fill="${side ? "#fdebc6" : "#f6ecc4"}"/></g>
+    <text x="50" y="51" text-anchor="middle" dominant-baseline="central" font-size="${r * 1.2}" font-weight="800" fill="${ink}" font-family="${script === "hanja" ? "'Songti SC','STSong','AppleMyungjo','Batang','Noto Serif CJK KR',serif" : "inherit"}">${FACES[script][kind][side]}</text>`;
   return svg;
 }
 
-// 선은 점(칸의 가운데)을 지난다
-let path = "";
-for (let r = 0; r < 10; r++) path += `M.5 ${r + 0.5}H8.5`;
-for (let c = 0; c < 9; c++) path += `M${c + 0.5} .5V9.5`;
-for (const y of [0.5, 7.5]) path += `M3.5 ${y}l2 2M5.5 ${y}l-2 2`;
-let stars = "";
-for (const [r, cs] of [[2, [1, 7]], [7, [1, 7]], [3, [0, 2, 4, 6, 8]], [6, [0, 2, 4, 6, 8]]]) for (const c of cs) stars += `<circle cx="${c + 0.5}" cy="${r + 0.5}" r=".07"/>`;
-const background = `<svg viewBox="0 0 9 10" aria-hidden="true"><defs><linearGradient id="jwood" x2=".3" y2="1"><stop stop-color="#e2b26b"/><stop offset="1" stop-color="#cf9850"/></linearGradient></defs>
-  <rect width="9" height="10" fill="url(#jwood)"/><path d="${path}" fill="none" stroke="#5a3512" stroke-width=".035"/><rect x=".5" y=".5" width="8" height="9" fill="none" stroke="#5a3512" stroke-width=".07"/><g fill="#5a3512">${stars}</g></svg>`;
+// 선은 점(칸의 가운데)을 지난다. palaces는 궁성 가운데 점 [줄, 칸], stars는 작은 표시가 있는 점
+export function background(cols = 9, rows = 10, palaces = [[1, 4], [8, 4]], stars = [[2, [1, 7]], [7, [1, 7]], [3, [0, 2, 4, 6, 8]], [6, [0, 2, 4, 6, 8]]]) {
+  let path = "", dots = "";
+  for (let r = 0; r < rows; r++) path += `M.5 ${r + 0.5}H${cols - 0.5}`;
+  for (let c = 0; c < cols; c++) path += `M${c + 0.5} .5V${rows - 0.5}`;
+  for (const [r, c] of palaces) path += `M${c - 0.5} ${r - 0.5}l2 2M${c + 1.5} ${r - 0.5}l-2 2`;
+  for (const [r, cs] of stars) for (const c of cs) dots += `<circle cx="${c + 0.5}" cy="${r + 0.5}" r=".07"/>`;
+  return `<svg viewBox="0 0 ${cols} ${rows}" aria-hidden="true"><defs><linearGradient id="jwood" x2=".3" y2="1"><stop stop-color="#e2b26b"/><stop offset="1" stop-color="#cf9850"/></linearGradient></defs>
+  <rect width="${cols}" height="${rows}" fill="url(#jwood)"/><path d="${path}" fill="none" stroke="#5a3512" stroke-width=".035"/><rect x=".5" y=".5" width="${cols - 1}" height="${rows - 1}" fill="none" stroke="#5a3512" stroke-width=".07"/><g fill="#5a3512">${dots}</g></svg>`;
+}
 
 const LAYOUTS = { HEEH: "마상상마", EHHE: "상마마상", HEHE: "마상마상", EHEH: "상마상마" };
 const NAMES = { mate: "외통이에요.", agreed: "서로 비기기로 했어요." };
 
-export const mount = (root, api) => mountDuel(root, api, {
-  cols: 9, rows: 10, background, draw,
+export const spec = {
+  cols: 9, rows: 10, background: background(), draw,
+  weight: (ch) => ({ R: 1, C: 0.75, H: 0.5, E: 0.3, A: 0.3 })[ch.toUpperCase()] ?? 0,
   sides: ["초", "한"],
   counts: { R: 2, C: 2, H: 2, E: 2, A: 2, P: 5 }, order: ["R", "C", "H", "E", "A", "P"],
   check: "장군!",
@@ -92,4 +95,5 @@ export const mount = (root, api) => mountDuel(root, api, {
       return b;
     }));
   },
-});
+};
+export const mount = (root, api) => mountDuel(root, api, spec);

@@ -7,7 +7,7 @@
 :is(.game-chess, .game-janggi) .who { flex: 1 0 auto; display: grid; max-width: 60%; }
 :is(.game-chess, .game-janggi) .who b, :is(.game-chess, .game-janggi) .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.game-chess, .game-janggi) .who small { color: var(--soft); font-size: 12px; }
-:is(.game-chess, .game-janggi) .chip { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid #fff6; }
+:is(.game-chess, .game-janggi) .sidedot { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid #fff6; }
 :is(.game-chess, .game-janggi) .tray { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-height: 40px; }
 :is(.game-chess, .game-janggi) .tray > svg { width: 20px; height: 20px; margin-left: -4px; }
 :is(.game-chess, .game-janggi) .frame { position: relative; width: min(100%, calc((100dvh - 285px) * var(--cols) / var(--rows))); min-width: min(100%, 290px); }
@@ -37,5 +37,21 @@
 :is(.game-chess, .game-janggi) .tools :disabled { opacity: .4; }
 :is(.game-chess, .game-janggi) .crown { display: flex; justify-content: center; gap: 8px; }
 :is(.game-chess, .game-janggi) .crown button { width: 66px; height: 66px; padding: 4px; background: #c9a06a; }
+:is(.game-chess, .game-janggi) .trail { position: absolute; inset: 0; animation: fade .3s; }
+:is(.game-chess, .game-janggi) .trail svg { width: 100%; height: 100%; overflow: visible; }
+:is(.game-chess, .game-janggi) .trail path { fill: none; stroke: #e0452fb8; stroke-width: .11; stroke-linecap: round; stroke-dasharray: .02 .2; }
+:is(.game-chess, .game-janggi) .trail .head { fill: #e0452f; stroke: none; }
+:is(.game-chess, .game-janggi) .man.arrived > svg { filter: drop-shadow(0 0 3px #ffd75e) drop-shadow(0 0 5px #ffb01f) drop-shadow(0 2px 1px #0008); }
+:is(.game-chess, .game-janggi) .urgent .man.able > svg { filter: drop-shadow(0 0 2px #ffd75e) drop-shadow(0 0 4px #ffc02e) drop-shadow(0 2px 1px #0008); }
+:is(.game-chess, .game-janggi) .ripple { position: absolute; width: calc(100% / var(--cols)); height: calc(100% / var(--rows)); border: 4px solid #f0b84a; border-radius: 50%; }
+/* 튜토리얼의 작은 판 */
+.stage:is(.game-chess, .game-janggi) > :is(.bar, .status, .tools) { display: none; }
+.stage:is(.game-chess, .game-janggi) .frame { width: min(100%, calc(var(--cols) * 62px), calc((100dvh - 370px) * var(--cols) / var(--rows))); min-width: 0; margin-top: 8px; }
+.stage:is(.game-chess, .game-janggi) .stamp { font-size: 46px; }
+.stage:is(.game-chess, .game-janggi) .kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.stage:is(.game-chess, .game-janggi) .kinds button { display: grid; justify-items: center; padding: 3px 7px; min-width: 50px; background: var(--deep); border: 2px solid transparent; font-size: 13px; }
+.stage:is(.game-chess, .game-janggi) .kinds button[aria-pressed=true] { border-color: var(--gold); }
+.stage:is(.game-chess, .game-janggi) .kinds svg { width: 32px; height: 32px; }
+.stage:is(.game-chess, .game-janggi) .say { min-height: 46px; font-size: 15.5px; line-height: 1.45; max-width: 420px; }
 @keyframes duel-danger { from { opacity: .45; transform: scale(.85); } }
 @keyframes duel-full { to { transform: scale(1.12); } }

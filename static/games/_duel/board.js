@@ -5,13 +5,14 @@ import { fly, shake, pop, burst, sfx, buzz, wait, calm } from "/static/fx.js";
 
 const sideOf = (ch) => (ch === "." ? null : ch === ch.toUpperCase() ? 0 : 1);
 const play = (node, frames, options) => (calm() ? Promise.resolve() : node.animate(frames, options).finished.catch(() => {}));
+const LIFT = 260;  // 남의 말이 움직이기 전에 들려 있는 시간 (ms)
 const FULL = 700;  // 이만큼 누르고 있으면 가장 세다 (ms)
 
 /**
  * spec: cols, rows, background(SVG 글), draw(글자)→요소, sides[이름 둘], counts{글자: 개수}, order(잡은 말 순서),
  *   path(글자)→{arc, ms}, effect(view, from, to)→{taken, castle}, crowns(view, from, to), check, mate(글),
  *   notes(last, view)→[판 위에 찍을 글], ending(view, name)→끝난 까닭, info(view, side)→이름 옆의 글,
- *   extras(ctx)→단추들, panel(ctx)→판 아래 특별한 화면이나 null
+ *   weight(글자)→0~1 (잡혔을 때 얼마나 크게 보여 줄지), extras(ctx)→단추들, panel(ctx)→판 아래 특별한 화면이나 null
  */
 export function mountDuel(root, api, spec) {
   const { cols, rows } = spec;
@@ -59,7 +60,7 @@ export function mountDuel(root, api, spec) {
 
   /* 그리기 */
   function man(ch, s) {
-    const node = el("div", `man side${sideOf(ch)}`, spec.draw(ch));
+    const node = el("div", `man side${sideOf(ch)} k-${ch.toUpperCase()}`, spec.draw(ch));
     seatAt(node, s);
     men.append(node);
     return { node, ch };
@@ -107,7 +108,7 @@ export function mountDuel(root, api, spec) {
     box.className = `bar${game.turn === seat && !game.over ? " turn" : ""}`;
     const notes = [spec.sides[side], p.bot ? `NPC ${p.bot}단계` : null, spec.info?.(game, side), p.wins ? `${p.wins}판 이김` : null];
     box.replaceChildren(
-      el("i", `chip side${side}`),
+      el("i", `sidedot side${side}`),
       el("div", "who", el("b", "", p.name + (room.seat === seat ? " (나)" : "")), el("small", "", notes.filter(Boolean).join(" · "))),
       el("div", "tray", ...lost),
     );
@@ -124,8 +125,25 @@ export function mountDuel(root, api, spec) {
       for (const s of goals(picked)) mark(s, `goal${at[s] ? " hit" : ""}${s === hover ? " hover" : ""}`);
     }
     if (cursor !== null) mark(cursor, "cursor");
-    marks.replaceChildren(...list);
-    at.forEach((m, s) => m?.node.classList.toggle("lifted", s === picked));
+    marks.replaceChildren(...(trail() ?? []), ...list);
+    const free = myTurn();
+    frame.classList.toggle("urgent", free && game.check != null);
+    at.forEach((m, s) => {
+      if (!m) return;
+      m.node.classList.toggle("lifted", s === picked);
+      m.node.classList.toggle("able", free && goals(s).length > 0);
+      m.node.classList.toggle("arrived", !pending && last?.to === s);
+    });
+  }
+  // 상대가 방금 움직인 길. 내가 둘 때까지 남는다
+  function trail() {
+    const last = game.last;
+    if (pending || last?.from == null || last.side === game.side) return null;
+    const [x0, y0] = spot(last.from), [x1, y1] = spot(last.to), far = Math.hypot(x1 - x0, y1 - y0);
+    const ux = (x1 - x0) / far, uy = (y1 - y0) / far, ex = x1 + 0.5 - ux * 0.5, ey = y1 + 0.5 - uy * 0.5;
+    const box = el("div", "trail");
+    box.innerHTML = `<svg viewBox="0 0 ${cols} ${rows}"><path d="M${x0 + 0.5} ${y0 + 0.5}L${ex - ux * 0.1} ${ey - uy * 0.1}"/><path class="head" d="M${ex} ${ey}l${-ux * 0.26 - uy * 0.17} ${-uy * 0.26 + ux * 0.17}l${uy * 0.34} ${-ux * 0.34}z"/></svg>`;
+    return [box];
   }
   function drawText() {
     const { offer } = game, mine = room.seat !== null;
@@ -206,6 +224,10 @@ export function mountDuel(root, api, spec) {
     m.node.classList.remove("lifted");
     seatAt(m.node, to);
     m.node.style.zIndex = 5;
+    if (last.side !== game.side && !start) {  // 남의 말은 먼저 들어 올려서 어느 말인지 보여 준다
+      sfx("pick");
+      await play(m.node, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy - u * 0.25}px) scale(1.25)`, offset: 0.5 }, { transform: `translate(${dx}px,${dy - u * 0.25}px) scale(1.25)` }], { duration: LIFT, easing: "ease-out" });
+    }
     if (far > 1.6) sfx("whoosh");
     const rise = (arc + power * 0.5) * u, big = 1.15 + arc * 0.12 + power * 0.25;
     await play(m.node, [
@@ -234,10 +256,12 @@ export function mountDuel(root, api, spec) {
     }
   }
   function land(m, to, taken, power, last) {
-    const strong = taken ? Math.max(power, 0.6) : power;
-    if (taken || power > 0.6) sfx("slam", power); else sfx("place", power);
+    // 큰 말이 잡힐수록 크게. 조용한 수는 조용하게 둔다
+    const prize = taken ? spec.weight(taken.ch) : 0, strong = taken ? Math.max(power, 0.45 + prize * 0.55) : power;
+    if (taken || power > 0.6) sfx("slam", strong); else sfx("place", power);
     buzz(8 + strong * 30);
     if (strong > 0.55) shake(frame, (strong - 0.4) * 0.7);
+    if (prize > 0.5) { burst(m.node, { count: Math.round(10 + prize * 16), spread: 60 + prize * 70 }); ripple(to, prize); }
     burst(m.node, { colors: ["#e9d3a4", "#b98d52"], count: Math.round(4 + strong * 12), spread: 26 + strong * 52, size: 5 });
     // 둘레의 말이 들썩인다
     const [x, y] = spot(to), u = cell();
@@ -255,6 +279,12 @@ export function mountDuel(root, api, spec) {
       taken.node.remove();
       fly(face, from, goal, { ms: 460, arc: 60 + power * 60, spin: 360 + power * 360, lift: 1.3, scope: root }).then(() => { sfx("tap"); drawBar(last.side); });
     }
+  }
+  function ripple(s, power) {  // 큰 말을 잡은 자리에서 퍼지는 물결
+    const ring = el("i", "ripple");
+    seatAt(ring, s);
+    men.append(ring);
+    play(ring, [{ transform: "scale(.5)", opacity: 1 }, { transform: `scale(${2.4 + power * 1.6})`, opacity: 0 }], { duration: 520, easing: "ease-out" }).then(() => ring.remove());
   }
   function stamp(text, cls = "") {
     const s = el("b", `stamp ${cls}`, text);
@@ -415,12 +445,6 @@ export function mountDuel(root, api, spec) {
         await wait(500);
         if (show === now) await topple(view.check);
       }
-    } else if (view.turn === room.seat) {
-      if (notes.length) await wait(400);
-      if (show !== now) return;
-      sfx("turn");
-      buzz(20);
-      if (!calm()) barOf(view.side).animate([{ boxShadow: "0 0 0 0 #f0b84acc" }, { boxShadow: "0 0 0 14px #f0b84a00" }], { duration: 700 });
     }
   }
 
@@ -454,13 +478,13 @@ export function mountDuel(root, api, spec) {
           flight = travel(view.last);
         }
         present(view, flight, now);
-        const extra = view.over ? (view.reason === "mate" ? 2300 : 900) : spec.notes(view.last, view).length ? 450 : 0;
-        return (mine ? 250 : 560) + extra;
+        const extra = view.over ? (view.reason === "mate" ? 2300 : 900) : spec.notes(view.last, view).length * 420 + (spec.notes(view.last, view).length ? 430 : 0);
+        return (mine ? 250 : rest ? 200 : 560 + LIFT) + extra;
       }
       if (view.ply === before.ply && view.board === before.board) {
         // 제안, 기권, 접속 변화. 움직이는 중인 내 수는 그대로 둔다
         if (before.offer?.seat === room.seat && !view.offer && !view.over) api.toast(before.offer.kind === "undo" ? "이번에는 무르지 않기로 했어요." : "비기지 않고 계속하기로 했어요.");
-        if (view.offer && !before.offer && view.offer.seat !== room.seat && room.seat !== null) { sfx("turn"); buzz(20); }
+        if (view.offer && !before.offer && view.offer.seat !== room.seat && room.seat !== null) { sfx("good"); buzz(20); }
         if (!pending) render();
         else if (view.over) { pending = null; sync(view.board, false); render(); }
         return view.over && !before.over ? 500 : 0;
@@ -472,6 +496,7 @@ export function mountDuel(root, api, spec) {
       render();
       return 350;
     },
+    pick,
     destroy() { show++; clearTimeout(resigning); grip?.charge?.stop(); },
   };
 }
