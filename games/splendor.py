@@ -1,20 +1,20 @@
-"""달빛 찻집 규칙. 네트워크와 무관한 순수 게임 로직.
+"""용궁 보물전 규칙. 네트워크와 무관한 순수 게임 로직.
 
-재료를 모아 메뉴를 열고, 열어 둔 메뉴가 다음 메뉴의 재료를 아껴 준다.
+보석을 모아 보물을 얻고, 얻은 보물이 다음 보물의 값을 깎아 준다.
 진행 규칙은 스플렌더 방식을 따르고, 이름, 그림, 카드의 비용과 점수, 손님은 새로 만든 것이다.
 """
 from .base import BaseGame, Illegal
 
-GOODS = ("leaf", "yuja", "honey", "jujube", "flower")
-MOON = "moon"  # 어떤 재료로도 쓸 수 있다
+GOODS = ("jade", "amber", "pearl", "coral", "amethyst")
+MOON = "orb"  # 여의주. 어떤 보석으로도 쓸 수 있다
 GOAL = 15
-HOLD = 10  # 차례를 마칠 때 가질 수 있는 재료 수
-KEEP = 3  # 찜할 수 있는 메뉴 수
-OPEN = 4  # 선반마다 펼쳐 두는 메뉴 수
+HOLD = 10  # 차례를 마칠 때 가질 수 있는 보석 수
+KEEP = 3  # 찜할 수 있는 보물 수
+OPEN = 4  # 선반마다 펼쳐 두는 보물 수
 MOONS = 5
 SUPPLY = {2: 4, 3: 5, 4: 7}
 
-# (점수, 메뉴가 아껴 주는 재료부터 GOODS 순서로 돌아가며 드는 재료 수)
+# (점수, 보물이 아껴 주는 보석부터 GOODS 순서로 돌아가며 드는 보석 수)
 RECIPES = (
     ((0, (0, 2, 0, 1, 1)), (0, (1, 0, 2, 0, 1)), (0, (0, 0, 3, 1, 0)), (0, (2, 0, 0, 2, 0)),
      (0, (0, 1, 1, 0, 2)), (0, (0, 1, 2, 2, 0)), (1, (0, 0, 0, 1, 4))),
@@ -22,25 +22,13 @@ RECIPES = (
      (3, (2, 4, 0, 0, 4))),
     ((3, (0, 3, 4, 0, 4)), (4, (3, 0, 0, 7, 2)), (5, (0, 4, 0, 3, 7))),
 )
-NAMES = {
-    "leaf": (("새순차", "보리차", "솔잎차", "현미차", "쑥차", "뽕잎차", "말차 한 모금"),
-             ("쑥인절미", "말차 라테", "녹차 양갱", "솔향 약과", "찻잎 주먹밥"),
-             ("첫물차 다과상", "대숲 찻자리", "달밤의 말차")),
-    "yuja": (("유자차", "귤피차", "레몬차", "모과차", "한라봉차", "청귤 에이드", "유자 젤리"),
-             ("유자 마들렌", "귤 찹쌀떡", "유자 빙수", "모과 정과", "레몬 타르트"),
-             ("유자 단지", "겨울 귤밭 한 상", "노란 등불 다과상")),
-    "honey": (("꿀물", "생강 꿀차", "꿀 우유", "꿀떡", "벌집 사탕", "조청 과자", "꿀 땅콩"),
-              ("꿀 약과", "꿀 호떡", "벌집 토스트", "매작과", "꿀 카스텔라"),
-              ("꿀단지 잔칫상", "황금 약과 탑", "보름달 꿀케이크")),
-    "jujube": (("대추차", "오미자차", "수정과", "팥차", "대추칩", "계피차", "팥 양갱"),
-               ("대추 약밥", "단팥죽", "오미자 화채", "팥 시루떡", "대추 파이"),
-               ("붉은 등 잔칫상", "대추나무 약밥", "동짓날 한 상")),
-    "flower": (("국화차", "벚꽃차", "매화차", "목련차", "라벤더차", "연꽃차", "꽃잎 사탕"),
-               ("진달래 화전", "꽃 송편", "장미 젤리", "꽃산병", "벚꽃 롤케이크"),
-               ("꽃비 다과상", "연못가 찻자리", "봄밤의 화전")),
-}
-GUESTS = ("옆집 고양이", "밤 산책 할머니", "졸린 우체부", "시 쓰는 너구리", "별 보는 학생",
-          "빵집 주인", "비 피하는 악사", "길 잃은 토끼", "새벽 어부", "꽃집 쌍둥이")
+GEMS = {"jade": "비취", "amber": "호박", "pearl": "진주", "coral": "산호", "amethyst": "자수정"}
+# 단계마다 RECIPES와 같은 순서. 그림은 static/games/splendor/art.js에 같은 순서로 있다.
+ITEMS = (("가락지", "귀걸이", "비녀", "팔찌", "브로치", "술잔", "머리빗"),
+         ("노리개", "목걸이", "손거울", "부채", "향로"),
+         ("보석함", "보검", "왕관"))
+GUESTS = ("거북 재상", "문어 학사", "고래 장군", "상어 무사", "복어 대감",
+          "소라 악사", "꽃게 수문장", "물범 상인", "은어 공주", "새우 시종")
 GUEST_NEEDS = ((3, 3, 2, 0, 0), (4, 0, 3, 0, 0))
 GUEST_POINTS = 3
 
@@ -54,21 +42,42 @@ for _tier, _recipes in enumerate(RECIPES):
     for _i, _good in enumerate(GOODS):
         for _r, (_points, _cost) in enumerate(_recipes):
             _id = f"{_tier}{_good}{_r}"
-            CARDS[_id] = {"id": _id, "tier": _tier, "name": NAMES[_good][_tier][_r],
+            CARDS[_id] = {"id": _id, "tier": _tier, "item": _r,
+                          "name": f"{GEMS[_good]} {ITEMS[_tier][_r]}",
                           "good": _good, "points": _points, "cost": turned(_i, _cost)}
 ALL_GUESTS = [{"name": n, "points": GUEST_POINTS, "needs": turned(k % 5, GUEST_NEEDS[k // 5])}
               for k, n in enumerate(GUESTS)]
 
 
 class Game(BaseGame):
-    title = "달빛 찻집"
+    title = "용궁 보물전"
     based_on = "스플렌더"
-    summary = "재료를 모아 메뉴를 열고 단골손님을 맞이해요."
+    summary = "바닷속 보석을 모아 왕관과 보검을 손에 넣어요."
     category, minutes = "light", 30
     min_players = 2
     max_players = 4
 
     choosing = False  # 손님을 고르는 중. 예전에 맡겨 둔 판에는 없는 값이라 여기에 기본값을 둔다
+
+    def __setstate__(self, state):
+        """이름을 바꾸기 전(달빛 찻집)에 맡겨 둔 판도 이어지게 한다."""
+        old = dict(leaf="jade", yuja="amber", honey="pearl", jujube="coral", flower="amethyst", moon="orb")
+
+        def fix(x):
+            if isinstance(x, dict):
+                # 기록의 "moon"(여의주를 받았는지)은 보석 이름이 아니므로 그대로 둔다
+                return {k if isinstance(v, bool) else fix(k): fix(v) for k, v in x.items()}
+            if isinstance(x, list):
+                return [fix(v) for v in x]
+            if isinstance(x, str):
+                if x in old:
+                    return old[x]
+                if x[:1] in "012" and x[1:-1] in old:
+                    return x[0] + old[x[1:-1]] + x[-1]
+            return x
+        game = {k: fix(v) for k, v in state.items() if k not in ("rng", "options")}
+        self.__dict__.update(state)
+        self.__dict__.update(game)
 
     def setup(self):
         self.first = self.turn = self.rng.randrange(self.players)
@@ -81,7 +90,7 @@ class Game(BaseGame):
         self.guests = self.rng.sample(ALL_GUESTS, self.players + 1)
         self.shops = [{"goods": dict.fromkeys((*GOODS, MOON), 0), "menus": [], "kept": [],
                          "guests": []} for _ in range(self.players)]
-        self.returning = False  # 재료가 넘쳐 돌려놓을 차례
+        self.returning = False  # 보석이 넘쳐 돌려놓을 차례
         self.log = []
 
     # 계산
@@ -96,7 +105,7 @@ class Game(BaseGame):
         return sum(self.shops[seat]["goods"].values())
 
     def price(self, seat, card):
-        """낼 재료. 모자라는 만큼 달빛으로 채우고, 그래도 안 되면 None."""
+        """낼 보석. 모자라는 만큼 여의주로 채우고, 그래도 안 되면 None."""
         goods, pay, short = self.shops[seat]["goods"], {}, 0
         for good, n in CARDS[card]["cost"].items():
             need = max(0, n - self.discount(seat, good))
@@ -121,7 +130,7 @@ class Game(BaseGame):
         kind = action.get("type")
         if self.returning:
             if kind != "return":
-                raise Illegal("먼저 넘친 재료를 돌려놓아 주세요.")
+                raise Illegal("먼저 넘친 보석을 돌려놓아 주세요.")
             self._return(seat, action.get("goods"))
         elif self.choosing:
             self._welcome(seat, action.get("guest"))
@@ -138,16 +147,16 @@ class Game(BaseGame):
 
     def _gather(self, seat, goods):
         if not isinstance(goods, list) or not all(isinstance(g, str) and g in GOODS for g in goods):
-            raise Illegal("가져올 수 없는 재료예요.")
+            raise Illegal("가져올 수 없는 보석이에요.")
         if len(goods) == 2 and goods[0] == goods[1]:
             if self.supply[goods[0]] < 4:
-                raise Illegal("같은 재료 2개는 4개 이상 남아 있을 때만 가져올 수 있어요.")
+                raise Illegal("같은 보석 2개는 4개 이상 남아 있을 때만 가져올 수 있어요.")
         elif not 1 <= len(goods) <= 3 or len(set(goods)) != len(goods):
-            raise Illegal("서로 다른 재료 3개까지, 또는 같은 재료 2개를 골라 주세요.")
+            raise Illegal("서로 다른 보석 3개까지, 또는 같은 보석 2개를 골라 주세요.")
         elif not all(self.supply[g] for g in goods):
-            raise Illegal("남아 있지 않은 재료예요.")
+            raise Illegal("남아 있지 않은 보석이에요.")
         elif len(goods) < min(3, sum(self.supply[g] > 0 for g in GOODS)):
-            raise Illegal("서로 다른 재료 3개를 골라 주세요.")
+            raise Illegal("서로 다른 보석 3개를 골라 주세요.")
         for g in goods:
             self._take(seat, g)
         self._done(seat, {"type": "gather", "goods": goods})
@@ -167,7 +176,7 @@ class Game(BaseGame):
         shelf[shelf.index(card)] = deck.pop() if deck else None
 
     def _keep(self, seat, card, tier):
-        """펼쳐진 메뉴(card)나 선반 더미의 맨 위(tier)를 찜하고 달빛을 하나 받는다."""
+        """펼쳐진 보물(card)이나 선반 더미의 맨 위(tier)를 찜하고 여의주를 하나 받는다."""
         kept = self.shops[seat]["kept"]
         if len(kept) >= KEEP:
             raise Illegal("찜은 3장까지 할 수 있어요.")
@@ -178,7 +187,7 @@ class Game(BaseGame):
         elif card is None and type(tier) is int and 0 <= tier < 3 and self.decks[tier]:
             card, shown = self.decks[tier].pop(), None
         else:
-            raise Illegal("찜할 수 없는 메뉴예요.")
+            raise Illegal("찜할 수 없는 보물이에요.")
         kept.append(card)
         moon = self.supply[MOON] > 0
         if moon:
@@ -190,10 +199,10 @@ class Game(BaseGame):
         p = self.shops[seat]
         shelf = self._find(card)
         if shelf is None and card not in p["kept"]:
-            raise Illegal("이미 없어진 메뉴예요.")
+            raise Illegal("이미 없어진 보물이에요.")
         pay = self.price(seat, card)
         if pay is None:
-            raise Illegal("재료가 모자라요.")
+            raise Illegal("보석이 모자라요.")
         for g, n in pay.items():
             p["goods"][g] -= n
             self.supply[g] += n
@@ -210,7 +219,7 @@ class Game(BaseGame):
         if (not isinstance(goods, list) or len(goods) != self.held(seat) - HOLD
                 or not all(isinstance(g, str) and g in mine for g in goods)
                 or any(goods.count(g) > mine[g] for g in goods)):
-            raise Illegal("돌려놓을 재료를 개수에 맞게 골라 주세요.")
+            raise Illegal("돌려놓을 보석을 개수에 맞게 골라 주세요.")
         for g in goods:
             mine[g] -= 1
             self.supply[g] += 1
@@ -272,13 +281,13 @@ class Game(BaseGame):
         if last["type"] == "guest":
             shown, last = 1.5, self.log[-2]
         if last["type"] in ("open", "keep"):
-            shown += 1.0
-        return min(shown, 2.5) + 1
+            shown += 1.3
+        return min(shown, 2.8) + 1
 
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
 
-        남이 찜한 메뉴는 선반(tier)만 알려 준다.
+        남이 찜한 보물은 선반(tier)만 알려 준다.
         """
         def player(s):
             p = self.shops[s]

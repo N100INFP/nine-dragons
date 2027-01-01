@@ -27,12 +27,12 @@ def test_deck():
 
 def test_gather_rules():
     g = game()
-    assert not ok(g, 1, {"type": "gather", "goods": ["leaf"]})
-    for bad in (["leaf", "leaf", "yuja"], ["moon"], [], list(GOODS[:4]), "leaf", [1], None):
+    assert not ok(g, 1, {"type": "gather", "goods": ["jade"]})
+    for bad in (["jade", "jade", "amber"], ["orb"], [], list(GOODS[:4]), "jade", [1], None):
         assert not ok(g, 0, {"type": "gather", "goods": bad})
-    assert ok(g, 0, {"type": "gather", "goods": ["leaf", "leaf"]})
-    assert not ok(g, 1, {"type": "gather", "goods": ["leaf", "leaf"]})  # 4개 이상 남아야 한다
-    assert ok(g, 1, {"type": "gather", "goods": ["leaf", "yuja", "honey"]})
+    assert ok(g, 0, {"type": "gather", "goods": ["jade", "jade"]})
+    assert not ok(g, 1, {"type": "gather", "goods": ["jade", "jade"]})  # 4개 이상 남아야 한다
+    assert ok(g, 1, {"type": "gather", "goods": ["jade", "amber", "pearl"]})
     assert g.round == 2 and g.turn == 0
 
 
@@ -59,33 +59,33 @@ def test_keep_is_secret():
 
 def test_open_uses_discount_and_moon():
     g = game()
-    g.shelves[0][0] = "0leaf0"  # 유자 2, 대추 1, 꽃 1
-    g.shops[0]["menus"] = ["0flower1"]
-    g.shops[0]["goods"].update(yuja=1, moon=1)
-    assert g.price(0, "0leaf0") is None
-    assert not ok(g, 0, {"type": "open", "card": "0leaf0"})
-    g.shops[0]["goods"]["moon"] = 2
-    assert g.price(0, "0leaf0") == {"yuja": 1, "moon": 2}
-    assert ok(g, 0, {"type": "open", "card": "0leaf0"})
-    assert g.shops[0]["goods"]["moon"] == 0 and "0leaf0" in g.shops[0]["menus"]
-    assert not ok(g, 1, {"type": "open", "card": "없는 메뉴"})
+    g.shelves[0][0] = "0jade0"  # 유자 2, 대추 1, 꽃 1
+    g.shops[0]["menus"] = ["0amethyst1"]
+    g.shops[0]["goods"].update(amber=1, orb=1)
+    assert g.price(0, "0jade0") is None
+    assert not ok(g, 0, {"type": "open", "card": "0jade0"})
+    g.shops[0]["goods"]["orb"] = 2
+    assert g.price(0, "0jade0") == {"amber": 1, "orb": 2}
+    assert ok(g, 0, {"type": "open", "card": "0jade0"})
+    assert g.shops[0]["goods"]["orb"] == 0 and "0jade0" in g.shops[0]["menus"]
+    assert not ok(g, 1, {"type": "open", "card": "없는 것"})
     assert not ok(g, 1, {"type": "open", "card": []})
 
 
 def test_gather_needs_three_kinds_when_available():
     g = game()
-    assert not ok(g, 0, {"type": "gather", "goods": ["leaf", "yuja"]})
-    g.supply.update(honey=0, jujube=0, flower=0)
-    assert ok(g, 0, {"type": "gather", "goods": ["leaf", "yuja"]})
+    assert not ok(g, 0, {"type": "gather", "goods": ["jade", "amber"]})
+    g.supply.update(pearl=0, coral=0, amethyst=0)
+    assert ok(g, 0, {"type": "gather", "goods": ["jade", "amber"]})
 
 
 def test_choose_between_two_guests():
     g = game()
-    g.guests = [{"name": n, "points": 3, "needs": {"leaf": 1}} for n in ("가", "나", "다")]
-    g.shops[0]["menus"] = ["0leaf0"]
-    assert ok(g, 0, {"type": "gather", "goods": ["yuja", "yuja"]})
+    g.guests = [{"name": n, "points": 3, "needs": {"jade": 1}} for n in ("가", "나", "다")]
+    g.shops[0]["menus"] = ["0jade0"]
+    assert ok(g, 0, {"type": "gather", "goods": ["amber", "amber"]})
     assert g.turn == 0 and g.view(0)["choosing"] == ["가", "나", "다"]
-    assert not ok(g, 0, {"type": "gather", "goods": ["honey", "honey"]})
+    assert not ok(g, 0, {"type": "gather", "goods": ["pearl", "pearl"]})
     for bad in (None, "라", ["가"]):
         assert not ok(g, 0, {"type": "guest", "guest": bad})
     assert ok(g, 0, {"type": "guest", "guest": "나"})
@@ -94,23 +94,23 @@ def test_choose_between_two_guests():
 
 def test_return_extra():
     g = game()
-    g.shops[0]["goods"].update(leaf=4, yuja=4)
-    assert ok(g, 0, {"type": "gather", "goods": ["honey", "jujube", "flower"]})
+    g.shops[0]["goods"].update(jade=4, amber=4)
+    assert ok(g, 0, {"type": "gather", "goods": ["pearl", "coral", "amethyst"]})
     assert g.turn == 0 and g.view(0)["returning"] == 1
-    assert not ok(g, 0, {"type": "gather", "goods": ["flower"]})
-    assert not ok(g, 0, {"type": "return", "goods": ["moon"]})
-    assert ok(g, 0, {"type": "return", "goods": ["leaf"]}) and g.turn == 1
+    assert not ok(g, 0, {"type": "gather", "goods": ["amethyst"]})
+    assert not ok(g, 0, {"type": "return", "goods": ["orb"]})
+    assert ok(g, 0, {"type": "return", "goods": ["jade"]}) and g.turn == 1
 
 
 def test_everyone_gets_equal_turns_and_tie_break():
     g = game()
     g.guests = []
-    g.shops[0]["menus"] = ["2leaf2", "2yuja2", "2honey2"]
-    g.shops[1]["menus"] = ["2flower2", "2jujube2", "2leaf1", "0leaf6"]
-    ok(g, 0, {"type": "gather", "goods": ["leaf", "leaf"]})
+    g.shops[0]["menus"] = ["2jade2", "2amber2", "2pearl2"]
+    g.shops[1]["menus"] = ["2amethyst2", "2coral2", "2jade1", "0jade6"]
+    ok(g, 0, {"type": "gather", "goods": ["jade", "jade"]})
     assert not g.over
-    ok(g, 1, {"type": "gather", "goods": ["yuja", "yuja"]})
-    assert g.over and g.winners == [0]  # 점수가 같으면 메뉴가 적은 쪽
+    ok(g, 1, {"type": "gather", "goods": ["amber", "amber"]})
+    assert g.over and g.winners == [0]  # 점수가 같으면 보물이 적은 쪽
 
 
 def bot(g, rng):
@@ -156,7 +156,7 @@ def test_bots_finish_and_never_peek(level):
     rng = random.Random(level)
     g = Game(3, {}, rng)
     while not g.over:
-        # 남이 찜한 메뉴와 더미 순서가 달라져도 같은 수를 두어야 한다
+        # 남이 찜한 보물와 더미 순서가 달라져도 같은 수를 두어야 한다
         seat, other = g.turn, copy.deepcopy(g)
         for deck in other.decks:
             deck.reverse()
@@ -171,3 +171,26 @@ def test_bots_finish_and_never_peek(level):
         rng.setstate(after)
         g.act(seat, move)
         assert g.round < 150
+
+
+def test_games_saved_under_old_names_continue():
+    import pickle
+    new = {"jade": "leaf", "amber": "yuja", "pearl": "honey", "coral": "jujube", "amethyst": "flower", "orb": "moon"}
+    rng = random.Random(5)
+    g = Game(3, {}, rng)
+    for _ in range(40):
+        g.act(g.turn, bot(g, rng))
+
+    def back(x):
+        if isinstance(x, dict):
+            return {back(k): back(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [back(v) for v in x]
+        if isinstance(x, str) and x[1:-1] in new and x[0] in "012":
+            return x[0] + new[x[1:-1]] + x[-1]
+        return new.get(x, x) if isinstance(x, str) else x
+    old = Game.__new__(Game)
+    old.__dict__.update({k: v if k == "rng" else back(v) for k, v in g.__dict__.items()})
+    assert "leaf" in old.supply
+    again = pickle.loads(pickle.dumps(old))
+    assert again.view(0) == g.view(0)

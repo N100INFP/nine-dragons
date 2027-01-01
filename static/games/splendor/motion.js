@@ -1,5 +1,5 @@
-// 달빛 찻집의 움직임. 결과는 이미 서버가 정한 뒤이고, 여기서는 보여 주기만 한다.
-import { burst, buzz, pop as bump, sfx, wait } from "/static/fx.js";
+// 용궁 보물전의 움직임. 결과는 이미 서버가 정한 뒤이고, 여기서는 보여 주기만 한다.
+import { burst, pop as bump, sfx } from "/static/fx.js";
 
 export function createMotion(layer, icon, h) {
   let dead = false;
@@ -17,7 +17,7 @@ export function createMotion(layer, icon, h) {
     try { await node.animate(frames, { fill: "both", ...opts }).finished; } catch {}
     node.remove();
   }
-  // 재료 하나가 포물선을 그리며 날아간다. 도착하면 land를 부른다.
+  // 보석 하나가 포물선을 그리며 날아간다. 도착하면 land를 부른다.
   function toss(good, from, to, delay, land) {
     if (!from || !to) return;
     const i = h("span", "t-fly", icon(good));
@@ -38,23 +38,30 @@ export function createMotion(layer, icon, h) {
     return delay + goods.length * 75 + 420;
   }
 
-  // 카드가 떠올라 가운데에서 잠깐 보인 뒤 주인에게 간다.
-  function lift(node, from, to, { steam = false, delay = 0 } = {}) {
-    if (!node || !from || !to) return 0;
-    const box = h("div", "t-lift", node);
-    if (steam) box.append(h("i", "t-steam"), h("i", "t-steam b"), h("i", "t-steam c"));
+  // 카드가 주인에게 간다. show면 가운데에서 크게 멈춰 누가 무엇을 가져가는지 보여 준다.
+  function lift(node, from, to, { show = true, word = "", big = false, delay = 0 } = {}) {
+    if (!node || !from || !to) return delay;
+    const box = h("div", `t-lift${big ? " big" : ""}`, node, word && h("b", "t-word", word));
     box.style.width = `${from.w}px`;
-    const cx = innerWidth / 2, cy = innerHeight * 0.4, big = Math.min(2.1, (innerWidth * 0.5) / from.w);
+    const cx = innerWidth / 2, cy = innerHeight * 0.42, zoom = Math.min(big ? 2.3 : 1.7, (innerWidth * 0.5) / from.w);
+    box.style.setProperty("--zoom", zoom);
     const at = (x, y, s, r = 0) => `translate(${x - from.w / 2}px, ${y - from.h / 2}px) scale(${s}) rotate(${r}deg)`;
-    const duration = steam ? 1000 : 650;
-    later(delay, () => sfx(steam ? "whoosh" : "card"));
+    const duration = !show ? 320 : word ? 1350 : 750;
+    later(delay, () => sfx(big ? "whoosh" : "card"));
     play(box, [
       { transform: at(from.x, from.y, 1), easing: "cubic-bezier(.2,.8,.3,1)" },
-      { transform: at(cx, cy, steam ? big : 1.25, -3), offset: 0.32 },
-      { transform: at(cx, cy - 6, steam ? big : 1.25, 2), offset: 0.68, opacity: 1, easing: "ease-in" },
+      ...(show ? [
+        { transform: at(cx, cy, zoom, -2), offset: 0.25 },
+        { transform: at(cx, cy - 6, zoom, 1), offset: 0.75, opacity: 1, easing: "ease-in" },
+      ] : []),
       { transform: at(to.x, to.y, 0.25), opacity: 0.6 },
     ], { duration, delay });
     return delay + duration;
+  }
+  // 보물이 들어온 자리에서 빛이 터진다.
+  function shine(e) {
+    burst(e, { colors: ["#ffe08a", "#fff", "#8ff3ff"], count: 18, spread: 80 });
+    sfx("good");
   }
 
   function banner(cls, ms, delay, ...kids) {
@@ -69,49 +76,8 @@ export function createMotion(layer, icon, h) {
   }
   const later = (ms, act) => setTimeout(() => { if (!dead) act(); }, ms);
 
-  /* 차 우리기: 움직이는 눈금을 눌러 멈춘 뒤 따른다. 맛은 기분일 뿐 규칙에는 영향이 없다. */
-  function brew(name, pour) {
-    const needle = h("i", "t-needle"), gauge = h("div", "t-gauge", h("i", "t-zone"), needle);
-    const word = h("p", "", "알맞게 우러났을 때 따라 주세요");
-    const cup = h("div", "t-cup", h("i", "t-tea"), h("i", "t-stream"), h("i", "t-steam"), h("i", "t-steam b"), h("i", "t-steam c"));
-    const go = h("button", "primary", "지금 따르기"), back = h("button", "plain", "취소");
-    go.type = back.type = "button";
-    const box = h("div", "t-brew", h("div", "t-brewbox", h("h3", "", name), cup,
-      h("div", "t-scale", h("small", "", "연하게"), h("small", "", "딱 좋게"), h("small", "", "진하게")),
-      gauge, word, h("small", "", "우리는 정도는 재미일 뿐, 점수는 같아요"), h("div", "t-act", back, go)));
-    layer.append(box);
-    const start = performance.now();
-    let at = 0, frame = 0;
-    const tick = (now) => {
-      at = (1 - Math.cos(((now - start) / 1000) * Math.PI)) / 2;  // 2초에 한 번 오간다
-      needle.style.left = `${at * 100}%`;
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    const close = () => { cancelAnimationFrame(frame); box.remove(); };
-    back.onclick = close;
-    go.focus({ preventScroll: true });
-    go.onclick = async () => {
-      go.disabled = back.disabled = true;
-      cancelAnimationFrame(frame);
-      const good = Math.abs(at - 0.5) < 0.1;
-      word.textContent = good ? "향이 딱 좋아요!" : at < 0.5 ? "은은하고 연한 맛이에요" : "깊고 진한 맛이에요";
-      cup.style.setProperty("--brew", at < 0.4 ? "#c9b45a" : at < 0.6 ? "#a8752c" : "#6b3d1c");
-      box.classList.add("pouring");
-      if (good) box.classList.add("perfect");
-      buzz(good ? [20, 40, 30] : 20);
-      sfx("whoosh");
-      if (good) { sfx("good"); burst(cup, { colors: ["#ffd98a", "#fbf3e4", "#4f8f4a"], spread: 130 }); }
-      await wait(850);
-      if (dead) return;
-      await pour();
-      close();
-    };
-    return close;
-  }
-
   return {
-    rect, tossAll, lift, banner, brew, later,
+    rect, tossAll, lift, shine, banner, later,
     destroy() { dead = true; layer.replaceChildren(); },
   };
 }

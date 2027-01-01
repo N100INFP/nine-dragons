@@ -1,6 +1,6 @@
-"""달빛 찻집 NPC. 사람이 볼 수 있는 정보만 보고 한 수를 고른다.
+"""용궁 보물전 NPC. 사람이 볼 수 있는 정보만 보고 한 수를 고른다.
 
-1단계는 아무렇게나, 2단계는 눈앞의 메뉴만, 3단계는 가끔 실수하며 계획을 세운다.
+1단계는 아무렇게나, 2단계는 눈앞의 보물만, 3단계는 가끔 실수하며 계획을 세운다.
 4단계는 매번 가장 좋아 보이는 수를 두고, 5단계는 다음 차례까지 내다보며 상대도 견제한다.
 """
 from itertools import combinations
@@ -31,7 +31,7 @@ class Me:
         return Me(dict(self.goods), dict(self.off), self.points, list(self.kept), self.menus)
 
     def lack(self, card):
-        """종류별로 모자란 재료. 달빛은 빼지 않은 값."""
+        """종류별로 모자란 보석. 여의주는 빼지 않은 값."""
         return [n for g, c in CARDS[card]["cost"].items()
                 if (n := c - self.off[g] - self.goods[g]) > 0]
 
@@ -46,7 +46,7 @@ class Me:
 
 
 def value(me, table, guests, needy):
-    """형편이 얼마나 좋은지. 점수, 할인, 곧 열 수 있는 메뉴, 손님을 함께 본다."""
+    """형편이 얼마나 좋은지. 점수, 할인, 곧 열 수 있는 보물, 손님을 함께 본다."""
     left = max(0.0, 1 - me.points / GOAL) + W["early"]
     total = me.points * W["point"]
     for g in GOODS:
@@ -111,7 +111,7 @@ class Mind:
                 yield {"type": "keep", "card": card}
 
     def after(self, me, table, move):
-        """이 수를 둔 뒤의 형편과 남은 메뉴."""
+        """이 수를 둔 뒤의 형편과 남은 보물."""
         me, card = me.copy(), move.get("card")
         if card in table:
             table = [c for c in table if c != card]
@@ -154,7 +154,7 @@ def ending(game, seat, me):
 
 
 def threat(mind, rivals, table):
-    """상대들이 바로 다음에 열 수 있는 가장 좋은 메뉴의 값어치 합."""
+    """상대들이 바로 다음에 열 수 있는 가장 좋은 보물의 값어치 합."""
     total = 0
     for me in rivals:
         best = 0
@@ -204,7 +204,7 @@ def choose(game, seat, level, rng):
     if move:
         return move
     ranked = mind.ranked(me, mind.table)
-    if not ranked:  # 펼친 메뉴가 없고 재료도 없을 때: 더미에서 찜한다
+    if not ranked:  # 펼친 보물이 없고 보석도 없을 때: 더미에서 찜한다
         return {"type": "keep", "tier": next(t for t in (2, 1, 0) if game.decks[t])}
     if level <= 3:
         return max(ranked, key=lambda r: r[0] + rng.gauss(0, 0.45))[1]
