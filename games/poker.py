@@ -1,6 +1,6 @@
 """포커 규칙. 텍사스 홀덤(노 리밋)과 한국식 세븐 포커. 돈이 아니라 게임 칩으로만 한다."""
 from . import _poker_bot
-from ._poker_hands import best5, code, name, strength, value
+from ._poker_hands import best5, code, core, name, strength, value
 from .base import BaseGame, Illegal
 
 CHIPS, UNIT = 2000, 10
@@ -461,6 +461,7 @@ class Game(BaseGame):
             "street": self.street, "events": self.events, "serial": self.serial,
             "mine": [code(c) for c in mine],
             "mineName": name(mine + self.board, self.seven) if mine and self.phase != "choice" else None,
+            "mineCards": [code(c) for c in core(mine + self.board, self.seven)] if mine and self.phase != "choice" else [],
             "moves": self.moves() if playing else None,
             "total": sum(self.put),
             "picked": sorted(self.picked), "ready": sorted(self.ready), "shown": sorted(self.shown), "wins": self.wins,
@@ -495,4 +496,4 @@ class Game(BaseGame):
             return 0.1
         if self.phase == "result":
             return self.fresh / 1000 + (1.5 if self.fresh else 0.1)
-        return self.fresh / 1000 + 0.45
+        return self.fresh / 1000 + 0.95  # 누구 차례인지 읽을 틈

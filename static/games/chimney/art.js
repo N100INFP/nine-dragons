@@ -22,7 +22,7 @@ const BODY = {
 };
 export function shop(x, y, kind, seat, level, stock, cap) {
   const c = SEATS[seat];
-  let s = `<rect x="1" y="3" width="42" height="40" rx="7" fill="#fbf3e0" stroke="${c}" stroke-width="3.500"/>${BODY[kind](c)}`;
+  let s = `<rect x="1" y="3" width="42" height="40" rx="7" fill="${level === 3 ? "#ffe08a" : "#fbf3e0"}" stroke="${c}" stroke-width="3.500"/>${level === 3 ? '<rect class="gilt" x="4.500" y="6.500" width="35" height="33" rx="4" fill="none" stroke="#b97a12" stroke-width="2"/>' : ""}${BODY[kind](c)}`;
   if (stock) s += `<g class="smoke"><circle cx="33" cy="4" r="4"/><circle cx="37" cy="-3" r="5"/></g>`;
   for (let i = 1; i < level; i++) s += `<path d="m${5 + i * 8 - 4} 5 1.600 3.300 3.600.5-2.600 2.500.6 3.600-3.200-1.700-3.200 1.700.6-3.600L${0.4 + i * 8 - 3} 8.800l3.600-.5z" fill="#ffcf4d" stroke="#5a3c12" stroke-width=".8"/>`;
   const step = Math.min(9, 38 / cap), from = 22 - ((cap - 1) * step) / 2;
@@ -82,3 +82,9 @@ export const cart = (goods, steam) => (steam
   : `<path d="M-17-5h34l-5 12h-24z" fill="#8a5a34" stroke="#2a241c" stroke-width="1.500"/><circle cx="-8" cy="9" r="6" fill="#e8c98f" stroke="#2a241c" stroke-width="2"/><circle cx="8" cy="9" r="6" fill="#e8c98f" stroke="#2a241c" stroke-width="2"/>`)
   + goodAt(goods, steam ? 2 : 0, -20, 28);
 export const coin = `<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.500" fill="#e2ab3b" stroke="#7a5312" stroke-width="2"/><path d="M8.500 8.500h7v7h-7z" fill="#7a5312"/></svg>`;
+// 가진 돈만큼 높아지는 엽전 더미
+export function pile(money) {
+  const n = Math.min(12, Math.ceil(money / 5));
+  return `<svg viewBox="0 0 48 14" aria-hidden="true">${Array.from({ length: n }, (_, i) => { const x = 8 + Math.floor(i / 4) * 16, y = 11 - (i % 4) * 2.6; return `<ellipse cx="${x}" cy="${y}" rx="7" ry="2.600" fill="#ffcf4d" stroke="#8a5a10"/>`; }).join("")}</svg>`;
+}
+export const lanterns = (x, y) => `<g class="lanterns"><circle cx="${x}" cy="${y}" r="42" fill="#ffdf8a" opacity=".45"/>${[-34, -12, 12, 34].map((d, i) => `<path d="M${x + d} ${y - 44 + (i % 3 ? 0 : 8)}v6" stroke="#5a2018" stroke-width="2"/><ellipse cx="${x + d}" cy="${y - 32 + (i % 3 ? 0 : 8)}" rx="7" ry="8" fill="#ff6a3d" stroke="#ffe7a8" stroke-width="2"/>`).join("")}</g>`;
