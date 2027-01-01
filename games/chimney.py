@@ -43,6 +43,10 @@ SHARE = 2                   # 남의 물건을 쓸 때 주인에게 주는 값
 ROAD, STEAM = 3, 4
 ERAS = 3
 HAND, BOARD = 3, 4
+# 기별패: [골, 물건]. 일을 할 때마다 한 장을 낸다
+DISTRICT = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]
+CARDS, DRAW = 6, 2          # 연대를 시작할 때의 손패, 차례가 끝날 때 뽑는 장수
+LOAN, DEBT, LOANS = 15, 2, 3  # 빌리는 냥, 끝날 때 잃는 명성, 최대 횟수
 WORTH = {"c": 2, "s": 3, "w": 3, "p": 3}
 
 CRAFTS = ["collier", "guide", "broker", "carpenter", "singer", "saver"]
@@ -77,7 +81,7 @@ class Game(BaseGame):
         self.slots = [None] * len(SLOTS)   # [자리, 업종, 단계, 남은 물건]
         self.roads = [None] * len(EDGES)   # [자리, 증기길인지]
         crafts = self.rng.sample(CRAFTS, n) if self.options["crafts"] else [None] * n
-        self.seats = [{"money": 16, "score": 0, "orders": [], "craft": c, "done": 0,
+        self.seats = [{"money": 14, "score": 0, "orders": [], "craft": c, "done": 0,
                        "parts": {"order": 0, "road": 0, "shop": 0, "share": 0, "purse": 0, "lost": 0}} for c in crafts]
         self.era, self.round = 1, 1
         self.first = self.turn = self.rng.randrange(n)
@@ -91,6 +95,27 @@ class Game(BaseGame):
         self.events = []  # 방금 한 일. 화면의 연출에 쓴다
         self.log = []
         self.sim = False  # NPC가 머릿속으로 두어 볼 때
+        self.deal()
+
+    def deal(self):
+        self.deck, self.pile = [[d, k] for d in range(4) for k in GOODS] * 4, []
+        self.rng.shuffle(self.deck)
+        for s in self.seats:
+            s["loans"], s["cards"] = 0, []
+            s["parts"]["debt"] = 0
+            self.draw(s, CARDS)
+
+    def draw(self, s, n):
+        for _ in range(n):
+            if not self.deck:
+                self.deck, self.pile = self.pile, []
+                self.rng.shuffle(self.deck)
+            s["cards"].append(self.deck.pop())
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        if "deck" not in state:  # 기별패가 없던 때 시작한 판을 잇는다
+            self.deal()
 
     # ── 규칙의 조각 ──
     def draw_weather(self):
@@ -191,12 +216,43 @@ class Game(BaseGame):
         cost += KINDS[kind]["money"] - 2 * self.is_now("timber") - (self.seats[seat]["craft"] == "carpenter")
         return plan, max(0, cost)
 
+    def match(self, card, slot, kind):
+        return (card[0] == DISTRICT[SLOTS[slot][0]]) + (card[1] == kind)
+
+    def use_cards(self, seat, action):
+        """이 일에 낼 기별패의 번호와 깎이는 값. 고르지 않았으면 덜 아쉬운 것으로 고른다."""
+        cards, chosen = self.seats[seat]["cards"], action.get("cards")
+        build = action.get("type") == "build"
+        fit = [self.match(c, action["slot"], action["kind"]) if build else 1 for c in cards]
+        spare = len(cards) - self.left + 1  # 남은 일마다 한 장씩은 있어야 한다
+        if chosen is None:
+            # 같은 골이나 물건이 많이 겹치는 패부터 낸다
+            order = sorted(range(len(cards)), key=lambda i: (-fit[i], -sum((cards[i][0] == c[0]) + (cards[i][1] == c[1]) for c in cards)))
+            chosen = order[:1] if fit[order[0]] else order[:2]
+        if not isinstance(chosen, list) or not 1 <= len(chosen) <= 2:
+            raise Illegal("기별패를 골라 주세요.")
+        for i in chosen:
+            self.pick(i, len(cards))
+        if len(set(chosen)) != len(chosen):
+            raise Illegal("서로 다른 기별패를 골라 주세요.")
+        best = max(fit[i] for i in chosen)
+        if not best and len(chosen) < 2:
+            raise Illegal("골이나 물건이 맞는 패 한 장, 또는 아무 패 두 장을 내야 해요.")
+        if best:
+            chosen = [max(chosen, key=lambda i: fit[i])]
+        if len(chosen) > spare:
+            raise Illegal("맞는 패가 없고, 두 장을 내기엔 패가 모자라요.")
+        return chosen, 2 * (best == 2)
+
     def cost_road(self, seat, edge, network=None):
         if self.roads[edge]:
             raise Illegal("이미 길이 있어요.")
         network = self.network(seat) if network is None else network
         if network and not network & set(EDGES[edge]):
             raise Illegal("내 길이나 공방에서 이어 주세요.")
+        if self.era == ERAS:  # 마지막 연대에는 처음부터 증기길로 놓는다
+            plan, cost = self.source(seat, EDGES[edge][0], {"s": 1}, True)
+            return plan, cost + STEAM + 1 - 3 * (self.seats[seat]["craft"] == "guide")
         return [], ROAD - (self.seats[seat]["craft"] == "guide")
 
     def cost_steam(self, seat, edge):
@@ -277,17 +333,24 @@ class Game(BaseGame):
             return
         e = {"seat": seat, "type": type, **more}
         self.events.append(e)
-        self.log = ([{k: v for k, v in e.items() if k != "moved"}] + self.log)[:40]
+        self.log = ([{k: v for k, v in e.items() if k not in ("moved", "cards")}] + self.log)[:40]
 
     def do(self, seat, action):
         """일 하나. 차례는 넘기지 않는다."""
         me, kind = self.seats[seat], action.get("type")
+        if kind == "build":
+            self.pick(action.get("slot"), len(SLOTS))
+            if not isinstance(action.get("kind"), str):
+                raise Illegal("무엇을 지을지 골라 주세요.")
+        used, off = self.use_cards(seat, action)
+        played = [me["cards"][i] for i in used]
         if kind == "build":
             slot = self.pick(action.get("slot"), len(SLOTS))
             what = action.get("kind")
             if not isinstance(what, str) or what not in KINDS:
                 raise Illegal("무엇을 지을지 골라 주세요.")
             plan, cost = self.cost_build(seat, slot, what)
+            cost = max(0, cost - off)
             self.pay(seat, cost)
             moved = self.spend(seat, SLOTS[slot][0], plan)
             self.slots[slot] = [seat, what, 1, 0]
@@ -295,10 +358,11 @@ class Game(BaseGame):
             self.note(seat, "build", slot=slot, kind=what, cost=cost, moved=moved)
         elif kind == "road":
             edge = self.pick(action.get("edge"), len(EDGES))
-            _, cost = self.cost_road(seat, edge)
+            plan, cost = self.cost_road(seat, edge)
             self.pay(seat, cost)
-            self.roads[edge] = [seat, False]
-            self.note(seat, "road", edge=edge, cost=cost)
+            moved = self.spend(seat, EDGES[edge][0], plan)
+            self.roads[edge] = [seat, self.era == ERAS]
+            self.note(seat, "steam" if self.era == ERAS else "road", edge=edge, cost=cost, moved=moved)
         elif kind == "steam":
             edge = self.pick(action.get("edge"), len(EDGES))
             plan, cost = self.cost_steam(seat, edge)
@@ -365,14 +429,26 @@ class Game(BaseGame):
             pay = 4 + 3 * (me["craft"] == "saver")
             me["money"] += pay
             self.note(seat, "labor", money=pay)
+        elif kind == "loan":
+            if me["loans"] == LOANS:
+                raise Illegal(f"빚은 {LOANS}번까지 낼 수 있어요.")
+            me["loans"] += 1
+            me["money"] += LOAN
+            self.note(seat, "loan", money=LOAN)
         else:
             raise Illegal("알 수 없는 행동이에요.")
+        me["cards"] = [c for i, c in enumerate(me["cards"]) if i not in used]
+        if not self.sim:
+            self.pile += played
+            self.events[-1]["cards"] = played
 
     def income(self, seat):
-        return 2 + sum(1 for s in self.slots if s and s[0] == seat) // 2
+        shops = sum(1 for s in self.slots if s and s[0] == seat)
+        return max(0, 2 + shops // 2 - self.seats[seat]["loans"])
 
     def advance(self):
         self.left = 2
+        self.draw(self.seats[self.turn], DRAW)
         self.turn = (self.turn + 1) % self.players
         if self.turn != self.first:
             return
@@ -383,6 +459,8 @@ class Game(BaseGame):
             self.era, self.round = self.era + 1, 0
             self.board = []
             self.fill_board()
+            for s in self.seats:
+                self.draw(s, max(0, CARDS - len(s["cards"])))
         self.round += 1
         self.first = self.turn = (self.first + 1) % self.players
         for i, s in enumerate(self.seats):
@@ -402,11 +480,16 @@ class Game(BaseGame):
             self.gain(i, "road", road)
             self.gain(i, "shop", shop)
             got.append([road, shop])
-        self.note(None, "era", era=self.era, got=got)
+        gone = []
+        if self.era == ERAS - 1:  # 큰물이 나서 수레길이 모두 쓸려 간다
+            gone = [e for e, r in enumerate(self.roads) if r and not r[1]]
+            self.roads = [r if r and r[1] else None for r in self.roads]
+        self.note(None, "era", era=self.era, got=got, gone=gone)
         if self.era < ERAS:
             return
         for i, s in enumerate(self.seats):
             self.gain(i, "lost", -2 * len(s["orders"]))
+            self.gain(i, "debt", -DEBT * s["loans"])
             self.gain(i, "purse", s["money"] // 10)
         best = max((s["score"], s["money"]) for s in self.seats)
         self.winners = [i for i, s in enumerate(self.seats) if (s["score"], s["money"]) == best]
@@ -440,14 +523,14 @@ class Game(BaseGame):
         me = None if seat is None else self.seats[seat]
         return {
             "map": {"places": [[p[0], p[1], p[2]] for p in PLACES], "markets": MARKETS, "edges": EDGES,
-                    "slots": SLOTS, "river": sorted(RIVER), "closed": sorted(CLOSED[self.players])},
+                    "slots": SLOTS, "river": sorted(RIVER), "district": DISTRICT, "closed": sorted(CLOSED[self.players])},
             "slots": [s and [*s, self.cap(s)] for s in self.slots], "roads": self.roads,
             "seats": [{"money": s["money"], "score": s["score"], "orders": len(s["orders"]), "craft": s["craft"],
-                       "done": s["done"], "income": self.income(i), "parts": s["parts"]} for i, s in enumerate(self.seats)],
+                       "done": s["done"], "cards": len(s["cards"]), "loans": s["loans"], "income": self.income(i), "parts": s["parts"]} for i, s in enumerate(self.seats)],
             "board": self.board, "era": self.era, "round": self.round, "rounds": self.options["length"],
             "turn": None if self.over else self.turn, "left": self.left, "now": self.now, "next": self.next,
             "step": self.step, "events": self.events, "log": self.log, "over": self.over,
-            "me": me and {"orders": me["orders"],
+            "me": me and {"orders": me["orders"], "cards": me["cards"],
                           "can": self.legal(seat) if seat == self.turn and not self.over else None},
         }
 

@@ -7,7 +7,7 @@ export const width = 1240;
 export const rules = `<ul>
 <li>차례가 오면 가운데 접시 하나에서 <b>토큰 3개를 모두</b> 가져와 내 땅에 놓아요. 한 차례에 한 번, 카드도 1장 고를 수 있어요(최대 4장).</li>
 <li><b>쌓기</b>: 바위는 바위 위에 3층까지, 줄기는 2층까지, 잎은 줄기 위에, 벽돌은 줄기·바위·벽돌 하나 위에 올려요. 물과 꽃밭은 빈칸에만 놓아요.</li>
-<li>땅의 모습이 카드 무늬와 같아지면(돌려도 돼요) 흰 칸 자리에 <b>동물</b>을 놓아요. 동물이 있는 칸에는 더 쌓을 수 없지만, 다른 무늬에는 다시 써도 돼요.</li>
+<li>땅의 모습이 카드 무늬와 같아지면(돌리거나 뒤집어도 돼요) 흰 칸 자리에 <b>동물</b>을 놓아요. 동물이 있는 칸에는 더 쌓을 수 없지만, 다른 무늬에는 다시 써도 돼요.</li>
 <li><b>나무</b> 키 1·2·3에 1·3·7점 (잎이 있어야 해요)</li>
 <li><b>바위산</b> 높이 1·2·3에 1·3·7점 (다른 바위산과 맞닿아야 해요)</li>
 <li><b>꽃밭</b> 2칸 이상 이어진 묶음마다 5점</li>
@@ -15,13 +15,13 @@ export const rules = `<ul>
 <li><b>강</b> 가장 긴 물길 하나. 2칸부터 2·5·8·11·15점, 그 뒤로 한 칸에 4점</li>
 <li><b>섬</b> 개인판에서는 강 대신, 물로 나뉜 땅 하나에 5점</li>
 <li>누군가 빈칸이 2칸 이하가 되거나 주머니가 비면, 모두 같은 횟수를 하고 끝나요.</li>
-<li><b>숲의 정령</b>: 시작할 때 둘 중 하나를 골라요. 무늬를 만들어 정령을 놓으면 끝날 때 보너스 점수를 줘요.</li>
-<li><b>확장 1 세 빛깔 동물</b>: 세 가지 풍경을 쓰는 카드. 무늬를 거울처럼 뒤집어도 돼요.</li>
+<li><b>숲의 정령</b>: 첫 차례에 둘 중 하나를 골라요. 무늬를 만들어 정령을 놓으면 끝날 때 보너스 점수를 줘요.</li>
+<li><b>확장 1 세 빛깔 동물</b>: 세 가지 풍경을 쓰는 카드 10장이 섞여요.</li>
 <li><b>확장 2 샘터</b>: 그림 순서대로 네 층을 쌓으면 완성. 맞닿은 칸 가운데 두 빛깔과 같은 색마다 3점. 그 빛깔 자리에 놓는 동물의 마지막 한 마리는 무늬 없이 샘터에 놓을 수 있어요. 샘터도 한 차례에 1장 고를 수 있고 카드 4장에 들어가요.</li>
 <li><b>확장 2 속삭임</b>: 혼자 있으면 2점, 동물이나 정령과 한 칸에 있으면 5점</li>
 <li><b>빈터</b> 개인판: 가운데가 막혀 있고, 집은 둘레 색이 4가지 이상이면 8점. 물은 강으로 세요.</li>
-<li><b>마른 땅</b> 개인판: 갈라진 칸의 나무와 꽃밭은 물이 맞닿아야 점수가 돼요. 대신 나무 1·4·9점, 꽃밭 6점. 물은 강으로 세요.</li>
-<li><b>혼자 하기</b>: 접시가 3개이고, 차례마다 모두 새로 바뀌어요. 70점(별 2개)이 목표예요.</li>
+<li><b>마른 땅</b> 개인판: 갈라진 칸의 나무와 꽃밭은 물이 맞닿아야 점수가 돼요. 대신 나무 2·4·9점, 꽃밭 6점. 물은 강으로 세요.</li>
+<li><b>혼자 하기</b>: 접시가 3개이고, 차례마다 모두 새로 바뀌어요. 끝나면 40·70·90·110·130·140·150·160점마다 별 하나. 강 개인판이면 별 1개, 정령 없이 하면 2개, 묶음을 세는 정령이면 1개를 더 받아요.</li>
 </ul>`;
 
 const NS = "http://www.w3.org/2000/svg";
@@ -46,7 +46,7 @@ export function mount(root, api) {
   const mine = () => !busy && !v.over && !v.choosing && room.seat !== null && v.turn === room.seat;
   const nameOf = (s) => room.players[s].name;
   const card = (id) => v.cards[id];
-  const watched = () => pinned ?? (v.over || v.choosing ? room.seat ?? 0 : v.turn);
+  const watched = () => pinned ?? (v.over ? room.seat ?? 0 : v.turn);
   const cellNode = (c) => map.querySelector(`[data-cell="${c}"]`);
   const chip = (s) => people.children[s];
   // 앞 연출 때문에 새 상태가 늦게 그려지는 동안에는 옛 화면의 단추가 다시 눌리지 않게 한다
@@ -197,7 +197,7 @@ export function mount(root, api) {
     if (c.group === "shrine") foot.append(...[...c.pair].map((t) => dot(t)), el("b", "", "+3"));
     else if (c.group === "spirit") foot.append(el("span", "", "보너스"));
     else if (c.group === "whisper") foot.append(el("span", "", `♪ ${placed}/2`));
-    else foot.append(...c.values.map((n, i) => el("b", i < placed ? "got" : "", n)));
+    else foot.classList.toggle("many", c.values.length > 4), foot.append(...c.values.map((n, i) => el("b", i < placed ? "got" : "", n)));
     b.append(foot);
     return b;
   }
@@ -241,7 +241,7 @@ export function mount(root, api) {
   function open(id, placed, kind, i) {
     const c = card(id), says = {
       animal: () => [patternText(c), `놓을 때마다 ${c.values.join(" → ")}점`],
-      trio: () => [patternText(c), "거울처럼 뒤집어도 돼요.", `놓을 때마다 ${c.values.join(" → ")}점`],
+      trio: () => [patternText(c), `놓을 때마다 ${c.values.join(" → ")}점`],
       whisper: () => [patternText(c), "두 번 놓을 수 있어요. 혼자 있으면 2점, 동물과 같은 칸이면 5점"],
       spirit: () => [patternText(c), `놓으면 끝날 때 ${c.text}`],
       shrine: () => [`아래부터 ${[...c.order].map((t) => NAMES[t]).join(", ")} 순서로 쌓아요.`, `완성하면 맞닿은 ${[...c.pair].map((t) => NAMES[t]).join("·")}마다 3점`],
@@ -266,7 +266,7 @@ export function mount(root, api) {
     dock.hidden = v.over;
     if (v.over) return;
     if (v.choosing) {
-      if (!v.offer.length) { dock.append(el("p", "say", "다른 사람이 정령을 고르고 있어요.")); return; }
+      if (!v.offer.length) { dock.append(el("p", "say", `${nameOf(v.turn)}님이 정령을 고르고 있어요.`)); return; }
       dock.append(el("p", "say", el("b", "", "함께할 정령을 골라 주세요")), el("div", "cards offer", ...v.offer.map((id) => { const b = face(id); b.append(el("small", "bless", card(id).text)); b.onclick = () => open(id, 0, "spirit"); return b; })));
       return;
     }
@@ -488,7 +488,7 @@ export function mount(root, api) {
     const showSum = (i) => seats.forEach((s) => { total[s] += v.players[s].score[parts[i][0]]; sum.children[s + 1].textContent = total[s]; });
     const say = () => {
       const all = v.players[0].score.total;
-      if (v.players.length === 1) title.textContent = `${all}점${v.stars ? " " + "⭐".repeat(v.stars) : ""}. ${v.stars >= 2 ? "멋진 숲이에요!" : "70점을 노려 봐요!"}`;
+      if (v.players.length === 1) title.textContent = `${all}점, 별 ${v.stars}개 ${"⭐".repeat(v.stars)}`;
       else {
         title.textContent = `${v.winners.map(nameOf).join(", ")}님이 이겼어요!`;
         const best = Math.max(...v.players.map((p) => p.score.total));

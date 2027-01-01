@@ -1,5 +1,5 @@
 import { el, button } from "/static/ui.js";
-import { KO, RES, GOODS, SEATS, icon, X, Y, ground, bounds, road, house, guard, goblin, serpent } from "./art.js";
+import { KO, RES, GOODS, SEATS, icon, X, Y, ground, bounds, road, house, guard, goblin, serpent, stall } from "./art.js";
 
 import { calm, buzz, sfx, pop, shake } from "/static/fx.js";
 import { gauge, stageFor, drop, slide } from "./motion.js";
@@ -14,6 +14,12 @@ const COST = {
   promote: { cotton: 1, stone: 1 }, wake: { rice: 1 },
 };
 const TRACK = { market: "장터", office: "관아", school: "서당" };
+// 지도에서 꼭짓점을 골라 답하는 일
+const SPOTS = {
+  retreat: "밀려난 장수가 물러날 자리를 골라 주세요.", crown: "명소를 세울 고을을 골라 주세요.",
+  pillage: "도적떼에게 내줄 고을을 골라 주세요.", desert: "떠나보낼 장수를 골라 주세요.",
+  enlist: "넘어온 장수가 설 자리를 골라 주세요.",
+};
 const PERK = {
   market: "3단계: 물품 2장을 은행에서 아무거나 1장으로",
   office: "3단계: 장수를 3단까지 승급",
@@ -29,25 +35,31 @@ const CARDS = {
   ferry: ["나루터", "이번 차례 동안 고른 카드를 은행과 2:1로 바꿔요.", "kind"],
   levy: ["사재기", "재료 하나를 고르면 모두가 두 장씩 줘요.", "res"],
   tribute: ["공물", "물품 하나를 고르면 모두가 한 장씩 줘요.", "good"],
-  broker: ["큰손", "나보다 점수가 높은 사람의 카드 두 장을 가져와요.", "target"],
+  broker: ["큰손", "나보다 점수가 높은 사람의 손패를 보고 두 장을 골라 가져와요.", "target"],
   muster: ["출정", "내 장수를 모두 공짜로 깨워요."],
-  spy: ["암행", "한 사람의 계책 하나를 가져와요.", "target"],
+  spy: ["암행", "한 사람의 계책을 모두 보고 하나를 가져와요.", "target"],
   goblinfire: ["도깨비불", "훼방꾼을 옮기고, 그 자리의 모든 상대에게서 한 장씩 가져와요."],
   banquet: ["환갑잔치", "나보다 점수가 높은 사람들이 카드 두 장씩을 골라 줘요."],
   sabotage: ["훼방", "점수가 나 이상인 사람들이 카드 절반을 버려요."],
   canal: ["물길", "내 건물이 닿은 쌀 칸마다 쌀 두 장을 받아요."],
   quarry: ["채석", "내 건물이 닿은 돌 칸마다 돌 두 장을 받아요."],
   together: ["두레", "이번 차례의 다음 발전 비용이 한 장 줄어요."],
-  rampart: ["성돌", "고을 하나에 성벽을 공짜로 쌓아요.", "unwalled"],
-  tiler: ["기와 장인", "돌 2, 쌀 1만으로 마을을 고을로 키워요.", "cities"],
+  rampart: ["성돌", "고을 하나에 성벽을 공짜로 쌓아요.", "map"],
+  tiler: ["기와 장인", "돌 2, 쌀 1만으로 마을을 고을로 키워요.", "map"],
   drill: ["훈련", "장수를 두 번까지 공짜로 승급해요."],
+  port: ["교역선", "상대마다 한 번씩 재료 한 장을 건네고 물품 한 장을 받아요. 물품은 상대가 골라요."],
+  stall: ["객주", "내 건물 옆 칸에 객주를 앉혀 그 재료를 2:1로 바꿔요. 내 객주가 있는 동안 1점이에요.", "map"],
+  defect: ["귀순", "상대가 자기 장수 하나를 내보내고, 나는 같은 단의 장수를 공짜로 들여요.", "target"],
+  detour: ["길막이", "끝이 비어 있는 길이나 배 하나를 치워요. 내 것이면 다른 곳에 다시 놓아요.", "map"],
+  plot: ["계략", "내 길이 닿은 자리에 선 상대 장수를 밀어내요.", "map"],
+  survey: ["풍수", "칸 두 개의 숫자를 맞바꿔요. 2, 6, 8, 12는 안 돼요.", "map"],
   fortune: ["윷점", "주사위를 굴리는 대신 두 눈을 직접 정해요.", "dice"],
 };
 
 const costText = (c) => Object.entries(c).map(([k, n]) => `${KO[k]} ${n}`).join(", ");
 export const rules = `
 <ul>
-  <li><b>목표:</b> 마을 1점, 고을 2점. 자기 차례에 목표 점수(기본 10점)를 먼저 채우면 이겨요.</li>
+  <li><b>목표:</b> 마을 1점, 고을 2점. 자기 차례에 목표 점수(기본판 10점)를 먼저 채우면 이겨요.</li>
   <li><b>시작:</b> 차례대로 마을과 길을 놓고, 거꾸로 한 번 더 놓아요. 두 번째 마을 둘레의 재료를 받아요.</li>
   <li><b>차례:</b> 주사위를 굴리면 그 숫자 칸에 닿은 마을은 1장, 고을은 2장을 받아요. 그다음 마음껏 바꾸고 지어요.</li>
   <li><b>짓기:</b> 길(${costText(COST.road)}), 마을(${costText(COST.village)}), 고을(${costText(COST.city)}). 마을은 내 길에 이어서, 다른 건물과 두 칸 이상 떨어져야 해요.</li>
@@ -57,18 +69,18 @@ export const rules = `
   <li><b>보너스:</b> 이어진 길 5개부터 가장 긴 사람 2점, 장승 3개부터 가장 많은 사람 2점.</li>
   <li><b>5~6명:</b> 섬이 넓어지고, 차례가 끝나면 세 자리 건너 사람도 은행 거래와 짓기를 해요.</li>
 </ul>
-<h3>뱃길 확장 (목표 +3점)</h3>
+<h3>뱃길 확장 (목표 14점)</h3>
 <ul>
   <li>배(${costText(COST.ship)})를 바다에 놓아 바깥 섬으로 가요. 길과 배는 내 건물에서만 이어져요.</li>
   <li>끝에 있는 배 하나는 차례마다 옮길 수 있어요. 새 섬에 처음 지은 마을은 2점을 더 받아요.</li>
   <li>보물섬에서는 원하는 재료를 골라요. 바다의 이무기 옆에는 배를 놓거나 옮길 수 없어요.</li>
 </ul>
-<h3>고을과 장수 확장 (목표 +3점)</h3>
+<h3>고을과 장수 확장 (목표 13점, 뱃길과 함께면 16점)</h3>
 <ul>
   <li>두 번째 마을은 고을로 시작해요. 고을은 목화, 돌, 대나무 칸에서 재료 1장과 물품(비단, 놋쇠, 한지) 1장을 받아요.</li>
   <li>물품으로 장터, 관아, 서당을 5단계까지 키워요. 먼저 4단계가 되면 명소를 세워 2점. 5단계에 먼저 닿은 사람이 빼앗을 수 있어요.</li>
-  <li>굴릴 때 같은 색 그림이 나오고 빨간 주사위가 내 단계+1 이하면 계책을 받아요. 두루마리와 장승 점수는 쓰지 않아요.</li>
-  <li>도적떼 그림이 일곱 번 나오면 쳐들어와요. 깨어 있는 장수의 힘이 모든 고을 수보다 적으면, 힘을 가장 적게 보탠 사람이 고을 하나를 잃어요. 막으면 으뜸 공신이 1점.</li>
+  <li>굴릴 때 같은 색 그림이 나오고 빨간 주사위가 내 단계+1 이하면 계책을 받아요. 차례가 끝날 때 네 장까지 가질 수 있어요. 두루마리와 장승 점수는 쓰지 않아요.</li>
+  <li>도적떼 그림이 일곱 번 나오면 쳐들어와요. 깨어 있는 장수의 힘이 모든 고을 수보다 적으면, 힘을 가장 적게 보탠 사람이 고을 하나를 잃어요. 막으면 으뜸 공신이 1점, 공이 같으면 계책을 하나씩 골라 받아요.</li>
   <li>장수(${costText(COST.guard)})는 쌀 1로 깨우고, 다음 차례부터 움직이거나 훼방꾼을 쫓아요. 성벽(${costText(COST.wall)})은 7에 버리지 않는 장수를 2장 늘려요.</li>
 </ul>`;
 
@@ -95,7 +107,7 @@ export function mount(root, api) {
   svg.append(base, top, marks);
   stage.append(svg);
 
-  let v = null, room = null, me = null, drawn = false;
+  let v = null, room = null, me = null, drawn = "";
   let tool = null;    // 지도에서 고르는 중인 일: {do, what?, card?, from?}
   let spot = null;    // 고른 자리 (확인 전)
   let open = null;    // 펼친 판: "trade", "town", {card}, {counter}
@@ -105,7 +117,7 @@ export function mount(root, api) {
   const last = {};
   const same = (what, value) => { const k = JSON.stringify(value); if (last[what] === k) return true; last[what] = k; return false; };
 
-  const nameOf = (i) => room.players[i].name;
+  const nameOf = (i) => room.players[i]?.name ?? "";
   const mine = () => room.seat !== null && v.waiting.includes(room.seat);
   const pt = (i) => [X(v.board.verts[i][0]), Y(v.board.verts[i][1])];
   const mid = (e) => { const [a, b] = v.board.edges[e].map(pt); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
@@ -128,16 +140,20 @@ export function mount(root, api) {
       return { do: "build", what, at: "e", list: can[what] };
     }
     if (v.pending?.kind === "robber") return { do: "robber", at: "t", list: can.robber };
-    if (v.pending?.kind === "retreat") return { do: "retreat", at: "v", list: can.retreat };
+    if (can[v.pending?.kind] && v.pending.kind in SPOTS) return { do: v.pending.kind, at: "v", list: can[v.pending.kind] };
     if (!tool || v.pending || v.stage !== "main") return null;
     if (tool.do === "build") return { ...tool, at: tool.what in { road: 1, ship: 1 } ? "e" : "v", list: can[tool.what] ?? [] };
-    if (tool.do === "play") return { ...tool, at: "v", list: me[CARDS[tool.card][2]] };
+    if (tool.do === "play") {
+      const at = { stall: "t", survey: "t", detour: "e" }[tool.card] ?? "v";
+      return { ...tool, at, list: (me.spots[tool.card] ?? []).filter((i) => i !== tool.from) };
+    }
     if (tool.do === "moveship") return { ...tool, at: "e", list: tool.from == null ? can.shipfrom : me.shipto[tool.from] ?? [] };
     if (tool.do === "march") return { ...tool, at: "v", list: tool.from == null ? can.march : me.marchto[tool.from] ?? [] };
     return { ...tool, at: "v", list: can[tool.do] ?? [] };
   }
   const place = (kind, i) => kind === "v" ? pt(i) : kind === "e" ? mid(i) : [X(v.board.tiles[i].x), Y(v.board.tiles[i].y)];
 
+  const twoStep = (c) => c.do === "moveship" || c.do === "march" || c.card === "survey";
   svg.onclick = (event) => {
     const c = choices();
     if (!c?.list.length) return;
@@ -148,7 +164,7 @@ export function mount(root, api) {
       if (d < near) { near = d; best = i; }
     }
     if (best === null) { spot = null; render(); return; }
-    if ((c.do === "moveship" || c.do === "march") && c.from == null) { tool = { ...tool, from: best }; spot = null; } else spot = best;
+    if (twoStep(c) && c.from == null) { tool = { ...tool, from: best }; spot = null; } else spot = best;
     render();
   };
   function confirmSpot(c) {
@@ -160,12 +176,14 @@ export function mount(root, api) {
   }
 
   function drawMap() {
-    if (!drawn) {
+    // 풍수로 숫자가 바뀌면 바탕을 다시 그린다.
+    const nums = v.board.tiles.map((t) => t.num).join();
+    if (drawn !== nums) {
       const box = bounds(v.board);
       svg.setAttribute("viewBox", box.join(" "));
       stage.style.setProperty("--ratio", box[2] / box[3]);
       base.innerHTML = ground(v.board);  // 숫자와 고정된 그림뿐
-      drawn = true;
+      drawn = nums;
     }
     let s = "";
     const piece = (key, body) => `<g class="piece" data-k="${key}">${body}</g>`;
@@ -173,6 +191,7 @@ export function mount(root, api) {
     const at = (i) => [X(v.board.tiles[i].x), Y(v.board.tiles[i].y)];
     for (const h of v.houses) s += piece(`h${h.at}`, house(pt(h.at), h));
     for (const g of v.guards) s += piece(`g${g.at}`, guard(pt(g.at), g));
+    if (v.stall) s += piece("stall", stall(...at(v.stall[0]), v.stall[1]));
     s += piece("goblin", goblin(...at(v.robber)));
     if (v.pirate !== null) s += piece("serpent", serpent(...at(v.pirate)));
     if (!same("top", s)) top.innerHTML = s;
@@ -201,7 +220,7 @@ export function mount(root, api) {
 
   /* 사람들 */
   function drawPeople() {
-    if (same("people", [v.seats, room.players, room.seat, me?.score, v.actor, v.over, v.stage, v.gains, v.route_owner, v.army_owner, v.crown])) return;
+    if (same("people", [v.seats, room.players, room.seat, me?.score, v.actor, v.over, v.stage, v.gains, v.route_owner, v.army_owner, v.crown, v.stall])) return;
     people.replaceChildren(...v.seats.map((p, i) => {
       const box = el("div", `person${v.actor === i && !v.over ? " turn" : ""}`);
       box.style.setProperty("--c", SEATS[i]);
@@ -216,6 +235,7 @@ export function mount(root, api) {
       if (v.route_owner === i) honors.push("가장 긴 길");
       if (v.army_owner === i) honors.push("장승 으뜸");
       for (const t in TRACK) if (v.crown[t] === i) honors.push(`${TRACK[t]} 명소`);
+      if (v.stall?.[1] === i) honors.push("객주");
       if (p.isles) honors.push(`새 섬 ${p.isles}`);
       if (p.hero) honors.push(`공신 ${p.hero}`);
       if (p.stele) honors.push(`비석 ${p.stele}`);
@@ -251,7 +271,11 @@ export function mount(root, api) {
         steal: "누구의 카드를 가져올까요?",
         roads: `공짜로 놓을 길을 골라 주세요. (${p.left}개 남음)`,
         drop: "계책은 네 장까지예요. 하나를 버려 주세요.",
-        retreat: "밀려난 장수가 물러날 자리를 골라 주세요.",
+        port: "재료를 건넬 상대와 재료를 골라 주세요.",
+        pay: `${nameOf(p.to)}님의 ${KO[p.get]} 1장과 바꿀 물품을 골라 주세요.`,
+        peek: p.what === "plans" ? `${nameOf(p.target)}님의 계책 중 하나를 골라 주세요.` : `${nameOf(p.target)}님의 카드 ${p.left}장을 골라 주세요.`,
+        deck: "함께 막아 낸 상으로 받을 계책 더미를 골라 주세요.",
+        ...SPOTS,
       }[p.kind];
     }
     if (!yes) return v.partner ? `${nameOf(v.actor)}님이 짓고 있어요. (맞은편 차례)` : `${nameOf(v.actor)}님 차례예요.`;
@@ -260,6 +284,7 @@ export function mount(root, api) {
     if (c) {
       if (c.from == null && c.do === "moveship") return "옮길 배를 골라 주세요.";
       if (c.from == null && c.do === "march") return "움직일 장수를 골라 주세요.";
+      if (c.card === "survey") return c.from == null ? "숫자를 바꿀 첫 칸을 골라 주세요." : "맞바꿀 다른 칸을 골라 주세요.";
       return "지도에서 자리를 골라 주세요.";
     }
     return v.partner ? "맞은편 차례예요. 은행 거래와 짓기를 할 수 있어요." : "바꾸거나 지은 뒤 차례를 끝내세요.";
@@ -314,6 +339,36 @@ export function mount(root, api) {
         panel.append(el("div", "row", ...p.from.map((s) => button(`${nameOf(s)} (카드 ${v.seats[s].count})`, "plain", () => send({ type: "steal", target: s })))));
         return;
       }
+      if (p.kind === "port") {
+        const own = RES.filter((k) => me.hand[k]);
+        if (!picks.kind || !me.hand[picks.kind]) picks = { kind: own[0] };
+        panel.append(el("div", "row", ...own.map((k) => {
+          const b = button("", `plain small${picks.kind === k ? " on" : ""}`, () => { picks = { kind: k }; render(); });
+          b.append(icon(k), KO[k]);
+          return b;
+        })), el("div", "row", ...p.left.map((s) => button(`${nameOf(s)}에게 건네기`, "primary small", () => send({ type: "port", target: s, kind: picks.kind }))),
+          button("그만하기", "plain small", () => send({ type: "done" }))));
+        return;
+      }
+      if (p.kind === "pay") {
+        panel.append(el("div", "row", ...GOODS.filter((k) => me.hand[k]).map((k) => {
+          const b = button("", "plain small", () => send({ type: "pay", kind: k }));
+          b.append(icon(k), KO[k]);
+          return b;
+        })));
+        return;
+      }
+      if (p.kind === "deck") {
+        panel.append(el("div", "row", ...Object.keys(TRACK).map((t) => button(TRACK[t], "plain", () => send({ type: "deck", track: t })))));
+        return;
+      }
+      if (p.kind === "peek" && p.what === "hand") {
+        return pickCards(kinds().filter((k) => p.cards[k]), p.left, (k, c) => c < p.cards[k], "가져오기", (cards) => ({ type: "peek", cards }));
+      }
+      if (p.kind === "peek") {
+        panel.append(...p.cards.map((c) => el("div", "carditem", el("p", "", el("b", "", CARDS[c][0]), ` ${CARDS[c][1]}`), button("가져오기", "plain small", () => send({ type: "peek", card: c })))));
+        return;
+      }
       if (p.kind === "drop") {
         panel.append(...me.cards.map((c) => el("div", "carditem", el("p", "", el("b", "", CARDS[c][0]), ` ${CARDS[c][1]}`), button("버리기", "plain small", () => send({ type: "drop", card: c })))));
         return;
@@ -334,8 +389,8 @@ export function mount(root, api) {
       for (const w of ["road", "ship"]) row.append(button(BUILD[w], c.what === w ? "plain on" : "plain", () => { tool = { what: w }; spot = null; render(); }));
     }
     if (!c.list.length) row.append(el("p", "soft", "지금은 놓을 자리가 없어요."));
-    if (c.list.length && !(c.from == null && (c.do === "moveship" || c.do === "march"))) {
-      const go = button(spot === null ? "자리를 골라 주세요" : c.at === "t" || c.from != null ? "여기로 옮기기" : "여기로 정하기", "primary", () => confirmSpot(c));
+    if (c.list.length && !(c.from == null && twoStep(c))) {
+      const go = button(spot === null ? "자리를 골라 주세요" : c.card ? "여기로 정하기" : c.at === "t" || c.from != null ? "여기로 옮기기" : "여기로 정하기", "primary", () => confirmSpot(c));
       go.disabled = spot === null;
       row.append(go);
     }
@@ -447,8 +502,10 @@ export function mount(root, api) {
       }
     } else if (ask === "target") {
       room.players.forEach((p, s) => s !== room.seat && row.append(button(`${p.name} (${v.seats[s].score}점)`, "plain small", () => play({ target: s }))));
-    } else if (ask === "cities" || ask === "unwalled") {
-      row.append(button("자리 고르기", "primary small", () => { reset(); tool = { do: "play", card }; render(); }));
+    } else if (ask === "map") {
+      const b = button(me.spots[card]?.length ? "자리 고르기" : "쓸 수 있는 자리가 없어요", "primary small", () => { reset(); tool = { do: "play", card }; render(); });
+      b.disabled = !me.spots[card]?.length;
+      row.append(b);
     } else if (ask === "dice") {
       for (const key of ["red", "white"]) {
         picks[key] ??= 3;
@@ -456,6 +513,7 @@ export function mount(root, api) {
       }
       row.append(button(`${picks.red + picks.white}으로 정하기`, "primary small", () => play({ red: picks.red, white: picks.white })));
     } else row.append(button("쓰기", "primary small", () => play()));
+    if (v.options.town && me.cards.length > 4 && v.actor === room.seat && !v.pending) row.append(button("버리기", "plain small", () => send({ type: "drop", card })));
     row.append(button("닫기", "plain small", () => { reset(); render(); }));
     panel.append(row);
   }
@@ -631,7 +689,9 @@ export function mount(root, api) {
       fx.later(600, () => { shake(svg, 0.5); buzz(40); sfx("slam", 0.6); });
       hold(750);
     }
-    if (v.rolls !== old.rolls) hold(harvest());
+    if (v.crops !== old.crops) hold(harvest());
+    if (v.stall && String(v.stall) !== String(old.stall)) { drop(pieceOf("stall")); fx.later(270, () => sfx("place", 0.4)); hold(350); }
+    if (v.board.tiles.some((t, i) => t.num !== old.board.tiles[i].num)) { shake(svg, 0.4); sfx("good"); }
 
     const seen = old.shows.at(-1)?.id ?? 0, middle = center(stage);
     for (const x of v.shows) {

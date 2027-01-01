@@ -35,7 +35,7 @@ export const animal = (face, y, cls = "") => `<g class="pet ${cls}" transform="t
 export const note = (y) => `<g class="note" transform="translate(23 ${y - 6})"><circle r="11" fill="#8a5bd0" stroke="#fff" stroke-width="2"/><text y="5" font-size="13" text-anchor="middle" fill="#fff">♪</text></g>`;
 
 const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
-const SAMPLE = { W: "W", F: "F", R1: "R", R2: "RR", R3: "RRR", L1: "L", L2: "TL", L3: "TTL", H: "RH" };
+const SAMPLE = { W: "W", F: "F", R1: "R", R2: "RR", R3: "RRR", L1: "L", L2: "TL", L3: "TTL", H: "RH", H1: "H", T1: "T" };
 /** 카드의 무늬. 동물 자리에는 동물을 세운다 */
 export function patternSvg(card) {
   const cells = card.group === "shrine" ? [[0, 0, card.order, false]] : card.pattern.map(([path, kind], i) => {
@@ -51,5 +51,5 @@ export function patternSvg(card) {
   const body = cells.map(([x, y, stack, home]) => `<g transform="translate(${x} ${y})"><polygon points="${HEX}" fill="${home ? "#fff" : "#fff3"}" stroke="${home ? "#d98a1f" : "#0003"}" stroke-width="${home ? 5 : 2}"/>${stackArt(stack, home && !"L".includes(stack.at(-1)))}${home ? animal(card.face, topOf(stack) - (stack.at(-1) === "L" ? 22 : 0)) : ""}</g>`).join("");
   return `<svg viewBox="${cx - w / 2} ${cy - h / 2} ${w} ${h}" aria-hidden="true">${body}</svg>`;
 }
-const KO = { W: "물", F: "꽃밭", R1: "높이 1 바위", R2: "높이 2 바위", R3: "높이 3 바위", L1: "키 1 나무", L2: "키 2 나무", L3: "키 3 나무", H: "집" };
+const KO = { W: "물", F: "꽃밭", R1: "높이 1 바위", R2: "높이 2 바위", R3: "높이 3 바위", L1: "키 1 나무", L2: "키 2 나무", L3: "키 3 나무", H: "집(두 층)", H1: "벽돌 하나", T1: "줄기 하나" };
 export const patternText = (card) => card.pattern.map(([, k], i) => KO[k] + (i ? "" : "(여기에 놓기)")).join(", ");

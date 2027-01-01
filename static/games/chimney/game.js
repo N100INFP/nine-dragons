@@ -1,20 +1,21 @@
 import { el, button } from "/static/ui.js";
 import { fly, pop, burst, shake, sfx, buzz, wait, calm } from "/static/fx.js";
-import { SEATS, GOOD, SHOP, good, shop, plot, layout, ground, towns, road, cart, coin } from "./art.js";
+import { SEATS, VALE, GOOD, SHOP, good, shop, plot, layout, ground, towns, road, cart, coin } from "./art.js";
 
 export const width = 1240;
 export const rules = `
 <ul>
   <li><b>목표:</b> 세 연대가 끝났을 때 명성이 가장 높은 사람이 이겨요. 같으면 돈이 많은 쪽이에요.</li>
-  <li><b>차례:</b> 일을 두 번 해요. 바퀴가 시작될 때마다 2냥에 공방 두 곳당 1냥을 더 받아요.</li>
-  <li><b>짓기:</b> 내 길이나 공방이 있는 마을의 빈터에 지어요. 첫 공방은 아무 데나 좋아요. 숯가마 4냥, 베틀집 6냥, 대장간과 가마터는 6냥에 숯 1개. 지으면 물건이 가득 차요.</li>
+  <li><b>차례:</b> 일을 두 번 해요. 일마다 기별패를 한 장씩 내고, 차례가 끝나면 두 장을 뽑아요. 연대가 시작될 때 여섯 장까지 채워요. 바퀴가 시작될 때마다 2냥에 공방 두 곳당 1냥을 더 받아요.</li>
+  <li><b>짓기:</b> 내 길이나 공방이 있는 마을의 빈터에 지어요. 첫 공방은 아무 데나 좋아요. 마을 색과 같은 골, 또는 공방과 같은 물건이 그려진 패를 내야 해요. 둘 다 맞으면 2냥 할인, 맞는 패가 없으면 아무 패나 두 장을 내요. 숯가마 4냥, 베틀집 6냥, 대장간과 가마터는 6냥에 숯 1개. 지으면 물건이 가득 차요.</li>
   <li><b>길 내기:</b> 수레길 3냥. 두 번째 연대부터 4냥과 쇠 1개로 증기길로 바꿔요. 길은 누구의 것이든 함께 써요.</li>
+  <li><b>큰물:</b> 두 번째 연대가 끝나면 수레길이 모두 쓸려 가고 증기길만 남아요. 마지막 연대에는 길을 처음부터 증기길로 놓아요(5냥과 쇠 1개).</li>
   <li><b>물건 쓰기:</b> 길로 이어진 물건만 쓸 수 있어요. 내 것부터 쓰고, 남의 것을 쓰면 하나에 2냥을 주인에게 주고 주인은 명성 1을 얻어요. 지을 때 모자란 숯(3냥)과 쇠(4냥)는 봇짐장수에게 저절로 사요.</li>
   <li><b>돌리기:</b> 내 공방을 두 곳까지 다시 가득 채워요. 베틀집은 1냥, 대장간과 가마터는 숯 1개가 들어요.</li>
   <li><b>키우기:</b> 5냥과 쇠 1개로 2단계, 두 번째 연대부터 8냥과 쇠 2개로 3단계. 물건이 늘고 가득 차요.</li>
   <li><b>주문:</b> 두 장까지 받고, 손에는 세 장까지. 적힌 물건을 그 장터까지 이으면 납품해서 명성과 돈을 받아요. 장터에 닿은 내 증기길이 있으면 명성 2를 더 받아요.</li>
-  <li><b>품팔이:</b> 4냥을 벌어요.</li>
-  <li><b>연대가 끝나면:</b> 수레길 1, 증기길 3, 공방은 1단계 1(가마터 2), 2단계 3(숯가마 2), 3단계 5(숯가마 4, 가마터 6)의 명성을 받아요. 길과 공방은 그대로 남아요.</li>
+  <li><b>돈 마련:</b> 품팔이는 4냥을 벌어요. 빚은 15냥을 바로 받지만 바퀴마다 벌이가 1냥씩 줄고, 끝날 때 명성 2를 잃어요. 세 번까지 낼 수 있어요.</li>
+  <li><b>연대가 끝나면:</b> 수레길 1, 증기길 3, 공방은 1단계 1(가마터 2), 2단계 3(숯가마 2), 3단계 5(숯가마 4, 가마터 6)의 명성을 받아요. 공방은 끝까지 남아요.</li>
   <li><b>놀이가 끝나면:</b> 10냥마다 명성 1, 못 채운 주문은 한 장에 2를 잃어요.</li>
 </ul>
 <p>풀무질의 세기는 재미일 뿐 결과는 같아요.</p>
@@ -31,17 +32,17 @@ const CRAFT = {
   broker: ["거간꾼", "납품할 때마다 3냥 더"], carpenter: ["대목", "공방 짓는 값 1냥 할인"],
   singer: ["소리꾼", "물건 3개 이상인 주문은 명성 1 더"], saver: ["알뜰꾼", "품팔이로 3냥 더"],
 };
-const TOOLS = [["build", "짓기"], ["road", "길 내기"], ["work", "돌리기"], ["take", "주문 받기"], ["upgrade", "키우기"], ["steam", "증기길"], ["deliver", "내 주문"], ["labor", "품팔이"]];
+const TOOLS = [["build", "짓기"], ["road", "길 내기"], ["work", "돌리기"], ["take", "주문 받기"], ["upgrade", "키우기"], ["steam", "증기길"], ["deliver", "내 주문"], ["labor", "돈 마련"]];
 const NS = "http://www.w3.org/2000/svg";
 const html = (tag, cls, s) => { const e = el(tag, cls); e.innerHTML = s; return e; }; // 우리 그림만 넣는다
 const g = (cls = "") => { const e = document.createElementNS(NS, "g"); if (cls) e.setAttribute("class", cls); return e; };
 
 export function mount(root, api) {
   const people = el("section", "people"), stage = el("section", "map"), dock = el("section", "dock"), log = el("ol", "log");
-  const news = el("p", "news"), say = el("p", "say"), panel = el("div", "panel"), hand = el("div", "orders"), tools = el("div", "tools");
+  const news = el("p", "news"), say = el("p", "say"), panel = el("div", "panel"), hand = el("div", "orders"), tools = el("div", "tools"), cards = el("div", "cards");
   say.setAttribute("aria-live", "polite");
   log.setAttribute("aria-label", "지난 일");
-  const bar = el("div", "bottom", say, panel, tools); // 휴대폰에서는 화면 아래에 붙어 있다
+  const bar = el("div", "bottom", say, panel, cards, tools); // 휴대폰에서는 화면 아래에 붙어 있다
   dock.append(news, hand, bar);
   root.append(people, stage, dock, log);
   const svg = document.createElementNS(NS, "svg");
@@ -52,7 +53,7 @@ export function mount(root, api) {
   svg.append(base, roads, town, shops, marks, fx);
   stage.append(svg);
 
-  let v, room, L, step = null, tool = null, spots = [], picks = [], alive = true, needle = 0, busy = false; // busy: 보낸 행동이 화면에 돌아오기 전
+  let v, room, L, step = null, tool = null, spots = [], picks = [], alive = true, needle = 0, held = [], busy = false; // busy: 보낸 행동이 화면에 돌아오기 전
   const nameOf = (i) => room.players[i].name;
   const placeName = (p) => (p < v.map.places.length ? v.map.places[p][0] : v.map.markets[p - v.map.places.length][0]);
   const market = (m) => v.map.markets[m][0];
@@ -63,13 +64,14 @@ export function mount(root, api) {
   const mid = (e) => { const [a, b] = v.map.edges[e].map((p) => L.at[p]); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   const spotAt = (i) => (tool === "road" || tool === "steam" ? mid(i) : L.slots[i]);
   const affordable = (t) => [...new Set((can()?.[t] ?? []).filter((x) => x[x.length - 1] <= purse()).map((x) => x[0]))];
-  const reset = () => { tool = null; spots = []; picks = []; cancelAnimationFrame(needle); };
+  const reset = () => { tool = null; spots = []; picks = []; held = []; cancelAnimationFrame(needle); };
   async function send(action) {
-    const before = [tool, spots, picks];
+    const before = [tool, spots, picks, held];
+    if (held.length) action.cards = held;
     reset();
     busy = true;
     draw();
-    if (!(await api.act(action)) && alive) { busy = false; [tool, spots, picks] = before; draw(); }
+    if (!(await api.act(action)) && alive) { busy = false; [tool, spots, picks, held] = before; draw(); }
   }
 
   /* 지도 */
@@ -109,7 +111,7 @@ export function mount(root, api) {
   function drawPeople() {
     people.replaceChildren(...v.seats.map((s, i) => {
       const box = el("div", `person${v.turn === i ? " turn" : ""}`, el("b", "name", nameOf(i)),
-        el("strong", "score", s.score), html("span", "money", `${coin}${s.money}`), el("small", "", `주문 ${s.orders} · 벌이 ${s.income}`));
+        el("strong", "score", s.score), html("span", "money", `${coin}${s.money}`), el("small", "", `주문 ${s.orders} · 벌이 ${s.income}${s.loans ? ` · 빚 ${s.loans}` : ""}`));
       box.style.setProperty("--c", SEATS[i]);
       if (s.craft) { const c = el("small", "craft", CRAFT[s.craft][0]); c.title = CRAFT[s.craft][1]; box.append(c); }
       return box;
@@ -138,6 +140,21 @@ export function mount(root, api) {
     });
   }
 
+  /* 기별패 */
+  const cardFace = ([d, k]) => { const c = el("span", "card", el("b", "", VALE[d][0]), html("i", "", good(k))); c.style.setProperty("--v", VALE[d][1]); return c; };
+  const fit = ([d, k], slot, kind) => (d === v.map.district[v.map.slots[slot][0]]) + (k === kind);
+  function drawCards() {
+    cards.replaceChildren(...(v.me && !v.over ? v.me.cards : []).map((c, i) => {
+      const b = button("", `hold${held.includes(i) ? " on" : ""}`, () => { held = held.includes(i) ? held.filter((x) => x !== i) : [...held, i].slice(-2); sfx("card"); draw(); });
+      b.append(cardFace(c));
+      b.setAttribute("aria-label", `${VALE[c[0]][0]} ${GOOD[c[1]]} 패`);
+      b.setAttribute("aria-pressed", held.includes(i));
+      b.disabled = !can();
+      if (tool === "build" && spots.length && !v.map.slots[spots[0]][1].split("").some((k) => fit(c, spots[0], k))) b.classList.add("dim");
+      return b;
+    }));
+  }
+
   /* 고르는 판 */
   const row = (...x) => el("div", "row", ...x);
   function drawPanel() {
@@ -159,13 +176,19 @@ export function mount(root, api) {
     }
     if (tool === "deliver") return panel.append(v.me.orders.length ? el("div", "orders", ...handCards()) : el("p", "soft", "가진 주문이 없어요."));
     if (!can() || !tool) return;
-    if (tool === "labor") return panel.append(row(button(`품팔이하고 ${v.seats[room.seat].craft === "saver" ? 7 : 4}냥 받기`, "primary", () => send({ type: "labor" }))));
+    if (tool === "labor") {
+      const s = v.seats[room.seat], loan = button(`빚내서 15냥 (${s.loans}/3)`, "primary", () => send({ type: "loan" }));
+      loan.disabled = s.loans === 3;
+      return panel.append(row(button(`품팔이로 ${s.craft === "saver" ? 7 : 4}냥`, "primary", () => send({ type: "labor" })), loan), el("p", "soft", "빚 하나마다 벌이가 1냥 줄고, 끝날 때 명성 2를 잃어요."));
+    }
     if (!spots.length) return;
     const cost = (t, i) => can()[t].find((x) => x[0] === i).at(-1);
     if (tool === "build") {
       const list = can().build.filter((b) => b[0] === spots[0]);
       return panel.append(el("p", "soft", `${slotName(spots[0])}에 지을 공방`), row(...list.map(([slot, kind, c]) => {
-        const b = html("button", "primary make", `${good(kind)}<span>${SHOP[kind]} ${c}냥</span>`);
+        const best = Math.max(...(held.length ? held.map((i) => v.me.cards[i]) : v.me.cards).map((x) => fit(x, slot, kind)));
+        if (best === 2) c = Math.max(0, c - 2);
+        const b = html("button", "primary make", `${good(kind)}<span>${SHOP[kind]} ${c}냥${best ? "" : ", 패 2장"}</span>`);
         b.type = "button";
         b.disabled = c > purse();
         b.onclick = () => send({ type: "build", slot, kind });
@@ -173,7 +196,7 @@ export function mount(root, api) {
       })));
     }
     if (tool === "work") return drawBellows(spots.reduce((n, i) => n + cost("work", i), 0));
-    const i = spots[0], label = { road: () => `${edgeName(i)} 수레길 놓기`, steam: () => `${edgeName(i)} 증기길로 바꾸기`, upgrade: () => `${slotName(i)} ${SHOP[v.slots[i][1]]} ${v.slots[i][2] + 1}단계로` }[tool]();
+    const i = spots[0], label = { road: () => `${edgeName(i)} 수레길 놓기`.replace("수레길", v.era === 3 ? "증기길" : "수레길"), steam: () => `${edgeName(i)} 증기길로 바꾸기`, upgrade: () => `${slotName(i)} ${SHOP[v.slots[i][1]]} ${v.slots[i][2] + 1}단계로` }[tool]();
     panel.append(row(button(`${label} (${cost(tool, i)}냥)`, "primary", () => send(tool === "upgrade" ? { type: tool, slot: i } : { type: tool, edge: i }))));
   }
   // 풀무질: 오가는 바늘을 멈추면 불이 붙는다. 세기는 연출만 바꾼다.
@@ -198,9 +221,9 @@ export function mount(root, api) {
     panel.append(b);
   }
   function drawResult() {
-    const parts = [["order", "납품"], ["road", "길"], ["shop", "공방"], ["share", "나눔"], ["purse", "돈"], ["lost", "못 채운 주문"]];
+    const parts = [["order", "납품"], ["road", "길"], ["shop", "공방"], ["share", "나눔"], ["debt", "빚"], ["purse", "돈"], ["lost", "못 채운 주문"]];
     const table = el("table", "", el("tr", "", el("th"), ...v.seats.map((_, i) => el("th", "", nameOf(i)))),
-      ...parts.map(([k, t]) => el("tr", "", el("th", "", t), ...v.seats.map((s) => el("td", "", s.parts[k])))),
+      ...parts.map(([k, t]) => el("tr", "", el("th", "", t), ...v.seats.map((s) => el("td", "", s.parts[k] ?? 0)))),
       el("tr", "sum", el("th", "", "명성"), ...v.seats.map((s) => el("td", "", s.score))));
     panel.append(table);
   }
@@ -216,6 +239,7 @@ export function mount(root, api) {
     if (tool !== "take" && tool !== "deliver" && !can()) reset();
     root.classList.toggle("done", v.over);
     drawMarks();
+    drawCards();
     cancelAnimationFrame(needle);
     drawPanel();
     hand.replaceChildren(...handCards());
@@ -231,11 +255,11 @@ export function mount(root, api) {
   }
   function sentence(e) {
     if (e.type === "round") return `${e.era}연대 ${e.round}바퀴${e.weather ? `: ${weather(e.weather)}` : ""}`;
-    if (e.type === "era") return `${e.era}연대 결산: ${e.got.map(([a, b], i) => `${nameOf(i)} +${a + b}`).join(", ")}`;
+    if (e.type === "era") return `${e.era}연대 결산: ${e.got.map(([a, b], i) => `${nameOf(i)} +${a + b}`).join(", ")}${e.gone?.length ? ". 큰물에 수레길이 쓸려 갔어요" : ""}`;
     return `${nameOf(e.seat)}: ` + {
       build: () => `${slotName(e.slot)}에 ${SHOP[e.kind]} (${e.cost}냥)`, road: () => `${edgeName(e.edge)} 수레길`, steam: () => `${edgeName(e.edge)} 증기길`,
       upgrade: () => `${slotName(e.slot)} 공방을 ${e.level}단계로`, work: () => `${e.slots.map(slotName).join(", ")} 공방을 돌렸어요`,
-      take: () => `주문 ${e.orders.length + e.hidden}장을 받았어요`, deliver: () => `${market(e.order.market)}에 납품, 명성 +${e.points}, ${e.money}냥`, labor: () => `품팔이로 ${e.money}냥`,
+      take: () => `주문 ${e.orders.length + e.hidden}장을 받았어요`, deliver: () => `${market(e.order.market)}에 납품, 명성 +${e.points}, ${e.money}냥`, labor: () => `품팔이로 ${e.money}냥`, loan: () => `빚을 내서 ${e.money}냥`,
     }[e.type]();
   }
 
@@ -276,14 +300,25 @@ export function mount(root, api) {
   const carryMs = (e) => (e?.moved?.some((m) => m.route.length) ? Math.min(850, 260 * Math.max(...e.moved.map((m) => m.route.length))) : 0);
   function length(events) {
     if (calm()) return 0;
-    return events.reduce((n, e) => n + (e.type === "round" || e.type === "era" ? 1300 : carryMs(e) + 550), 0);
+    return events.reduce((n, e) => n + (e.type === "round" || e.type === "era" ? 1300 + (e.lost?.length ? 1200 : 0) : carryMs(e) + 550), 0);
+  }
+  // 큰물: 사라진 수레길이 물결에 밀려 내려간다
+  async function flood(lost) {
+    const all = g();
+    all.innerHTML = lost.map(([edge, r]) => `<g class="lost">${road(...v.map.edges[edge].map((p) => L.at[p]), r[0], r[1])}</g>`).join("");
+    fx.append(all);
+    sfx("whoosh");
+    shake(stage, 0.5);
+    await Promise.all([...all.children].map((n, i) => n.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${i % 2 ? 60 : -60}px,150px) rotate(${i % 2 ? 14 : -14}deg)`, opacity: 0 }], { duration: 850, delay: i * 30, easing: "ease-in", fill: "both" }).finished.catch(() => {})));
+    all.remove();
   }
   async function play(events) {
     for (const e of events) {
       if (!alive) return;
-      if (e.type === "era") { sfx("drum", 0.8); await banner(`${e.era}연대가 저물어요`, e.got.map(([a, b], i) => `${nameOf(i)}: 길 ${a} + 공방 ${b}`)); continue; }
+      if (e.type === "era") { sfx("drum", 0.8); await banner(`${e.era}연대가 저물어요`, e.got.map(([a, b], i) => `${nameOf(i)}: 길 ${a} + 공방 ${b}`)); if (e.lost?.length) await flood(e.lost); continue; }
       if (e.type === "round") { if (e.round === 1 || e.weather) { sfx(e.round === 1 ? "start" : "turn"); await banner(e.round === 1 ? `${e.era}연대가 열려요` : `${e.round}바퀴`, [e.weather && weather(e.weather), e.round === 1 && e.era === 2 && "증기길과 3단계 공방이 풀려요"].filter(Boolean)); } continue; }
       const ms = carryMs(e);
+      e.cards?.forEach((c, i) => { const r = stage.getBoundingClientRect(), from = people.children[e.seat]; if (from) fly(cardFace(c), from, new DOMRect(r.left + r.width / 2 - 30 + i * 50, r.top + r.height * 0.42, 60, 44), { ms: 420, delay: i * 60, spin: 10, scope: root }); });
       if (ms) await Promise.all(e.moved.filter((m) => m.route.length).map((m, i) => wait(i * 60).then(() => haul(m, ms))));
       if (!alive) return;
       const box = people.children[e.seat];
@@ -327,7 +362,7 @@ export function mount(root, api) {
           if (box) fly(card, new DOMRect(r.left + 30 + i * 90, r.top + 10, 100, 80), box, { ms: 460, delay: i * 90, spin: 8, scope: root });
         }
         await wait(500);
-      } else if (e.type === "labor") {
+      } else if (e.type === "labor" || e.type === "loan") {
         coins(dock, e.seat, e.money);
         await wait(480);
       }
@@ -341,10 +376,11 @@ export function mount(root, api) {
       v = view;
       busy = false;
       room = info;
-      if (view.step !== step && old) { fx.replaceChildren(); spots = []; picks = []; }
+      if (view.step !== step && old) { fx.replaceChildren(); spots = []; picks = []; held = []; }
       step = view.step;
       const events = acted && !calm() ? v.events : [], first = events[0];
-      drawMap(["build", "upgrade"].includes(first?.type) ? { slot: first.type === "build" ? first.slot : undefined } : { edge: first?.type === "road" ? first.edge : undefined });
+      for (const e of events) if (e.type === "era") e.lost = (e.gone ?? []).map((x) => [x, old.roads[x]]).filter((x) => x[1]);
+      drawMap(["build", "upgrade"].includes(first?.type) ? { slot: first.type === "build" ? first.slot : undefined } : { edge: first?.type === "road" || (first?.type === "steam" && !old.roads[first.edge]) ? first.edge : undefined });
       draw();
       if (!events.length) { drawPeople(); return 0; }
       play(events).then(() => { if (alive && v === view) { drawMap(); drawPeople(); if (first.seat != null) pop(people.children[first.seat].querySelector(".score")); } });

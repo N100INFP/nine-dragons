@@ -63,6 +63,8 @@
 .game-harmony .card .pattern { min-height: 0; }
 .game-harmony .foot { display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; }
 .game-harmony .foot b { min-width: 13px; background: #0005; border-radius: 4px; padding: 0 1px; }
+.game-harmony .foot.many { gap: 1px; font-size: 11px; }
+.game-harmony .foot.many b { min-width: 0; padding: 0 2px; }
 .game-harmony .foot .got { background: var(--gold); color: #2a1c00; }
 .game-harmony .dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; }
 .game-harmony .card.ready { border-color: var(--gold); animation: harmony-ready .8s ease-in-out infinite alternate; }
