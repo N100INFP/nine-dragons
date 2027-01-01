@@ -25,6 +25,9 @@ def test_contract(id, monkeypatch):
     assert cls.category in games.CATEGORIES and cls.minutes > 0  # 게임 목록을 나누는 기준
     for file in ("game.js", "style.css", "icon.svg"):
         assert (STATIC / id / file).is_file(), file
+    if (STATIC / id / "guide.js").exists():
+        guide = (STATIC / id / "guide.js").read_text()
+        assert all(f"export const {part} =" in guide for part in ("core", "tutorial", "tips"))
     options = {o["id"]: o["default"] for o in cls.options}
     low, high = cls.player_range(options)
     assert 1 <= low <= high

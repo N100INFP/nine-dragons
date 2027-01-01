@@ -166,11 +166,12 @@ def test_seat_survives_disconnect_and_leave():
     assert v["phase"] == "lobby" and len(v["players"]) == 2
 
 
-def test_two_player_game_starts_by_itself_and_can_be_swapped():
+def test_two_player_game_can_be_swapped():
     a = join("a", game="nine_dragons")
     code = last(a)["code"]
     b = join("b", code)
-    assert last(b)["phase"] == "playing"
+    assert last(b)["phase"] == "lobby"  # 설명을 볼 수 있게 저절로 시작하지 않는다
+    ask(b, "start")
     assert ask(a, "choose", "toy")
     ask(b, "lobby"), ask(a, "choose", "toy")
     v = last(b)
@@ -289,6 +290,7 @@ def test_room_survives_a_restart(monkeypatch):
     a = join("a", game="nine_dragons")
     code = last(a)["code"]
     b = join("b", code)
+    ask(a, "start")
     turn = last(b)["game"]["turn"]
     ask([a, b][turn], "act", {"n": 5})
     server.rooms.clear(), server.sessions.clear()  # 서버가 다시 켜졌다

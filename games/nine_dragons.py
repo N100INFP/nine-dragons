@@ -83,6 +83,10 @@ class Game(BaseGame):
         clock = self.clock()
         if clock is None:
             return  # 두 화면이 함께 청하므로 늦게 온 쪽은 조용히 넘긴다
+        if event == "more":  # 설명을 처음 듣는 사람의 첫 차례
+            if not self.rounds and not getattr(self, "eased", False):
+                self.eased, self.since, self.called = True, self.since + 60, None
+            return
         left, count = clock["left"], clock["count"]
         if event == "call" and left <= 0 and (count is None or count < -5):
             self.called = time.time()

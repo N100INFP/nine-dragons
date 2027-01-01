@@ -89,3 +89,11 @@ def test_no_clock():
     g.since = 0
     g.act(0, {"clock": "call"})
     assert g.called is None and g.view(0)["clock"] is None
+
+
+def test_learner_gets_more_time_once(monkeypatch):
+    monkeypatch.setattr("games.nine_dragons.time.time", lambda: 1000.0)
+    g = Game(2, {"clock": True}, random.Random(1))
+    for _ in range(2):
+        g.act(g.turn, {"clock": "more"})
+    assert g.view(0)["clock"]["left"] == 93

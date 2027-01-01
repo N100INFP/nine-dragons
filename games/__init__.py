@@ -5,6 +5,7 @@
 """
 import importlib
 import logging
+import pathlib
 import pkgutil
 
 from .base import BaseGame
@@ -17,6 +18,8 @@ CATEGORIES = {
     "classic": "바둑과 장기",
     "strategy": "깊은 전략",
 }
+
+STATIC = pathlib.Path(__file__).parent.parent / "static" / "games"
 
 GAMES = {}
 FAILED = {}
@@ -46,6 +49,7 @@ def catalog():
             "id": id, "title": g.title, "based_on": g.based_on, "summary": g.summary,
             "category": CATEGORIES.get(g.category, "그 밖의 게임"), "minutes": g.minutes,
             "min": g.min_players, "max": g.max_players, "options": g.options, "bots": g.has_bots(),
+            "guide": (STATIC / id / "guide.js").is_file(),
         }
         for id, g in sorted(GAMES.items(), key=place)
     ]

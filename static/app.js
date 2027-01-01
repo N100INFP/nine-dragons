@@ -3,6 +3,7 @@ import { el, button } from "./ui.js";
 import { setupRecords } from "./records.js";
 import { wait, sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js";
 import { setupTalk } from "./talk.js";
+import { setupGuide } from "./guide.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -31,6 +32,7 @@ let latest = null;     // 아직 그리지 않은 최신 상태
 let holdTimer = 0;     // 게임이 결과를 보여 주려고 다음 상태를 미루는 중
 let loading = false;
 let concluding = false; // 마지막 연출이 끝나면 승패를 알린다
+let turnDelay = 0;      // 게임이 api.turnIn으로 미룬 차례 표시(ms)
 let mounted = null;    // {key, id, module, instance, css}
 
 /* 첫 화면 */
@@ -90,6 +92,7 @@ function showHome(message = "", linked = false) {
   clearTimeout(holdTimer); holdTimer = 0;
   concluding = false;
   talk.reset();
+  guide.close();
   unmount();
   $("room").hidden = true;
   $("home").hidden = false;
@@ -167,6 +170,7 @@ function toast(message) {
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
 }
 
+const guide = setupGuide({ store });
 const talk = setupTalk(socket, (data) => send("talk", data));
 
 /* 상태를 순서대로 그리기 */
@@ -180,12 +184,14 @@ function pump() {
   latest = null;
   state = s;
   concluding = before?.phase === "playing" && s.phase === "over";
-  if (before && s.phase === "playing" && before.serial !== s.serial) splash(infoOf(s.game_id).title);
+  const fresh = before && s.phase === "playing" && before.serial !== s.serial;
+  if (fresh) splash(infoOf(s.game_id).title);
   drawRoom(before);
   if (!mounted) return;
-  const hold = mounted.instance.update(s.game, {
-    seat: s.seat, players: s.players, phase: s.phase, winners: s.winners, options: s.options,
-  });
+  const room = { seat: s.seat, players: s.players, phase: s.phase, winners: s.winners, options: s.options };
+  turnDelay = 0;
+  const hold = mounted.instance.update(s.game, room);
+  guide.update(s.game, room, Math.max(hold || 0, turnDelay), fresh);
   think(hold);
   if (hold > 0) holdTimer = setTimeout(() => { holdTimer = 0; conclude(); pump(); }, hold);
   else conclude();
@@ -212,7 +218,9 @@ function splash(title) {
 async function load(id, key) {
   loading = true;
   try {
-    const module = await import(`/static/games/${id}/game.js`);
+    const [module, tips] = await Promise.all([
+      import(`/static/games/${id}/game.js`), infoOf(id).guide && import(`/static/games/${id}/guide.js`),
+    ]);
     unmount();
     const css = el("link");
     css.rel = "stylesheet";
@@ -225,8 +233,11 @@ async function load(id, key) {
       act: (action) => send("act", action),
       toast,
       showRules,
+      turnIn: (ms) => { turnDelay = ms; },
+      learning: () => guide.learning(id),
     };
     mounted = { key, id, module, css, instance: module.mount(root, api) };
+    if (tips) guide.attach(id, tips, root);
   } catch (e) {
     console.error(e);
     toast("게임 화면을 불러오지 못했어요. 새로고침해 주세요.");
@@ -236,6 +247,7 @@ async function load(id, key) {
 }
 function unmount() {
   stopThinking();
+  guide.detach();
   mounted?.instance.destroy?.();
   mounted?.css.remove();
   mounted = null;
@@ -361,6 +373,9 @@ function drawLobby(before) {
     box.append(row);
   }
 
+  const learn = guide.lobbyRow(g);
+  if (learn) box.append(learn);
+
   const enough = players.length >= low, actions = el("div", "actions");
   if (seat === null) {
     if (players.length < high) actions.append(button("자리에 앉기", "primary", () => send("sit")));
@@ -386,6 +401,7 @@ async function showRules() {
   try {
     const { rules } = await import(`/static/games/${id}/game.js`);
     $("rulesBody").innerHTML = rules;  // 저장소 안의 고정된 글만 들어온다
+    guide.rulesButton(infoOf(id));
     if (!$("rules").open) $("rules").showModal();
   } catch { toast("놀이 방법을 불러오지 못했어요."); }
 }
@@ -427,7 +443,7 @@ drawSound();
 // 공통 화면의 단추 소리. 게임 안의 소리는 게임이 낸다.
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (b && b.id !== "sound" && !b.closest("#game")) sfx("tap");
+  if (b && b.id !== "sound" && !b.closest("#game, .stage")) sfx("tap");
 });
 
 /* 시작 */

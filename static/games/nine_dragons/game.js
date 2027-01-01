@@ -32,6 +32,7 @@ export function mount(root, api) {
 
   /* 제한 시간. 시간이 되면 차례인 사람의 화면이 서버에 알리고, 조용하면 상대의 화면이 대신 알린다. */
   let clock = null;    // {left, count, turn, at: 받은 시각}
+  let learner = api.learning();  // 설명을 읽는 첫 차례에는 시간을 더 받는다
   let asked = "";      // 마지막으로 청한 일. 답이 올 때까지 또 청하지 않는다
   const ticking = setInterval(tick, 200);
   function tick() {
@@ -273,8 +274,7 @@ export function mount(root, api) {
   }
   function cue() {
     if (!myTurn()) return;
-    sfx("turn");
-    buzz(20);
+    if (learner && clock && !game.rounds.length) { learner = false; api.act({ clock: "more" }); }
     if (!calm()) me.animate([{ boxShadow: "0 0 0 0 #f0b84acc" }, { boxShadow: "0 0 0 16px #f0b84a00" }], { duration: 700 });
   }
 
@@ -372,7 +372,7 @@ export function mount(root, api) {
       // 누가 들어오거나 나갔을 뿐이면 던지는 중인 타일은 그대로 둔다.
       if (skip || (thrown && !(view.hand ?? []).includes(thrown.n))) thrown = null;
       render();
-      if (!before && !view.rounds.length && !view.pending) { deal(); wait(1300).then(() => show !== now || cue()); }
+      if (!before && !view.rounds.length && !view.pending) { api.turnIn(1300); deal(); wait(1300).then(() => show !== now || cue()); }
       return 0;
     },
     destroy() { clearInterval(ticking); show++; thrown = null; },
