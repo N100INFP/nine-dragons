@@ -135,7 +135,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
         el("em", "", `+${r.points}점`)))));
     } else parts.push(el("p", "note", "아직 끝낸 판이 없어요. 끝까지 한 판부터 쌓여요."));
     parts.push(el("p", "note", RULE));
-    const actions = el("div", "buttons", button("가족 순위", "plain", showBoard));
+    const actions = el("div", "buttons", button("랭킹", "plain", showBoard));
     if (mine) {
       actions.append(button("닉네임 바꾸기", "plain", changeNick), button("비밀번호 바꾸기", "plain", showPassword), button("로그아웃", "plain", async () => {
         const reply = await call("logout");
@@ -151,7 +151,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
   async function showBoard() {
     const reply = await call("board");
     if (!reply.board) { failed(reply); return; }
-    open(el("h2", "", "가족 순위"), el("ol", "board", ...reply.board.map((p, i) => {
+    open(el("h2", "", "랭킹"), el("ol", "board", ...reply.board.map((p, i) => {
       const row = button("", "", async () => {
         const answer = await call("of", { name: p.name });
         if (answer.player) showPlayer(answer.player, false);
