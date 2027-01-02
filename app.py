@@ -15,6 +15,7 @@ from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
 import avatars
+import closet
 import games
 import records
 import store
@@ -37,11 +38,12 @@ devices = {}  # sid -> 기기 토큰. 로그아웃한 기기를 방에서 내보
 
 
 class Room:
-    # 예전에 맡겨 둔 방에는 없어서 아래 넷은 여기에 기본값을 둔다
+    # 예전에 맡겨 둔 방에는 없어서 아래 다섯은 여기에 기본값을 둔다
     chosen_host = None  # 방장의 토큰. 방에서 나갔으면 host가 다음 사람을 찾는다
     guide = 1  # 설명 듣기. 0이면 끔. 방장이 다시 켤 때마다 커져서, 모두가 처음부터 다시 듣는다
     guides = 1  # 지금까지 켠 횟수
     talk = ()  # 최근 채팅과 감정표현 (talk.py)
+    began = None  # 판을 시작한 시각
 
     def __init__(self, code, game_id):
         self.code = code
@@ -84,7 +86,8 @@ class Room:
     def avatar(self, token):
         """사람은 고른 얼굴, NPC는 이름마다 정해진 얼굴. 예전에 맡겨 둔 방의 사람에게는 없을 수 있다."""
         m = self.members[token]
-        return m.get("avatar") or avatars.default(m["name"] if self.is_bot(token) else token)
+        key = m["name"] if self.is_bot(token) else token
+        return avatars.modern(m.get("avatar") or avatars.default(key), key)
 
     def waiting_for(self):
         """시작하려면 더 준비해야 하는 사람들. 방장은 시작을 누르는 것이 준비다."""
@@ -171,7 +174,7 @@ class Room:
         self.game = self.rules(len(self.seats), dict(self.options), random.Random(secrets.randbits(64)))
         self.serial += 1
         self.moves = 0
-        self.moved = time.time()
+        self.moved = self.began = time.time()
         self.ready.clear()
 
     def to_lobby(self):
@@ -192,7 +195,7 @@ class Room:
                 wins = self.members[self.seats[s]]["wins"]
                 wins[self.game_id] = wins.get(self.game_id, 0) + 1
             seats = [{"token": t, "name": self.members[t]["name"], "bot": self.members[t]["bot"]} for t in self.seats]
-            records.finished(self.game_id, seats, trial.winners)
+            records.finished(self.game_id, seats, trial.winners, self.rules.minutes, self.began and time.time() - self.began)
 
     def standings(self):
         """끝난 판의 순위표. 등수를 매길 수 없는 사람의 place는 None."""
@@ -476,7 +479,37 @@ def changed(key, nick, avatar):
                 broadcast(room)
 
 
-records.left, records.changed = logged_out, changed
+def tell(key, event, data):
+    """이 계정으로 열어 둔 모든 화면에 보낸다."""
+    with lock:
+        for sid in [s for s, (_, k) in sessions.items() if k == key]:
+            socketio.emit(event, data, to=sid)
+
+
+def rewarded(key, boxes, welcome):
+    tell(key, "boxes", {"boxes": boxes, "welcome": welcome})
+
+
+def beside(key, pid):
+    """key와 같은 대기방에 접속해 있는 pid의 (열쇠, 닉네임)."""
+    with lock:
+        for room in rooms.values():
+            if room.phase == "lobby" and key in room.members and room.online(key):
+                for t, m in room.members.items():
+                    if t != key and t.startswith("acct:") and room.online(t) and room.pid(t) == pid:
+                        return t, m["name"]
+
+
+def legend(key, text):
+    with lock:
+        for code, room in rooms.items():
+            if key in room.members and room.online(key):
+                speak(room, talk.add(room, key, {"text": text}))
+                store.save(code, room)
+
+
+records.left, records.changed, records.rewarded = logged_out, changed, rewarded
+closet.beside, closet.tell, closet.legend = beside, tell, legend
 
 
 def in_room(event):
@@ -706,10 +739,14 @@ def on_talk(data):
         room.touched = time.time()
         if "text" in message:  # 감정표현은 다음에 맡길 때 함께 간다
             store.save(code, room)
-        for t, member in room.members.items():
-            for sid in member["sids"]:
-                socketio.emit("talk", talk.shown(room, message, t), to=sid)
+        speak(room, message)
         return None
+
+
+def speak(room, message):
+    for t, member in room.members.items():
+        for sid in member["sids"]:
+            socketio.emit("talk", talk.shown(room, message, t), to=sid)
 
 
 @socketio.on("disconnect")

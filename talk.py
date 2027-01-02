@@ -24,6 +24,11 @@ def say(room, token, data):
     talk = list(room.talk)
     if sum(m["token"] == token and now - m["id"] / 1000 < WINDOW for m in talk) >= BURST:
         raise Illegal("조금만 천천히 보내 주세요.")
+    return add(room, token, body)
+
+
+def add(room, token, body):
+    now, talk = time.time(), list(room.talk)
     # id는 보낸 시각(밀리초)이면서, 늘 앞의 말보다 크다
     id = max(int(now * 1000), talk[-1]["id"] + 1 if talk else 0)
     message = {"id": id, "token": token, "name": room.members[token]["name"], **body}

@@ -1,20 +1,27 @@
-"""12지신 아바타의 코드: "동물.성별.털색.옷색" (예: "tiger.f.yellow2.green1"). 그림은 static/avatar.js가 같은 이름으로 그린다."""
+"""12지신 아바타의 코드. 그림은 static/avatar.js가 같은 이름으로 그린다.
+
+고르는 것은 "동물.성별.털색.성격.머리모양"(예: "tiger.f.red.fiery.2")이고 계정에 그대로 저장한다.
+화면에는 입은 옷을 뒤에 붙여 보낸다: "tiger.f.red.fiery.2.hat=cap:pink1.suit=hanbok"
+"""
 import hashlib
 
 ANIMALS = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "sheep", "monkey", "rooster", "dog", "pig"]
 GENDERS = ["m", "f"]
-COLORS = [f"{family}{shade}" for family in ("pink", "black", "green", "yellow", "white") for shade in (1, 2, 3)]
+FURS = ["red", "green", "black", "yellow", "white"]
+MOODS = ["easy", "fiery", "prickly", "prim", "kind", "perky", "showy", "shy"]  # 느긋이 열혈이 까칠이 새침이 다정이 발랄이 허세왕 수줍이
+HAIRS = ["1", "2", "3", "4"]
+PARTS = (ANIMALS, GENDERS, FURS, MOODS, HAIRS)
 
-# NPC는 이름에 어울리는 얼굴로, 서로 잘 구별되게 둔다 (app.py의 BOT_NAMES)
+# NPC는 이름에 어울리는 얼굴과 성격으로, 서로 잘 구별되게 둔다 (app.py의 BOT_NAMES)
 BOTS = {
-    "구름": "sheep.f.white1.pink2", "만두": "pig.m.pink1.green2", "호두": "monkey.m.yellow3.white2", "감자": "dog.m.yellow2.black2",
-    "보리": "ox.f.yellow1.green3", "콩떡": "rat.f.black1.yellow1", "참깨": "horse.m.black2.pink3", "누룽지": "tiger.m.yellow3.yellow1",
+    "구름": "sheep.f.white.easy.1", "만두": "pig.m.red.kind.2", "호두": "monkey.m.yellow.showy.3", "감자": "dog.m.yellow.shy.1",
+    "보리": "ox.f.green.prim.2", "콩떡": "rat.f.black.perky.3", "참깨": "horse.m.black.prickly.4", "누룽지": "tiger.m.yellow.fiery.1",
 }
 
 
 def valid(code):
     parts = code.split(".")
-    return len(parts) == 4 and all(p in known for p, known in zip(parts, (ANIMALS, GENDERS, COLORS, COLORS)))
+    return len(parts) == len(PARTS) and all(p in known for p, known in zip(parts, PARTS))
 
 
 def default(key):
@@ -22,5 +29,18 @@ def default(key):
     if key in BOTS:
         return BOTS[key]
     d = hashlib.sha256(key.encode()).digest()
-    cloth = [c for c in COLORS if c[:-1] != COLORS[d[2] % 15][:-1]]  # 털과 옷이 같은 계열이면 밋밋하다
-    return ".".join([ANIMALS[d[0] % 12], GENDERS[d[1] % 2], COLORS[d[2] % 15], cloth[d[3] % 12]])
+    return ".".join(known[n % len(known)] for known, n in zip(PARTS, d))
+
+
+def modern(code, key):
+    """2027-01-02까지의 코드("tiger.f.pink2.green1")에서 동물, 성별, 털색을 이어받는다. 분홍은 적색이 되었다."""
+    parts = code.split(".")
+    if len(parts) != 4:
+        return code
+    fur = parts[2][:-1].replace("pink", "red")
+    return ".".join([parts[0], parts[1], fur, *default(key).split(".")[3:]])
+
+
+def dressed(code, outfit):
+    """입은 옷({자리: [옷, 염색]})을 뒤에 붙인다."""
+    return ".".join([code, *(f"{slot}={item}" + (f":{dye}" if dye else "") for slot, (item, dye) in sorted(outfit.items()))])

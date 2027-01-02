@@ -19,6 +19,7 @@ import uuid
 from flask import Blueprint, jsonify, request
 
 import avatars
+import wardrobe
 
 URL = os.environ.get("DATABASE_URL")
 MAX_ACCOUNTS = 200
@@ -44,15 +45,15 @@ CREATE INDEX IF NOT EXISTS plays_account ON plays (account, ended DESC);
 api = Blueprint("records", __name__, url_prefix="/records")
 ready = False
 badges = {}  # 계정 열쇠 -> 계급 이름. 대기실에서 이름 옆에 보인다
-owners = {}  # 기기 토큰 -> (아이디, 보이는 아이디, 닉네임, 고른 아바타 또는 None). 로그인된 기기만 있다
+owners = {}  # 기기 토큰 -> (아이디, 보이는 아이디, 닉네임, 고른 아바타 또는 None, 입은 옷의 JSON). 로그인된 기기만 있다
 # app.py가 채운다
 left = lambda token: None  # 이 기기가 로그아웃했거나 다른 계정이 되었다
 changed = lambda key, nick, avatar: None  # 이 계정의 닉네임이나 아바타가 바뀌었다
+rewarded = lambda key, boxes, welcome: None  # 끝난 판으로 상자를 받았다
 fails = {}  # 아이디 -> (연속으로 틀린 횟수, 다시 해 볼 수 있는 시각)
 
 
-class Refused(Exception):
-    """할 수 없는 일. 메시지는 화면에 그대로 보인다."""
+Refused = wardrobe.Refused
 
 
 def connect():
@@ -66,6 +67,7 @@ def connect():
             with db.transaction():
                 db.execute("SELECT pg_advisory_xact_lock(7261)")
                 db.execute(SCHEMA)
+                db.execute(wardrobe.SCHEMA)
         except Exception:
             db.close()
             raise
@@ -113,9 +115,10 @@ def key_of(account):
     return f"acct:{account}"
 
 
-def face_of(account, avatar):
-    """고른 아바타. 아직 고르지 않았으면 계정마다 정해진 얼굴."""
-    return avatar or avatars.default(key_of(account))
+def face_of(account, avatar, outfit):
+    """고른 아바타에 옷을 입힌 모습. 아직 고르지 않았으면 계정마다 정해진 얼굴."""
+    key = key_of(account)
+    return avatars.dressed(avatars.modern(avatar, key) if avatar else avatars.default(key), json.loads(outfit))
 
 
 def who(token):
@@ -127,38 +130,47 @@ def who(token):
         if owner is None:
             return None
         owners[token] = owner
-    return key_of(owner[0]), owner[2], face_of(owner[0], owner[3])
+    return key_of(owner[0]), owner[2], face_of(owner[0], *owner[3:])
 
 
-def finished(game_id, seats, winners):
-    """끝난 판을 뒤에서 적는다."""
+def finished(game_id, seats, winners, minutes, seconds):
+    """끝난 판을 뒤에서 적고 상자를 준다. minutes는 게임의 예상 시간, seconds는 실제로 걸린 시간(모르면 None)."""
     if URL:
-        job = (str(uuid.uuid4()), game_id, results(seats, winners))
+        levels = [s["bot"] for s in seats if s["bot"] is not None]
+        rows = [{**r, "boxes": wardrobe.boxes_for(minutes, r["result"], r["people"], levels, seconds)} for r in results(seats, winners)]
+        job = (str(uuid.uuid4()), game_id, rows)
         threading.Thread(target=write, args=job, daemon=True).start()
 
 
 def write(play, game_id, rows):
     for pause in RETRIES:
         time.sleep(pause)
+        gifts = []
         try:
             with connect() as db:
                 ids = {r["token"]: id_of(db, r["token"]) for r in rows}
+                wardrobe.lock(db, *{id for id in ids.values() if id})
                 for r in rows:
                     id = ids[r["token"]]
                     # 한 아이디로 두 자리에 앉은 판은 혼자 점수를 쌓는 길이 되므로 적지 않는다
                     if id is None or list(ids.values()).count(id) > 1:
                         continue
-                    db.execute(
+                    new = db.execute(
                         "INSERT INTO plays (play, account, game, result, people, bots, points, others)"
                         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
                         (play, id, game_id, r["result"], r["people"], r["bots"], r["points"],
                          json.dumps(r["others"], ensure_ascii=False)),
-                    )
+                    ).rowcount
+                    # 상자는 전적과 한 묶음으로 저장되어, 다시 해도 두 번 받지 않는다
+                    if new and r.get("boxes"):
+                        gifts.append((key_of(id), *wardrobe.reward(db, id, r["boxes"], r["people"] > 0)))
             break
         except Exception:
             logging.exception("전적을 적지 못함")
     else:
         return
+    for gift in gifts:
+        rewarded(*gift)
     for r in rows:
         look_up(r["token"])
 
@@ -192,7 +204,7 @@ def digest(token):
 
 def account_of(db, token):
     return db.execute(
-        "SELECT a.id, a.name, coalesce(a.nick, a.name), a.avatar FROM devices d JOIN accounts a ON a.id = d.account WHERE d.token = %s", (digest(token),)
+        "SELECT a.id, a.name, coalesce(a.nick, a.name), a.avatar, a.outfit FROM devices d JOIN accounts a ON a.id = d.account WHERE d.token = %s", (digest(token),)
     ).fetchone()
 
 
@@ -254,13 +266,13 @@ def tally(row):
 
 def board(db):
     rows = db.execute(
-        f"SELECT a.id, a.avatar, a.name, coalesce(a.nick, a.name), {TALLY} FROM accounts a LEFT JOIN plays p ON p.account = a.id"
-        " GROUP BY a.id, a.avatar, a.name, a.nick, a.created ORDER BY 11 DESC, a.created"
+        f"SELECT a.id, a.avatar, a.outfit, a.name, coalesce(a.nick, a.name), {TALLY} FROM accounts a LEFT JOIN plays p ON p.account = a.id"
+        " GROUP BY a.id ORDER BY 12 DESC, a.created"
     ).fetchall()
-    return [{"avatar": face_of(r[0], r[1]), "name": r[2], "nick": r[3], **tally(r[4:]), "rank": rank_of(r[10])} for r in rows]
+    return [{"avatar": face_of(*r[:3]), "name": r[3], "nick": r[4], **tally(r[5:]), "rank": rank_of(r[11])} for r in rows]
 
 
-def detail(db, account, name, nick, avatar):
+def detail(db, account, name, nick, avatar, outfit):
     total = tally(db.execute(f"SELECT {TALLY} FROM plays p WHERE account = %s", (account,)).fetchone())
     by_game = db.execute(
         f"SELECT game, {TALLY} FROM plays p WHERE account = %s GROUP BY game ORDER BY count(*) DESC, game", (account,)
@@ -270,7 +282,7 @@ def detail(db, account, name, nick, avatar):
         " WHERE account = %s ORDER BY ended DESC LIMIT 15", (account,)
     ).fetchall()
     return {
-        "name": name, "nick": nick, "avatar": face_of(account, avatar), "picked": avatar is not None, **total, "rank": rank_of(total["points"]), "next": next_rank(total["points"]),
+        "name": name, "nick": nick, "avatar": face_of(account, avatar, outfit), "picked": avatar is not None, **total, "rank": rank_of(total["points"]), "next": next_rank(total["points"]),
         "by_game": [{"game": r[0], **tally(r[1:])} for r in by_game],
         "recent": [
             {"game": g, "result": "solo" if n == 0 else result, "points": p, "others": json.loads(o), "ended": t}
@@ -308,7 +320,7 @@ def route(path):
         def wrapped():
             sent = request.get_json(silent=True)
             sent = sent if isinstance(sent, dict) else {}
-            data = {k: sent[k] if isinstance(sent.get(k), str) else "" for k in ("token", "name", "password", "avatar")}
+            data = {k: sent[k] if isinstance(sent.get(k), str) else "" for k in ("token", "name", "password", "avatar", "item", "outfit", "pid", "give", "want", "id", "yes")}
             if not URL:
                 return jsonify(off=True)
             if not good_token(data["token"]):
@@ -340,7 +352,10 @@ def me(db, data):
     owner = account_of(db, data["token"])
     if owner:
         owners[data["token"]] = owner
-    return {"me": owner and detail(db, *owner)}
+    if owner is None:
+        return {"me": None}
+    boxes = db.execute("SELECT boxes FROM accounts WHERE id = %s", (owner[0],)).fetchone()[0]
+    return {"me": {**detail(db, *owner), "boxes": boxes}}
 
 
 @route("/join")
@@ -389,7 +404,8 @@ def nickname(db, data):
     id = must_login(db, data)[0]
     nick = clean(data, "닉네임은")[1]
     db.execute("UPDATE accounts SET nick = %s WHERE id = %s", (nick, id))
-    return spread(db, data)
+    spread(db, id)
+    return me(db, data)
 
 
 @route("/avatar")
@@ -398,18 +414,21 @@ def avatar(db, data):
     if not avatars.valid(data["avatar"]):
         raise Refused("고를 수 없는 아바타예요.")
     db.execute("UPDATE accounts SET avatar = %s WHERE id = %s", (data["avatar"], id))
-    return spread(db, data)
+    spread(db, id)
+    return me(db, data)
 
 
-def spread(db, data):
+OWNER = "SELECT id, name, coalesce(nick, name), avatar, outfit FROM accounts WHERE id = %s"
+
+
+def spread(db, account):
     """바뀐 닉네임이나 아바타를 이 계정의 모든 기기와 들어가 있는 방에 알린다."""
     db.commit()
-    owner = account_of(db, data["token"])
+    owner = db.execute(OWNER, (account,)).fetchone()
     for token, old in list(owners.items()):
         if old[0] == owner[0]:
             owners[token] = owner
-    changed(key_of(owner[0]), owner[2], face_of(owner[0], owner[3]))
-    return me(db, data)
+    changed(key_of(owner[0]), owner[2], face_of(owner[0], *owner[3:]))
 
 
 @route("/password")
@@ -428,7 +447,7 @@ def everyone(db, data):
 @route("/of")
 def of(db, data):
     must_login(db, data)
-    row = db.execute("SELECT id, name, coalesce(nick, name), avatar FROM accounts WHERE id = %s", (clean(data)[0],)).fetchone()
+    row = db.execute(OWNER, (clean(data)[0],)).fetchone()
     if row is None:
         raise Refused("없는 아이디예요.")
     return {"player": detail(db, *row)}
