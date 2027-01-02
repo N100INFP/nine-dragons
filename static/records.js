@@ -4,13 +4,17 @@ import { el, button } from "./ui.js";
 const RESULT = { win: "승", lose: "패", draw: "무", solo: "혼자" };
 const RULE = "판을 끝까지 하면 2점이에요. 이기면 이긴 상대 한 명마다 사람은 5점, NPC는 단계만큼(1~5점) 더 받아요. 점수는 줄지 않아요.";
 const rate = ({ games, wins }) => (games ? `${Math.round((wins / games) * 100)}%` : "-");
-const score = (t) => (t.games ? `${t.games}판 ${t.wins}승` : "없음");
+const score = (t) => (t.games ? `승률 ${rate(t)} · ${t.games}판 ${t.wins}승` : "아직 끝낸 판이 없어요");
 
-/** 첫 화면의 칸을 만들고, 다시 불러오는 함수를 돌려준다. */
-export function setupRecords({ box, token, infoOf, loggedIn }) {
+/**
+ * 첫 화면의 칸(로그인 전에는 로그인, 뒤에는 내 카드)을 맡는다.
+ * 돌려주는 값: me(로그인한 나 또는 null), off(로그인 없이 도는 서버), refresh(), changeNick().
+ */
+export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
   const dialog = el("dialog", "records");
   document.body.append(dialog);
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };  // 창 밖을 누르면 닫힌다
+  const account = { me: null, off: false, refresh, changeNick };
   let asked = 0;
 
   async function call(path, body = {}) {
@@ -24,19 +28,22 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
 
   async function refresh() {
     const turn = ++asked, reply = await call("me");
-    if (turn === asked && !reply.error) draw(reply);
+    if (turn !== asked) return;
+    if (!reply.error) draw(reply);
+    else if (!account.me) box.replaceChildren(el("p", "", reply.error), button("다시 하기", "primary", refresh));
   }
   function draw({ off, me }) {
     asked++;  // 늦게 온 옛 답이 덮어쓰지 않게 한다
-    box.hidden = !!off;
-    if (off) return;
-    const card = button("", "recordcard", () => (me ? showPlayer(me, true) : showLogin()));
+    const typing = !me && !account.me && box.querySelector("form");
+    account.me = me ?? null;
+    account.off = !!off;
+    box.hidden = account.off;
     if (me) {
-      card.append(el("b", "rank", me.rank), el("span", "", el("b", "", me.name), el("small", "", `승률 ${rate(me)} · ${score(me)}`)), el("em", "", "전적 보기"));
-    } else {
-      card.append(el("span", "", el("b", "", "내 전적 쌓기"), el("small", "", "아이디를 만들면 승률과 계급을 볼 수 있어요.")), el("em", "", "시작"));
-    }
-    box.replaceChildren(card);
+      const card = button("", "recordcard", () => showPlayer(me, true));
+      card.append(el("b", "rank", me.rank), el("span", "", el("b", "", me.nick), el("small", "", score(me))), el("em", "", "전적 보기"));
+      box.replaceChildren(card, button("닉네임 바꾸기", "link", changeNick));
+    } else if (!off && !typing) box.replaceChildren(...loginForm());  // 적던 글은 지우지 않는다
+    changed();
   }
 
   function open(...children) {
@@ -72,21 +79,38 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
     return f;
   }
 
-  function showLogin() {
+  function loginForm() {
     const [idLabel, id] = field("아이디", { maxLength: 10, autocomplete: "username", placeholder: "예: 엄마" });
     const [passLabel, pass] = field("비밀번호 (4자 이상)", { type: "password", maxLength: 64, autocomplete: "current-password" });
     const go = (path) => async () => {
       const reply = await call(path, { name: id.value, password: pass.value });
       if (!reply.me) return reply.error ?? "지금은 할 수 없어요.";
       draw(reply);
-      loggedIn(reply.me.name);
-      showPlayer(reply.me, true);
     };
-    open(
-      el("h2", "", "아이디"),
-      el("p", "", "처음이면 아이디와 비밀번호를 정하고 ‘아이디 만들기’를, 이미 있으면 ‘로그인’을 눌러 주세요. 이 기기에서는 다음부터 저절로 로그인돼요."),
-      form([idLabel, passLabel], [["로그인", "primary", go("login")], ["아이디 만들기", "plain", go("join")], ["닫기", "link", () => dialog.close()]]),
-    );
+    const f = form([idLabel, passLabel], [["로그인", "primary", go("login")], ["아이디 만들기", "plain", go("join")]]);
+    f.classList.add("login");
+    const why = reason();
+    return [
+      why && el("p", "why", why),
+      el("p", "soft", "처음이면 쓰고 싶은 아이디와 비밀번호를 적고 ‘아이디 만들기’를 눌러 주세요. 이 기기에서는 다음부터 저절로 로그인돼요."),
+      f,
+    ].filter(Boolean);
+  }
+
+  function changeNick() {
+    const [label, nick] = field("닉네임 (1~10자)", { maxLength: 10, autocomplete: "off", value: account.me.nick });
+    open(el("h2", "", "닉네임 바꾸기"),
+      el("p", "", `게임에서 보이는 이름이에요. 로그인할 때 쓰는 아이디(${account.me.name})는 그대로예요.`),
+      form([label], [
+        ["바꾸기", "primary", async () => {
+          const reply = await call("nick", { name: nick.value });
+          if (!reply.me) return reply.error ?? "지금은 할 수 없어요.";
+          draw(reply);
+          dialog.close();
+          toast(`이제 ${reply.me.nick}(으)로 보여요.`);
+        }],
+        ["닫기", "link", () => dialog.close()],
+      ]));
   }
 
   function table(head, rows) {
@@ -97,7 +121,7 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
   function showPlayer(p, mine) {
     const title = (id) => infoOf(id)?.title ?? id;
     const parts = [
-      el("h2", "", p.name),
+      el("h2", "", p.nick, p.nick !== p.name && el("small", "", ` 아이디 ${p.name}`)),
       el("div", "standing", el("b", "rank", p.rank), el("span", "", `${p.points}점`, el("small", "", p.next ? `${p.next.name}까지 ${p.next.need}점` : "가장 높은 계급이에요"))),
       table(["", "판", "승", "승률"], [["전체", p], ["사람과 한 판", p.people], ["NPC와만 한 판", p.bots]].map(([name, t]) => [name, t.games, t.wins, rate(t)])),
     ];
@@ -109,11 +133,11 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
         el("b", r.result, RESULT[r.result]),
         el("span", "", title(r.game), el("small", "", [new Date(r.ended * 1000).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }), r.others.join(", ")].filter(Boolean).join(" · "))),
         el("em", "", `+${r.points}점`)))));
-    } else parts.push(el("p", "note", "아직 끝낸 판이 없어요. 로그인한 뒤에 끝까지 한 판부터 쌓여요."));
+    } else parts.push(el("p", "note", "아직 끝낸 판이 없어요. 끝까지 한 판부터 쌓여요."));
     parts.push(el("p", "note", RULE));
     const actions = el("div", "buttons", button("가족 순위", "plain", showBoard));
     if (mine) {
-      actions.append(button("비밀번호 바꾸기", "plain", showPassword), button("로그아웃", "plain", async () => {
+      actions.append(button("닉네임 바꾸기", "plain", changeNick), button("비밀번호 바꾸기", "plain", showPassword), button("로그아웃", "plain", async () => {
         const reply = await call("logout");
         if (reply.error) return;
         draw(reply);
@@ -133,7 +157,7 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
         if (answer.player) showPlayer(answer.player, false);
         else failed(answer);
       });
-      row.append(el("i", "", i + 1), el("b", "rank", p.rank), el("span", "", p.name, el("small", "", `승률 ${rate(p)} · ${score(p)}`)), el("em", "", `${p.points}점`));
+      row.append(el("i", "", i + 1), el("b", "rank", p.rank), el("span", "", p.nick, el("small", "", score(p))), el("em", "", `${p.points}점`));
       return el("li", "", row);
     })), el("p", "note", "이름을 누르면 자세한 전적이 나와요."), close());
   }
@@ -151,5 +175,5 @@ export function setupRecords({ box, token, infoOf, loggedIn }) {
     ]));
   }
 
-  return refresh;
+  return account;
 }

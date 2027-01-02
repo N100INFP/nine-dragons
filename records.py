@@ -1,7 +1,8 @@
 """아이디와 전적: 끝난 판을 밖의 Postgres(DATABASE_URL)에 오래 남긴다.
 
-DATABASE_URL이 없으면 아무것도 하지 않고, 화면에도 전적이 나오지 않는다.
-기기는 app.py의 기기 토큰으로 알아본다. 로그인은 그 토큰을 아이디에 잇는 일이다.
+DATABASE_URL이 없으면 로그인 없이 이름만 적고 놀 수 있다(개발용).
+기기는 브라우저가 만든 토큰으로 알아본다. 로그인은 그 토큰을 아이디에 잇는 일이다.
+방에서는 기기가 아니라 계정("acct:아이디")으로 사람을 알아보므로, 로그인하지 않으면 들어갈 수 없다.
 데이터베이스는 느리거나 잠들어 있을 수 있으므로, 방을 잠근 동안에는 절대 부르지 않는다.
 """
 import hashlib
@@ -33,12 +34,17 @@ CREATE TABLE IF NOT EXISTS plays (
     play text, account text REFERENCES accounts(id), game text NOT NULL, ended timestamptz NOT NULL DEFAULT now(),
     result text NOT NULL, people int NOT NULL, bots int NOT NULL, points int NOT NULL, others text NOT NULL,
     PRIMARY KEY (play, account));
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS nick text;
 CREATE INDEX IF NOT EXISTS plays_account ON plays (account, ended DESC);
 """
 
 api = Blueprint("records", __name__, url_prefix="/records")
 ready = False
-badges = {}  # 기기 토큰 -> 계급 이름. 대기실에서 이름 옆에 보인다
+badges = {}  # 계정 열쇠 -> 계급 이름. 대기실에서 이름 옆에 보인다
+owners = {}  # 기기 토큰 -> (아이디, 보이는 아이디, 닉네임). 로그인된 기기만 있다
+# app.py가 채운다
+left = lambda token: None  # 이 기기가 로그아웃했거나 다른 계정이 되었다
+renamed = lambda key, nick: None  # 이 계정의 닉네임이 바뀌었다
 fails = {}  # 아이디 -> (연속으로 틀린 횟수, 다시 해 볼 수 있는 시각)
 
 
@@ -100,6 +106,22 @@ def results(seats, winners):
 # ── 방에서 부르는 것 ─────────────────────────────────
 
 
+def key_of(account):
+    return f"acct:{account}"
+
+
+def who(token):
+    """로그인한 기기면 (계정 열쇠, 닉네임), 아니면 None. 데이터베이스에 닿지 않으면 예외가 난다."""
+    owner = owners.get(token)
+    if owner is None:
+        with connect() as db:
+            owner = account_of(db, token)
+        if owner is None:
+            return None
+        owners[token] = owner
+    return key_of(owner[0]), owner[2]
+
+
 def finished(game_id, seats, winners):
     """끝난 판을 뒤에서 적는다."""
     if URL:
@@ -112,17 +134,16 @@ def write(play, game_id, rows):
         time.sleep(pause)
         try:
             with connect() as db:
-                owners = {r["token"]: account_of(db, r["token"]) for r in rows}
-                names = [o[0] for o in owners.values() if o]
+                ids = {r["token"]: id_of(db, r["token"]) for r in rows}
                 for r in rows:
-                    owner = owners[r["token"]]
+                    id = ids[r["token"]]
                     # 한 아이디로 두 자리에 앉은 판은 혼자 점수를 쌓는 길이 되므로 적지 않는다
-                    if owner is None or names.count(owner[0]) > 1:
+                    if id is None or list(ids.values()).count(id) > 1:
                         continue
                     db.execute(
                         "INSERT INTO plays (play, account, game, result, people, bots, points, others)"
                         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
-                        (play, owner[0], game_id, r["result"], r["people"], r["bots"], r["points"],
+                        (play, id, game_id, r["result"], r["people"], r["bots"], r["points"],
                          json.dumps(r["others"], ensure_ascii=False)),
                     )
             break
@@ -134,24 +155,24 @@ def write(play, game_id, rows):
         look_up(r["token"])
 
 
-def look_up(token, changed=None):
-    """이 기기의 계급을 알아 둔다. 바뀌었으면 changed()를 부른다."""
+def look_up(key, changed=None):
+    """이 사람의 계급을 알아 둔다. 바뀌었으면 changed()를 부른다."""
     try:
         with connect() as db:
-            owner = account_of(db, token)
-            badge = owner and rank_of(points_of(db, owner[0]))
+            id = id_of(db, key)
+            badge = id and rank_of(points_of(db, id))
     except Exception:
         logging.exception("계급을 알아내지 못함")
         return
-    if badges.get(token) != badge:
-        badges[token] = badge
+    if badges.get(key) != badge:
+        badges[key] = badge
         if changed:
             changed()
 
 
-def arrived(token, changed):
+def arrived(key, changed):
     if URL:
-        threading.Thread(target=look_up, args=(token, changed), daemon=True).start()
+        threading.Thread(target=look_up, args=(key, changed), daemon=True).start()
 
 
 # ── 데이터베이스 ─────────────────────────────────────
@@ -163,8 +184,16 @@ def digest(token):
 
 def account_of(db, token):
     return db.execute(
-        "SELECT a.id, a.name FROM devices d JOIN accounts a ON a.id = d.account WHERE d.token = %s", (digest(token),)
+        "SELECT a.id, a.name, coalesce(a.nick, a.name) FROM devices d JOIN accounts a ON a.id = d.account WHERE d.token = %s", (digest(token),)
     ).fetchone()
+
+
+def id_of(db, key):
+    """방에서 쓰는 열쇠의 아이디. 계정으로만 놀기 전에 시작한 판에는 기기 토큰이 남아 있을 수 있다."""
+    if key.startswith("acct:"):
+        return key[5:]
+    owner = account_of(db, key)
+    return owner and owner[0]
 
 
 def points_of(db, account):
@@ -190,6 +219,10 @@ def link(db, token, account):
         "INSERT INTO devices (token, account) VALUES (%s, %s) ON CONFLICT (token) DO UPDATE SET account = excluded.account",
         (digest(token), account),
     )
+    db.commit()
+    before, owners[token] = owners.get(token), account_of(db, token)
+    if before and before[0] != account:
+        left(token)
 
 
 TALLY = """
@@ -213,13 +246,13 @@ def tally(row):
 
 def board(db):
     rows = db.execute(
-        f"SELECT a.name, {TALLY} FROM accounts a LEFT JOIN plays p ON p.account = a.id"
-        " GROUP BY a.id, a.name, a.created ORDER BY 8 DESC, a.created"
+        f"SELECT a.name, coalesce(a.nick, a.name), {TALLY} FROM accounts a LEFT JOIN plays p ON p.account = a.id"
+        " GROUP BY a.id, a.name, a.nick, a.created ORDER BY 9 DESC, a.created"
     ).fetchall()
-    return [{"name": r[0], **tally(r[1:]), "rank": rank_of(r[7])} for r in rows]
+    return [{"name": r[0], "nick": r[1], **tally(r[2:]), "rank": rank_of(r[8])} for r in rows]
 
 
-def detail(db, account, name):
+def detail(db, account, name, nick):
     total = tally(db.execute(f"SELECT {TALLY} FROM plays p WHERE account = %s", (account,)).fetchone())
     by_game = db.execute(
         f"SELECT game, {TALLY} FROM plays p WHERE account = %s GROUP BY game ORDER BY count(*) DESC, game", (account,)
@@ -229,7 +262,7 @@ def detail(db, account, name):
         " WHERE account = %s ORDER BY ended DESC LIMIT 15", (account,)
     ).fetchall()
     return {
-        "name": name, **total, "rank": rank_of(total["points"]), "next": next_rank(total["points"]),
+        "name": name, "nick": nick, **total, "rank": rank_of(total["points"]), "next": next_rank(total["points"]),
         "by_game": [{"game": r[0], **tally(r[1:])} for r in by_game],
         "recent": [
             {"game": g, "result": "solo" if n == 0 else result, "points": p, "others": json.loads(o), "ended": t}
@@ -241,11 +274,11 @@ def detail(db, account, name):
 # ── 화면에서 부르는 것 ───────────────────────────────
 
 
-def clean(data):
-    """아이디를 (비교용, 보이는 이름)으로 다듬는다."""
+def clean(data, what="아이디는"):
+    """아이디나 닉네임을 (비교용, 보이는 이름)으로 다듬는다."""
     name = unicodedata.normalize("NFC", data["name"]).strip()
     if not 1 <= len(name) <= 10 or not name.isprintable():
-        raise Refused("아이디는 1~10자로 적어 주세요.")
+        raise Refused(f"{what} 1~10자로 적어 주세요.")
     return name.casefold(), name
 
 
@@ -253,6 +286,11 @@ def good_password(data):
     if not 4 <= len(data["password"]) <= 64:
         raise Refused("비밀번호는 4자 이상으로 적어 주세요.")
     return data["password"]
+
+
+def good_token(token):
+    """쌍점은 방에서 계정과 NPC의 열쇠에만 쓴다."""
+    return 16 <= len(token) <= 64 and ":" not in token
 
 
 def route(path):
@@ -265,7 +303,7 @@ def route(path):
             data = {k: sent[k] if isinstance(sent.get(k), str) else "" for k in ("token", "name", "password")}
             if not URL:
                 return jsonify(off=True)
-            if not 16 <= len(data["token"]) <= 64:
+            if not good_token(data["token"]):
                 return jsonify(error="새로고침한 뒤 다시 해 주세요."), 400
             try:
                 with connect() as db:
@@ -292,6 +330,8 @@ def must_login(db, data):
 @route("/me")
 def me(db, data):
     owner = account_of(db, data["token"])
+    if owner:
+        owners[data["token"]] = owner
     return {"me": owner and detail(db, *owner)}
 
 
@@ -307,7 +347,6 @@ def join(db, data):
     if made is None:
         raise Refused("이미 있는 아이디예요. 내 아이디라면 로그인을 눌러 주세요.")
     link(db, data["token"], id)
-    badges[data["token"]] = rank_of(0)
     return me(db, data)
 
 
@@ -325,15 +364,29 @@ def login(db, data):
         raise Refused("비밀번호가 맞지 않아요.")
     fails.pop(id, None)
     link(db, data["token"], id)
-    badges[data["token"]] = rank_of(points_of(db, id))
     return me(db, data)
 
 
 @route("/logout")
 def logout(db, data):
     db.execute("DELETE FROM devices WHERE token = %s", (digest(data["token"]),))
-    badges.pop(data["token"], None)
+    db.commit()
+    owners.pop(data["token"], None)
+    left(data["token"])
     return {"me": None}
+
+
+@route("/nick")
+def nickname(db, data):
+    id = must_login(db, data)[0]
+    nick = clean(data, "닉네임은")[1]
+    db.execute("UPDATE accounts SET nick = %s WHERE id = %s", (nick, id))
+    db.commit()
+    for token, owner in list(owners.items()):
+        if owner[0] == id:
+            owners[token] = (*owner[:2], nick)
+    renamed(key_of(id), nick)
+    return me(db, data)
 
 
 @route("/password")
@@ -352,7 +405,7 @@ def everyone(db, data):
 @route("/of")
 def of(db, data):
     must_login(db, data)
-    row = db.execute("SELECT id, name FROM accounts WHERE id = %s", (clean(data)[0],)).fetchone()
+    row = db.execute("SELECT id, name, coalesce(nick, name) FROM accounts WHERE id = %s", (clean(data)[0],)).fetchone()
     if row is None:
         raise Refused("없는 아이디예요.")
     return {"player": detail(db, *row)}

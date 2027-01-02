@@ -32,3 +32,13 @@
 .records .recent b.lose { color: #a12d10; }
 .records .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .records .buttons button { flex: 1 1 auto; padding: 10px 14px; }
+
+#records { display: grid; gap: 14px; }
+#records .link { justify-self: start; padding: 0 4px; margin-top: -8px; }
+.login { display: grid; gap: 12px; }
+.login .error { color: #ffb5a3; }
+.login .error:empty { display: none; }
+#records .why { color: var(--gold); font-weight: 700; }
+.records h2 small { font-weight: 400; }
+#nickLine { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--soft); }
+#nickLine b { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -87,7 +87,7 @@ function gamePicker(list, pick) {
 $("games").append(el("p", "soft", "가족이 모자라면 NPC를 넣어 혼자서도 할 수 있어요."), gamePicker(catalog, (id) => enter({ game: id })));
 
 function showHome(message = "", linked = false) {
-  refreshRecords();
+  account.refresh();
   inRoom = state = latest = request = null;
   clearTimeout(holdTimer); holdTimer = 0;
   concluding = false;
@@ -96,14 +96,29 @@ function showHome(message = "", linked = false) {
   unmount();
   $("room").hidden = true;
   $("home").hidden = false;
-  $("pick").hidden = linked;
-  $("toList").hidden = !linked;
+  invited = linked;
+  drawHome();
   $("notice").textContent = message;
 }
+// 로그인해야 방 번호 칸과 게임 목록이 나온다. 서버도 로그인하지 않은 기기는 방에 들이지 않는다.
+let invited = false;   // 초대 링크로 열었다
+let pending = null;    // 로그인하면 바로 할 입장 요청
+function drawHome() {
+  const { me, off } = account;
+  const open = !!me || off;
+  $("enter").hidden = !open;
+  $("nameLabel").hidden = !off;
+  $("pick").hidden = !open || invited;
+  $("toList").hidden = !open || !invited;
+  $("nickLine").hidden = !me;
+  $("nickNow").textContent = me?.nick ?? "";
+}
 function enter(target) {
-  const name = $("name").value.trim();
-  if (!name) { $("notice").textContent = "먼저 이름을 적어 주세요."; $("name").focus(); return; }
-  store.set("name", name);
+  if (account.off) {  // 로그인 없이 도는 개발 서버
+    const name = $("name").value.trim();
+    if (!name) { $("notice").textContent = "먼저 이름을 적어 주세요."; $("name").focus(); return; }
+    store.set("name", name);
+  }
   request = target;
   if (socket.connected) sendEnter();
   else $("notice").textContent = "서버를 깨우는 중이에요. 1분쯤 걸릴 수 있어요.";
@@ -117,10 +132,18 @@ $("enter").onsubmit = (e) => {
 };
 $("toList").onclick = () => { setPath("/"); $("code").value = ""; showHome(); };
 
-const refreshRecords = setupRecords({
-  box: $("records"), token, infoOf,
-  loggedIn(id) { if (!$("name").value.trim()) { $("name").value = id; store.set("name", id); } },
+const account = setupRecords({
+  box: $("records"), token, infoOf, toast,
+  reason: () => (pending ? "로그인하면 초대받은 방으로 바로 들어가요." : ""),
+  changed() {
+    drawHome();
+    if (!pending || inRoom || !(account.me || (account.off && $("name").value))) return;
+    const target = pending;
+    pending = null;
+    enter(target);
+  },
 });
+$("nickChange").onclick = () => account.changeNick();
 
 /* 연결 */
 socket.on("connect", () => { $("offline").hidden = true; if (inRoom || request) sendEnter(); });
@@ -132,6 +155,16 @@ socket.on("refused", (message) => {
   setPath("/");
   $("code").value = "";
   showHome(closed ? "방이 닫혔어요. 새로 시작해 주세요." : message);
+});
+// 로그인되어 있지 않다. 로그인하면 하려던 입장을 이어서 한다.
+socket.on("login", () => {
+  pending = inRoom ? { code: inRoom } : request;
+  showHome("", !!pending?.code);
+});
+// 로그인을 확인할 저장소가 잠시 닿지 않는다. 방에 있던 사람을 내보내지 않고 다시 해 본다.
+socket.on("busy", (message) => {
+  toast(message);
+  setTimeout(() => { if (socket.connected && (inRoom || request)) sendEnter(); }, 3000);
 });
 socket.on("notice", (message) => toast(message));
 socket.on("state", (s) => {
@@ -349,6 +382,7 @@ function drawLobby(before) {
       row.append(pick, button("빼기", "plain small", () => send("bot_remove", i)));
     }
     if (p?.rank) row.firstChild.append(el("small", "rank", p.rank));
+    if (i === seat && account.me) row.append(button("닉네임 바꾸기", "plain small", () => account.changeNick()));
     if (p?.wins) row.append(el("small", "", `${p.wins}판 이김`));
     if (p && !p.online) row.append(button("연결 끊김 · 빼기", "plain small", () => send("vacate", i)));
     list.append(row);
@@ -452,5 +486,5 @@ document.addEventListener("click", (e) => {
 $("name").value = store.get("name") ?? "";
 const linked = location.pathname.match(/^\/r\/(\d{4})$/)?.[1];
 if (linked) $("code").value = linked;
+if (linked) pending = { code: linked };  // 로그인된 기기면 새로고침하거나 다시 열어도 바로 이어진다
 showHome("", !!linked);
-if (linked && $("name").value) enter({ code: linked });  // 새로고침하거나 다시 열면 바로 이어진다

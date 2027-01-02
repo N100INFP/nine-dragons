@@ -31,7 +31,8 @@ socketio = SocketIO(app, async_mode="threading", ping_interval=20, ping_timeout=
 
 lock = threading.RLock()
 rooms = {}  # 방 번호 -> Room
-sessions = {}  # sid -> (방 번호, 기기 토큰)
+sessions = {}  # sid -> (방 번호, 사람의 열쇠)
+devices = {}  # sid -> 기기 토큰. 로그아웃한 기기를 방에서 내보낼 때 쓴다
 
 
 class Room:
@@ -39,6 +40,7 @@ class Room:
 
     def __init__(self, code, game_id):
         self.code = code
+        # 아래의 "토큰"은 사람의 열쇠다: 계정이면 "acct:아이디", NPC면 "bot:..."
         self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}, "bot": NPC의 단계 또는 None}
         self.seats = []  # 토큰. 판이 진행되는 동안(끝난 화면 포함) 순서와 길이가 바뀌지 않는다
         self.ready = set()  # 끝난 판에서 "한 판 더"를 누른 토큰
@@ -109,6 +111,13 @@ class Room:
 
     def online(self, token):
         return self.is_bot(token) or bool(self.members[token]["sids"])
+
+    def hand_over(self, old, new):
+        """기기 토큰으로 들어와 있던 사람을 계정의 열쇠로 옮긴다. 계정으로만 놀기 전에 시작한 방에만 있다."""
+        self.members = {new if t == old else t: m for t, m in self.members.items()}
+        self.seats = [new if t == old else t for t in self.seats]
+        self.ready = {new if t == old else t for t in self.ready}
+        self.talk = [{**m, "token": new} if m["token"] == old else m for m in self.talk]
 
     def humans_online(self):
         return any(m["sids"] for m in self.members.values())
@@ -331,12 +340,27 @@ def healthz():
 
 @socketio.on("enter")
 def enter(data):
-    """code가 비어 있으면 game으로 새 방을 만든다."""
+    """code가 비어 있으면 game으로 새 방을 만든다. 모든 게임이 이 문으로만 들어오고, 로그인한 계정만 지나간다."""
     name, token = text(data, "name", 10), text(data, "token", 64)
     code, game_id = text(data, "code", 4), text(data, "game", 40)
-    if len(token) < 16:
+    if not records.good_token(token):
         return
+    key = token
+    if records.URL:
+        try:
+            owner = records.who(token)
+        except Exception:
+            app.logger.exception("로그인을 확인하지 못함")
+            emit("busy", "로그인을 확인하는 중이에요. 잠시만 기다려 주세요.")
+            return
+        if owner is None:
+            emit("login")
+            return
+        key, name = owner
     with lock:
+        # 로그인을 확인하는 동안 끊겼거나 로그아웃했을 수 있다
+        if not socketio.server.manager.is_connected(request.sid, "/") or (records.URL and token not in records.owners):
+            return
         sweep()
         if not code:
             if game_id not in games.GAMES:
@@ -355,19 +379,46 @@ def enter(data):
         old = detach(request.sid)
         if old and old is not room:
             broadcast(old)
-        member = room.members.get(token)
+        if key not in room.members and token in room.members:
+            room.hand_over(token, key)
+        member = room.members.get(key)
         new = member is None
         if new:
-            member = room.members[token] = {"name": "", "sids": set(), "wins": {}, "bot": None}
+            member = room.members[key] = {"name": "", "sids": set(), "wins": {}, "bot": None}
         member["name"] = name or member["name"] or "이름 없음"
         member["sids"].add(request.sid)
-        sessions[request.sid] = (code, token)
+        sessions[request.sid] = (code, key)
+        devices[request.sid] = token
         if new:
-            room.sit(token)
+            room.sit(key)
             store.save(code, room)
-        emit("talks", [talk.shown(m, token) for m in room.talk])
+        emit("talks", [talk.shown(m, key) for m in room.talk])
         broadcast(room)
-        records.arrived(token, lambda: show_rank(room))
+        records.arrived(key, lambda: show_rank(room))
+
+
+def logged_out(token):
+    """로그아웃한 기기의 다른 창을 방에서 내보낸다."""
+    with lock:
+        for sid in [s for s, t in devices.items() if t == token]:
+            del devices[sid]
+            room = detach(sid)
+            socketio.emit("login", to=sid)
+            if room:
+                broadcast(room)
+
+
+def renamed(key, nick):
+    """들어가 있는 방에도 새 닉네임을 바로 보인다."""
+    with lock:
+        for code, room in rooms.items():
+            if key in room.members and room.members[key]["name"] != nick:
+                room.members[key]["name"] = nick
+                store.save(code, room)
+                broadcast(room)
+
+
+records.left, records.renamed = logged_out, renamed
 
 
 def in_room(event):
@@ -523,9 +574,11 @@ def bot_act(room, token, seat, key, bot_seat, action):
 def leave(room, token, seat):
     """판이 있을 때 나가면 자리는 남아서, 같은 번호로 들어와 이어 할 수 있다."""
     member = room.members[token]
-    for sid in member["sids"]:
-        sessions.pop(sid, None)
-    member["sids"] = set()
+    sessions.pop(request.sid, None)
+    devices.pop(request.sid, None)
+    member["sids"].discard(request.sid)
+    if member["sids"]:  # 같은 계정으로 다른 기기에서도 보고 있다
+        return
     if room.game is None or seat is None:
         if seat is not None:
             room.seats.remove(token)
@@ -556,6 +609,7 @@ def on_talk(data):
 @socketio.on("disconnect")
 def disconnect(*_):
     with lock:
+        devices.pop(request.sid, None)
         room = detach(request.sid)
         if room:
             broadcast(room)

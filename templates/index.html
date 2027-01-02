@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#143a34">
 <meta property="og:title" content="보드게임 한 판 하자!">
-<meta property="og:description" content="링크를 누르고 이름만 적으면 바로 들어와요.">
+<meta property="og:description" content="링크를 누르고 로그인하면 바로 들어와요.">
 <title>우리집 보드게임</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="stylesheet" href="/static/style.css">
@@ -17,15 +17,15 @@
 <body>
 <main id="home" hidden>
   <h1>우리집 보드게임</h1>
-  <form id="enter">
-    <label>이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 엄마"></label>
+  <section id="records"><p class="soft">불러오는 중이에요…</p></section>
+  <form id="enter" hidden>
+    <label id="nameLabel">이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 엄마"></label>
     <label>받은 방 번호가 있다면
       <span class="join"><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4자리"><button class="primary">들어가기</button></span>
     </label>
-    <p id="notice" role="alert"></p>
   </form>
-  <section id="records" hidden></section>
-  <section id="pick">
+  <p id="notice" role="alert"></p>
+  <section id="pick" hidden>
     <h2>새로 시작할 게임</h2>
     <div id="games"></div>
   </section>
@@ -51,6 +51,7 @@
 
 <div id="talkShade" hidden></div>
 <section id="talk" aria-label="채팅과 감정표현" hidden>
+  <p id="nickLine" hidden>내 닉네임 <b id="nickNow"></b> <button type="button" class="plain small" id="nickChange">바꾸기</button></p>
   <div class="talk-emotes" id="talkEmotes"></div>
   <ul id="talkLog" aria-live="polite"></ul>
   <div class="talk-quick" id="talkQuick"></div>

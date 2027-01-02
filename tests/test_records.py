@@ -39,7 +39,7 @@ def db(monkeypatch):
         pytest.skip("TEST_DATABASE_URL이 없음")
     monkeypatch.setattr(records, "URL", DB)
     monkeypatch.setattr(records, "ready", False)
-    records.badges.clear(), records.fails.clear()
+    records.badges.clear(), records.fails.clear(), records.owners.clear()
     with records.connect() as c:
         c.execute("TRUNCATE accounts, devices, plays")
 
@@ -68,18 +68,101 @@ def test_finished_game_is_recorded(db):
     call("join", "b", name="아빠", password="1234")
     a = join("a")
     code = last(a)["code"]
+    call("join", "c", name="c", password="1234")
     b, c = join("b", code), join("c", code)
-    ask(a, "start"), ask(b, "act", {"type": "end"})  # a와 c가 이긴다. c는 아이디가 없다
+    ask(a, "start"), ask(b, "act", {"type": "end"})  # a와 c가 이긴다
     until(lambda: call("me", "b")["me"]["games"] == 1)
     me = call("me")["me"]
     assert (me["games"], me["wins"], me["points"], me["people"]) == (1, 1, 7, {"games": 1, "wins": 1})
-    assert me["recent"][0]["others"] == ["b", "c"] and me["by_game"][0]["game"] == "toy"
-    assert [(p["name"], p["points"]) for p in call("board")["board"]] == [("엄마", 7), ("아빠", 2)]
+    assert me["recent"][0]["others"] == ["아빠", "c"] and me["by_game"][0]["game"] == "toy"
+    assert [(p["name"], p["points"]) for p in call("board")["board"]] == [("엄마", 7), ("c", 7), ("아빠", 2)]
     assert call("of", name="아빠")["player"]["wins"] == 0
     ask(a, "lobby")
-    until(lambda: records.badges.get("a" * 16) == "나그네")
+    until(lambda: len(records.badges) == 3)
     ask(a, "option", "goal", 9)
-    assert [p["rank"] for p in last(a)["players"]] == ["나그네", "나그네", None]
+    assert [p["rank"] for p in last(a)["players"]] == ["나그네"] * 3
+
+
+def events(c):
+    return [m["name"] for m in c.get_received()]
+
+
+def test_only_accounts_get_in(db):
+    a = join("a")
+    assert events(a) == ["login"] and not server.rooms
+    assert ask(a, "start")  # 들어가지 못했으니 방 안의 일도 할 수 없다
+    call("join", name="엄마", password="1234")
+    a = join("a")  # 보낸 이름 "a"가 아니라 계정의 닉네임으로 보인다
+    v = last(a)
+    assert [p["name"] for p in v["players"]] == ["엄마"]
+    for game in server.games.GAMES:  # 어느 게임으로도 손님은 들어가지 못한다
+        assert events(join("z", game=game)) == ["login"]
+    assert events(join("z", v["code"])) == ["login"]
+    call("logout")
+    assert events(a)[-1] == "login" and ask(a, "start")
+    assert events(join("a", v["code"])) == ["login"]
+
+
+def test_forged_keys_are_ignored(db):
+    call("join", name="엄마", password="1234")
+    code = last(join("a"))["code"]
+    c = server.socketio.test_client(server.app)
+    c.emit("enter", {"name": "x", "token": "acct:엄마".ljust(20, "x"), "code": code})
+    assert events(c) == []
+    assert server.app.test_client().post("/records/me", json={"token": "acct:" + "x" * 20}).status_code == 400
+
+
+def test_one_account_has_one_seat_on_every_device(db):
+    call("join", name="엄마", password="1234"), call("login", "b", name="엄마", password="1234")
+    a = join("a")
+    code = last(a)["code"]
+    b = join("b", code)
+    v = last(b)
+    assert len(v["players"]) == 1 and v["seat"] == 0 and v["watchers"] == []
+    ask(a, "leave")
+    room = server.rooms[code]
+    assert room.seats == ["acct:엄마"] and room.humans_online()
+    ask(b, "option", "goal", 9)
+    assert last(b)["options"]["goal"] == 9
+
+
+def test_nickname_changes_any_time(db):
+    call("join", name="엄마", password="1234"), call("join", "b", name="아빠", password="1234"), call("join", "c", name="딸", password="1234")
+    a = join("a")
+    code = last(a)["code"]
+    b, c = join("b", code), join("c", code)
+    ask(a, "start"), b.get_received()
+    assert call("nick", name=" ")["error"] and call("nick", "z", name="손님")["error"]
+    me = call("nick", name=" 여왕 ")["me"]
+    assert (me["name"], me["nick"]) == ("엄마", "여왕")
+    v = last(b)
+    assert v["phase"] == "playing" and [p["name"] for p in v["players"]] == ["여왕", "아빠", "딸"]
+    assert call("login", "d", name="엄마", password="1234")["me"]["nick"] == "여왕"  # 아이디는 그대로다
+    assert "없는" in call("login", "e", name="여왕", password="1234")["error"]
+    assert last(join("d", code))["players"][0]["name"] == "여왕"
+
+
+def test_guest_seat_from_before_goes_to_the_account(db, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(records, "URL", None)
+        a = join("a")
+        code = last(a)["code"]
+        join("b", code), join("c", code)
+        ask(a, "start"), a.emit("talk", {"text": "안녕"}), a.disconnect()
+    assert events(join("a", code)) == ["login"]
+    call("join", name="엄마", password="1234")
+    a = join("a", code)
+    received = a.get_received()
+    v = [m["args"][0] for m in received if m["name"] == "state"][-1]
+    assert v["seat"] == 0 and v["game"]["mine"] == "secret0" and len(server.rooms[code].members) == 3
+    assert [m["args"][0][0]["mine"] for m in received if m["name"] == "talks"] == [True]
+
+
+def test_waits_when_the_database_is_away(db, monkeypatch):
+    call("join", name="엄마", password="1234")
+    records.owners.clear()
+    monkeypatch.setattr(records, "connect", lambda: 1 / 0)
+    assert events(join("a")) == ["busy"] and not server.rooms
 
 
 def test_one_account_in_two_seats_and_repeats(db, monkeypatch):
