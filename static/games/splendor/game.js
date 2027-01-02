@@ -1,7 +1,7 @@
 // 용궁 보물전 화면. 상태가 올 때마다 전체를 다시 그린다.
 import { button } from "/static/ui.js";
 import { buzz, calm, pop, sfx } from "/static/fx.js";
-import { defs, gem, treasure } from "./art.js";
+import { gem, treasure } from "./art.js";
 import { createDrag } from "./drag.js";
 import { createMotion } from "./motion.js";
 
@@ -34,7 +34,7 @@ export function art(cls, html) {
 }
 export const icon = (good) => art(`t-ico ${good}`, gem(good));
 function amount(good, n, cls = "") {
-  const s = h("span", `t-amt ${cls}`, icon(good), h("b", "", String(n)));
+  const s = h("span", `t-amt ${good} ${cls}`, icon(good), h("b", "", String(n)));
   s.setAttribute("aria-label", `${LABEL[good]} ${n}`);
   s.setAttribute("role", "img");
   return s;
@@ -346,7 +346,7 @@ function animate(stage, old, before, v, ctx, dropped) {
 export function mount(root, api) {
   picked = []; giving = []; detail = null; turnKey = "";
   const stage = h("div", ""), layer = h("div", "t-fx");
-  root.append(art("", defs), stage, layer);
+  root.append(stage, layer);
   drag = createDrag({ stage, layer, h, zones, drop, home: () => stage.querySelector(".t-dock") });
   const mine = motion = createMotion(layer, icon, h);
   let before = null;

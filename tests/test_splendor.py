@@ -22,7 +22,11 @@ def ok(g, seat, move):
 
 
 def test_deck():
-    assert len(CARDS) == 75 and len({c["name"] for c in CARDS.values()}) == 75
+    assert len(CARDS) == 90 and len({c["name"] for c in CARDS.values()}) == 90
+    for tier, (count, average) in enumerate(((40, 4.1), (30, 6.8), (20, 10.8))):
+        costs = [sum(c["cost"].values()) for c in CARDS.values() if c["tier"] == tier]
+        assert len(costs) == count and abs(sum(costs) / count - average) < 0.1
+    assert all(len(c["cost"]) <= 3 for c in CARDS.values())  # 값은 카드 한 줄에 들어가야 한다
 
 
 def test_gather_rules():
