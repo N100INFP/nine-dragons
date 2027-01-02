@@ -221,7 +221,7 @@
   {"id":"s257","t":"sponsor","name":"옆문","pic":"🚪","level":3,"icons":[],"build":"u257","border":2,"loose":1,"income":[["entrance",2]],"end":"full"},
   {"id":"s258","t":"sponsor","name":"토박이 바닷새","pic":"🕊️","level":5,"icons":["bird"],"need":{"calm":25},"do":[["edge_appeal","water"]],"end":"lone_water"},
   {"id":"s259","t":"sponsor","name":"토박이 도마뱀","pic":"🦎","level":5,"icons":["rept"],"need":{"calm":25},"do":[["edge_appeal","rock"]],"end":"lone_rock"},
-  {"id":"s260","t":"sponsor","name":"토박이 농장 식구","pic":"🐓","level":5,"icons":["herb"],"need":{"calm":25},"do":[["edge_appeal","border"]],"end":"groups6"},
+  {"id":"s260","t":"sponsor","name":"토박이 농장 친구","pic":"🐓","level":5,"icons":["herb"],"need":{"calm":25},"do":[["edge_appeal","border"]],"end":"groups6"},
   {"id":"s261","t":"sponsor","name":"현장 학습","pic":"🎒","level":3,"icons":[],"end":"species5"},
   {"id":"s262","t":"sponsor","name":"탐험가","pic":"🧭","level":5,"icons":[],"need":{"up":1},"do":[["kinds_money",2]],"man":1,"note":"동물원에 없던 대륙이나 종 표시를 얻을 때마다 매력 1과 돈 2"},
   {"id":"s263","t":"sponsor","name":"큰 동물 잔치","pic":"🦣","level":5,"icons":[],"need":{"up":1,"rep":6},"do":[["free","e5"]],"note":"큰 동물을 들일 때 조건 하나를 무시해요"},
@@ -298,7 +298,7 @@
   {"id":"water","name":"물가 공원","text":"물 표시","at":[2,4,6,8],"alt":[2,4,6,7]},
   {"id":"shapes","name":"모양 공원","text":"서로 다른 건물 모양","at":[4,6,7,8],"sea":1},
   {"id":"onelands","name":"한 대륙 공원","text":"기본 사업으로 후원하지 않은 대륙 하나의 표시","at":[3,4,5,6],"sea":1},
-  {"id":"onekind","name":"한 가족 공원","text":"기본 사업으로 후원하지 않은 종 하나의 표시","at":[3,4,5,6],"sea":1},
+  {"id":"onekind","name":"한 갈래 공원","text":"기본 사업으로 후원하지 않은 종 하나의 표시","at":[3,4,5,6],"sea":1},
   {"id":"picnic","name":"나들이 공원","text":"매점과 쉼터 짝","at":[2,3,4,5],"sea":1},
   {"id":"strict","name":"까다로운 공원","text":"내 카드들의 조건 (물과 바위 빼고)","at":[4,7,10,12],"sea":1},
   {"id":"aheadland","name":"온 세계 공원","text":"오른쪽 이웃보다 많은 대륙 표시의 가짓수","at":[1,2,3,4],"sea":1}

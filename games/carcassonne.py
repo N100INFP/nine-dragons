@@ -131,6 +131,9 @@ class Game(BaseGame):
             return 2.6
         return 2.9 + min(3.9, sum(1.3 + 0.4 * (e["points"] >= 10) for e in self.last["scored"]))
 
+    def ranking(self):
+        return [(self.total(s), f"{self.total(s)}점") for s in range(self.players)]
+
     def view(self, seat):
         """타일 더미의 순서와 내용만 숨긴다. 나머지는 모두에게 보이는 정보다."""
         men = [[s, *self._man(seg)] for f in self.board.feats.values() for s, seg in f.men]

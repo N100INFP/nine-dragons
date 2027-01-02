@@ -6,20 +6,21 @@
 <meta name="theme-color" content="#143a34">
 <meta property="og:title" content="보드게임 한 판 하자!">
 <meta property="og:description" content="링크를 누르고 로그인하면 바로 들어와요.">
-<title>우리집 보드게임</title>
+<title>보드게임 모여라</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/records.css">
 <link rel="stylesheet" href="/static/talk.css">
 <link rel="stylesheet" href="/static/guide.css">
+<link rel="stylesheet" href="/static/room.css">
 <script type="application/json" id="catalog">{{ catalog|tojson }}</script>
 </head>
 <body>
 <main id="home" hidden>
-  <h1>우리집 보드게임</h1>
+  <h1>보드게임 모여라</h1>
   <section id="records"><p class="soft">불러오는 중이에요…</p></section>
   <form id="enter" hidden>
-    <label id="nameLabel">이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 엄마"></label>
+    <label id="nameLabel">이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="예: 민지"></label>
     <label>받은 방 번호가 있다면
       <span class="join"><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4자리"><button class="primary">들어가기</button></span>
     </label>
@@ -43,7 +44,12 @@
   </header>
   <p id="offline" role="status" hidden>연결이 끊겨 다시 잇는 중이에요…</p>
   <div id="absent"></div>
-  <section id="lobby"></section>
+  <section id="lobby">
+    <div id="lobbyTop"></div>
+    <section id="lobbyTalk" aria-label="대기방 채팅"></section>
+    <div id="lobbyMore"></div>
+    <div id="lobbyBar"></div>
+  </section>
   <section id="game"></section>
   <div id="after"></div>
   <p id="watchers"></p>
@@ -67,14 +73,14 @@
 <dialog id="rules">
   <h2>놀이 방법</h2>
   <div id="rulesBody"></div>
-  <form method="dialog"><button class="primary">알겠어요</button><button type="button" class="plain" id="toTutorial" hidden>튜토리얼 보기</button></form>
+  <form method="dialog"><button class="primary">알겠어요</button><button type="button" class="plain" id="toTutorial" hidden>튜토리얼 보기</button><button type="button" class="plain" id="toggleGuide" hidden></button></form>
 </dialog>
 <dialog id="exitMenu">
   <h2>나갈까요?</h2>
   <p>나가도 자리는 남아 있어서, 같은 방 번호로 들어오면 이어서 할 수 있어요.</p>
   <form method="dialog">
     <button class="primary" value="leave">나가기</button>
-    <button class="plain" value="lobby" id="stopGame">이 판 접고 모두 대기실로</button>
+    <button class="plain" value="lobby" id="stopGame">이 판 접고 모두 대기방으로</button>
     <button class="plain" value="">계속하기</button>
   </form>
 </dialog>

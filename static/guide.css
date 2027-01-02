@@ -21,7 +21,10 @@ body:has(> .tutorial) #talkOpen.floating { visibility: hidden; }  /* 떠 있는 
 
 .tip { position: fixed; z-index: 7; width: max-content; max-width: min(330px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px; padding: 11px 12px 11px 15px; border-radius: 14px; background: var(--text); color: #191a1d; box-shadow: 0 6px 24px #000a; pointer-events: none; animation: talk-in .25s; }
 .tip p { font-size: 15.5px; line-height: 1.45; }
-.tip button { flex: none; pointer-events: auto; background: #e3d9c2; font-weight: 700; padding: 0 10px; }
+.tip div { flex: none; display: grid; gap: 2px; }
+.tip .quit { min-height: 32px; background: none; color: #5c574b; font-weight: 400; font-size: 13px; text-decoration: underline; }
+.tip button { pointer-events: auto; padding: 0 10px; }
+.tip .small { background: #e3d9c2; font-weight: 700; }
 .tip::after { content: ""; position: absolute; left: var(--tail); width: 14px; height: 14px; margin-left: -7px; background: inherit; rotate: 45deg; display: none; }
 .tip.down::after { display: block; bottom: -6px; }
 .tip.up::after { display: block; top: -6px; }
@@ -45,3 +48,4 @@ body:has(> .tutorial) #talkOpen.floating { visibility: hidden; }  /* 떠 있는 
 .turnSign.big b { font-size: 38px; color: var(--gold); text-shadow: 0 0 22px #f0b84a88; }
 .turnSign.big small { font-size: 16px; color: var(--text); }
 @keyframes turn-big { 0% { opacity: 0; transform: scale(1.7); } 16%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.96); } }
+.core .plain { border: 0; min-height: 36px; padding: 0; color: #5c574b; text-decoration: underline; }

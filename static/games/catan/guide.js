@@ -140,7 +140,7 @@ export const tutorial = [
   {
     title: "모자라면 바꿔요", text: "내 차례에는 누구에게든 바꾸자고 할 수 있어요. 아무도 안 바꿔 주면 은행에 <b>같은 카드 4장</b>을 내고 1장을 받아요. 항구에 지으면 3장이나 2장이면 돼요.",
     show: (stage) => stage.append(el("div", "lines",
-      line(el("b", "", "가족과"), price({ rice: 1 }), el("b", "", "⇄"), price({ clay: 1 })),
+      line(el("b", "", "친구와"), price({ rice: 1 }), el("b", "", "⇄"), price({ clay: 1 })),
       line(el("b", "", "은행과"), price({ cotton: 4 }), el("b", "", "→"), price({ stone: 1 })),
       line(el("b", "", "항구에서"), price({ cotton: 2 }), el("b", "", "→"), price({ stone: 1 })))),
   },
@@ -211,7 +211,7 @@ export const tips = [
   { id: "replied", do: true, at: ".offer", when: (c) => now(c) && Object.values(c.view.offer?.replies ?? {}).some((r) => !["no", "none"].includes(r.answer)), text: "답이 왔어요! 마음에 드는 사람의 '바꾸기'를 눌러야 카드가 오가요." },
   { id: "asking", at: ".offer", when: (c) => now(c) && c.find(".offer"), text: "모두에게 물었어요. 답을 기다리는 동안 다른 일을 해도 되고, 제안은 언제든 거둘 수 있어요." },
   { id: "countering", do: true, at: panel, when: (c) => c.view.offer && c.view.actor !== c.seat && c.find(".counter"), text: "조건을 내 마음대로 고치는 곳이에요. 줄 것과 받을 것을 맞추고 '다르게 제안하기'를 누르세요." },
-  { id: "trading", do: true, at: panel, when: (c) => now(c) && c.find('.act.on[data-w="trade"]') && !c.view.partner, text: (c) => `위에서 줄 것, 아래에서 받을 것을 고르세요. 가족에게는 '모두에게 묻기', 은행에는 정해진 장수를 한 종류로 내면 돼요.${town(c) ? " 물품도 바꿀 수 있어요." : ""}` },
+  { id: "trading", do: true, at: panel, when: (c) => now(c) && c.find('.act.on[data-w="trade"]') && !c.view.partner, text: (c) => `위에서 줄 것, 아래에서 받을 것을 고르세요. 다른 사람에게는 '모두에게 묻기', 은행에는 정해진 장수를 한 종류로 내면 돼요.${town(c) ? " 물품도 바꿀 수 있어요." : ""}` },
 
   /* 처음 자리 잡기 */
   { id: "confirm", do: true, at: ".panel .primary", when: (c) => c.find(".chosen"), text: "자리를 골랐어요. 이 단추를 눌러야 정해져요. 다른 자리를 누르면 바꿀 수 있어요." },
@@ -266,7 +266,7 @@ export const tips = [
   { id: "pickSpot", do: true, at: map, when: (c) => now(c) && town(c) && c.find(".say")?.textContent.includes("골라") && c.find(".spot"), text: "빛나는 자리 가운데 하나를 누르세요. 바꾸려면 취소하면 돼요." },
 
   /* 맞은편 차례 */
-  { id: "partner", at: ".acts", when: (c) => now(c) && c.view.partner, text: "다섯 명부터는 건너편 사람의 차례 뒤에도 내게 기회가 와요. 주사위와 가족 거래는 없고, 은행과 바꾸거나 지을 수 있어요." },
+  { id: "partner", at: ".acts", when: (c) => now(c) && c.view.partner, text: "다섯 명부터는 건너편 사람의 차례 뒤에도 내게 기회가 와요. 주사위와 사람끼리의 거래는 없고, 은행과 바꾸거나 지을 수 있어요." },
 
   /* 고을 돌보기 판 */
   { id: "improve", at: ".track", when: (c) => c.find(".track") && c.view.me.can.improve?.length, text: "지금 발전시킬 수 있어요! 단계가 오를수록 계책을 자주 받고, 3단계에는 특별한 힘, 4단계에는 2점짜리 명소가 기다려요." },
@@ -292,7 +292,7 @@ export const tips = [
   { id: "harbor", at: '[data-w="trade"]', when: (c) => idle(c) && RES.some((k) => c.view.me.rates[k] < 4), text: ({ view }) => `은행과 더 싸게 바꿀 수 있어요. ${RES.filter((k) => view.me.rates[k] < 4).map((k) => `${KO[k]} ${view.me.rates[k]}장`).join(", ")}에 아무 카드 1장이에요.` },
   { id: "many", at: ".hand", when: (c) => idle(c) && sum(c.view.me.hand) > 7 + 2 * own(c, "houses").filter((h) => h.wall).length, text: "카드가 많아졌어요! 이대로 7이 나오면 절반을 버려요. 차례를 끝내기 전에 짓거나 바꿔서 줄이세요." },
   { id: "empty", at: ".acts", when: (c) => idle(c) && ["road", "ship", "village", "city"].some((k) => c.view.seats[c.seat].left[k] === 0), text: "다 쓴 말이 있어요. 단추의 숫자가 남은 개수예요. 마을이 모자라면 고을로 키우면 돌아와요." },
-  { id: "trade", at: '[data-w="trade"]', when: (c) => idle(c) && sum(c.view.me.hand) > 0 && !c.view.partner, text: "단추의 작은 그림이 필요한 재료예요. 모자란 것은 여기서 가족이나 은행과 바꿔 보세요." },
+  { id: "trade", at: '[data-w="trade"]', when: (c) => idle(c) && sum(c.view.me.hand) > 0 && !c.view.partner, text: "단추의 작은 그림이 필요한 재료예요. 모자란 것은 여기서 다른 사람이나 은행과 바꿔 보세요." },
   { id: "end", at: ".end", when: (c) => idle(c), text: "더 할 일이 없으면 차례를 끝내세요. 재료는 다음 차례까지 남아요." },
 
   /* 구경하는 동안 */

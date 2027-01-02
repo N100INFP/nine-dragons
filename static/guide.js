@@ -6,29 +6,50 @@ import { sfx, buzz } from "./fx.js";
 const $ = (id) => document.getElementById(id);
 const START = 1250;  // 공통 시작 화면이 걷히는 시간(ms)
 
-export function setupGuide({ store }) {
+export function setupGuide({ store, toast }) {
   let game = null;   // 지금 붙어 있는 게임 {id, guide, root, view, room, ready, turn, last}
   let core = null;   // 시작할 때의 짧은 규칙 카드
   let tip = null;    // 지금 보이는 설명 {tip, at: 나온 시각, box}
 
-  /* 기기에 적어 두는 것: 설명을 들을지, 이미 본 설명 */
-  const on = (id) => store.get(`guide:${id}`) !== "off";
+  /* 방장이 켜고 끄면 방의 모두에게 적용된다. 그만 듣는 것과 이미 본 설명은 각자 기기에 적어 둔다. */
+  let roomOn = 1;    // 0이면 꺼짐. 방장이 껐다 켤 때마다 커진다
+  const stopped = (id) => store.get(`guide:${id}`) === "off";
+  const on = (id) => !!roomOn && !stopped(id);
   const seen = (id) => { try { return new Set(JSON.parse(store.get(`seen:${id}`) ?? "[]")); } catch { return new Set(); } };
   const see = (id, what) => store.set(`seen:${id}`, JSON.stringify([...seen(id).add(what)]));
   function turnOn(id, yes) {
     store.set(`guide:${id}`, yes ? "on" : "off");
     if (yes) store.set(`seen:${id}`, "[]");  // 다시 켜면 처음부터 다시 듣는다
   }
+  function setRoom({ code, game_id, guide }) {
+    roomOn = guide;
+    const mark = `${code}/${guide}`;
+    if (guide > 1 && store.get(`heard:${game_id}`) !== mark) {  // 방장이 껐다 켰으니 모두 처음부터
+      store.set(`heard:${game_id}`, mark);
+      turnOn(game_id, true);
+    }
+  }
+  function stop() {
+    if (!game) return;
+    turnOn(game.id, false);
+    dropTip();
+    toast("설명을 그만할게요. '방법'에서 다시 들을 수 있어요.");
+  }
 
-  /* 대기실 */
-  function lobbyRow(info) {
+  /* 대기방 */
+  function lobbyRow(info, isHost, set) {
     if (!info.guide) return null;
-    const check = el("input");
-    check.type = "checkbox";
-    check.checked = on(info.id);
-    check.onchange = () => turnOn(info.id, check.checked);
-    return el("div", "learn",
-      el("label", "option", el("span", "", "첫 턴 설명 듣기", el("small", "", "처음 나오는 상황마다 한 번씩 알려 드려요")), check),
+    const words = el("span", "", "첫 턴 설명 듣기", el("small", "", "모두에게 처음 나오는 상황마다 알려 줘요. 게임 중에 각자 그만 들을 수 있어요."));
+    let row;
+    if (isHost) {
+      const check = el("input");
+      check.type = "checkbox";
+      check.checked = !!roomOn;
+      check.onchange = () => set(check.checked);
+      row = el("label", "option", words, check);
+    } else row = el("div", "option", words, el("b", "value", roomOn ? "켜짐" : "꺼짐"));
+    const again = !!roomOn && stopped(info.id) && button("나도 다시 듣기", "plain", () => { turnOn(info.id, true); again.remove(); });
+    return el("div", "learn", row, again,
       button("튜토리얼 보기", "plain", () => openTutorial(info)));
   }
 
@@ -196,12 +217,14 @@ export function setupGuide({ store }) {
     const { id, guide } = game;
     const list = el("ol");
     for (const text of guide.core) { const li = el("li"); li.innerHTML = text; list.append(li); }
-    core = el("section", "core", el("h2", "", "이것만 알면 돼요"), list, button("시작할게요", "primary", () => {
+    core = el("section", "core", el("h2", "", "이것만 알면 돼요"), list, button("시작할게요", "primary", closeCore),
+      button("설명 없이 할게요", "plain", () => { closeCore(); stop(); }));
+    function closeCore() {
       see(id, "core");
       core.remove();
       core = null;
       if (game.turn === game.room.seat && game.turn !== null) showTurn(game.turn);
-    }));
+    }
     core.setAttribute("role", "dialog");
     core.setAttribute("aria-label", "짧은 규칙 설명");
     document.body.append(core);
@@ -226,7 +249,7 @@ export function setupGuide({ store }) {
     if (!found) return;
     const words = el("p");
     words.innerHTML = typeof found.text === "function" ? found.text(c) : found.text;
-    const box = el("aside", "tip", words, button("알겠어요", "small", () => { see(id, found.id); dropTip(); }));
+    const box = el("aside", "tip", words, el("div", "", button("알겠어요", "small", () => { see(id, found.id); dropTip(); }), button("그만 듣기", "quit", stop)));
     box.setAttribute("role", "status");
     const mark = el("i", "ringed steady");
     tip = { tip: found, since: now, box, mark };
@@ -263,11 +286,15 @@ export function setupGuide({ store }) {
     const b = $("toTutorial");
     b.hidden = !info.guide;
     b.onclick = () => { $("rules").close(); openTutorial(info); };
+    const t = $("toggleGuide");
+    t.hidden = !info.guide || !roomOn || !game;
+    t.textContent = stopped(info.id) ? "설명 다시 듣기" : "설명 그만 듣기";
+    t.onclick = () => { $("rules").close(); if (stopped(info.id)) turnOn(info.id, true); else stop(); };
   }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTutorial?.(); });
 
   return {
-    lobbyRow, attach, detach, update, finish, rulesButton,
+    setRoom, lobbyRow, attach, detach, update, finish, rulesButton,
     close: () => closeTutorial?.(),
     /** 이 게임의 설명을 처음 듣는 중인지. 제한 시간을 늘려 줄 때 쓴다. */
     learning: (id) => on(id) && !seen(id).has("core"),

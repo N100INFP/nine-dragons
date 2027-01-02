@@ -1,0 +1,65 @@
+/* 대기방과 마무리 창 */
+#lobby > div { display: grid; gap: 14px; }
+.seats li { position: relative; min-height: 62px; font-weight: 400; gap: 11px; padding: 6px 12px; }
+.seats li .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.seats li .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seats li .who small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seats li .who .host { color: var(--gold); font-weight: 700; }
+.seats li .who .set { color: #8fd6a4; font-weight: 700; }
+.seats li .face0 { flex: none; position: relative; overflow: visible; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #17211f; background: var(--hue); }
+.seats li.ready .face0 { box-shadow: 0 0 0 3px var(--deep), 0 0 0 6px #6cc287; }
+.seats li.ready .face0::after { content: "✓"; position: absolute; right: -7px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: #6cc287; color: #0d2416; }
+.seats li.off .face0 { opacity: .4; }
+.seats li.vacant { min-height: 42px; }
+/* 그 사람의 자리에 뜨는 말풍선. 줄 높이를 바꾸지 않아 단추가 밀리지 않는다 */
+.say { position: absolute; z-index: 2; right: 8px; top: 50%; translate: 0 -50%; pointer-events: none; max-width: calc(100% - 158px); min-width: 48px; padding: 7px 13px; border-radius: 16px; background: var(--text); color: #191a1d; font-size: 15px; line-height: 1.3; font-weight: 400; box-shadow: 0 3px 14px #0009; }
+.say::before { content: ""; position: absolute; left: -6px; top: 50%; width: 13px; height: 13px; margin-top: -7px; rotate: 45deg; background: inherit; }
+.say p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.say.new { animation: say .3s cubic-bezier(.2,1.5,.4,1); }
+.say .face { display: inline-block; font-size: 36px; line-height: 1.15; }
+.say.emote { padding: 2px 12px; }
+@keyframes say { from { transform: scale(.6); opacity: 0; } }
+
+#lobbyTalk { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
+#lobbyTalk #talkLog { height: 100px; }
+#lobbyTalk .talk-emotes { order: 1; }
+#lobbyTalk .talk-quick { order: 2; }
+#lobbyTalk #talkLog:empty { display: grid; place-items: center; }
+#lobbyTalk #talkLog:empty::before { content: "아직 나눈 말이 없어요. 먼저 인사해 보세요."; color: var(--soft); font-size: 14px; }
+#lobbyTalk .talk-emotes, #lobbyTalk .talk-quick { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; }
+#lobbyTalk .talk-emotes button { flex: 0 0 46px; min-height: 44px; font-size: 25px; }
+#lobbyTalk .talk-quick button { flex: none; padding: 0 13px; }
+#room.inlobby #talkOpen { display: none; }
+
+/* 방장이 아닌 사람에게 보이는 설정값 */
+.option .value { text-align: right; color: var(--text); display: grid; gap: 1px; }
+.option .value small { color: var(--soft); font-size: 12.5px; }
+.ask { color: var(--soft); font-size: 14px; }
+
+#lobbyBar { position: sticky; bottom: 0; z-index: 3; margin: 0 -14px; padding: 10px 14px max(12px, env(safe-area-inset-bottom)); gap: 8px !important; background: var(--felt); border-top: 1px solid var(--line); text-align: center; }
+#lobbyBar p { font-size: 15px; }
+#lobbyBar .primary, #lobbyBar .plain { width: 100%; min-height: 52px; font-size: 18px; }
+#lobbyBar .plain { background: var(--felt); }
+
+.finish { position: fixed; inset: 0; z-index: 7; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: max(26px, env(safe-area-inset-top)) max(20px, calc(50vw - 220px)) max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 18%, #2b6456, #0e2b27 62%); animation: fade .35s; }
+.finish > * { width: 100%; }
+.finish > :first-child { margin-top: auto; }
+.finish > :last-child { margin-bottom: auto; }
+.finish .over { text-align: center; color: var(--soft); }
+.finish .first { display: grid; justify-items: center; gap: 4px; text-align: center; animation: stamp .5s .15s cubic-bezier(.2,1.5,.4,1) backwards; }
+.finish .first svg { filter: drop-shadow(0 0 18px #f0b84a88); }
+.finish .first small { color: var(--gold); font-weight: 700; font-size: 19px; }
+.finish .first h2 { font-size: 34px; line-height: 1.2; overflow-wrap: anywhere; }
+.finish ol { list-style: none; padding: 0; display: grid; gap: 6px; }
+.finish li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-radius: 12px; background: var(--deep); }
+.finish li b { min-width: 34px; color: var(--soft); }
+.finish li.top b, .finish li.top em { color: var(--gold); }
+.finish li.me { outline: 2px solid var(--line); }
+.finish li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finish li em { font-style: normal; font-weight: 700; }
+.finish .cheers { display: flex; justify-content: center; gap: 8px; }
+.finish .cheers button { flex: 0 1 56px; background: var(--deep); font-size: 26px; padding: 0; min-height: 50px; }
+.finish .actions > * { flex: 1 1 auto; }
+.finish .actions > p { flex-basis: 100%; text-align: center; color: var(--soft); }
+body:has(> .finish) #talkOpen.floating { visibility: hidden; }
+.learn .option input { width: 24px; height: 24px; flex: none; }

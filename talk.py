@@ -31,6 +31,10 @@ def say(room, token, data):
     return message
 
 
-def shown(message, token):
-    """token인 사람에게 보낼 모양. 남의 토큰은 내보내지 않는다."""
-    return {**{k: v for k, v in message.items() if k != "token"}, "mine": message["token"] == token}
+def shown(room, message, token):
+    """token인 사람에게 보낼 모양. 남의 토큰은 내보내지 않는다. pid로 대기방의 어느 자리인지 안다."""
+    return {
+        **{k: v for k, v in message.items() if k != "token"},
+        "mine": message["token"] == token,
+        "pid": room.pid(message["token"]) if message["token"] in room.members else None,
+    }

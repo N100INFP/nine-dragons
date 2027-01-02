@@ -17,7 +17,7 @@ const wide = (...kids) => { const box = el("div", "", ...kids); box.style.cssTex
 
 // 쥐 카드를 끌어서 건네고, 뭐라고 말할지 고른다
 function tryOffer(stage, done) {
-  const list = person("엄마", { 1: 2, 4: 3 }), row = list.firstChild, mid = el("div", "scene"), hand = el("div", "kinds hand live");
+  const list = person("민지", { 1: 2, 4: 3 }), row = list.firstChild, mid = el("div", "scene"), hand = el("div", "kinds hand live");
   row.classList.add("target", "call");
   const card = button("", "kind k4", () => give());
   card.append(bug(4), el("span", "", NAMES[4]));
@@ -35,15 +35,15 @@ function tryOffer(stage, done) {
     hand.replaceChildren(...[4, 1].map((k) => {
       const b = button("", `kind k${k}`, () => {
         hand.querySelectorAll("button").forEach((x) => (x.disabled = true));
-        mid.replaceChildren(back(), bubble("나 → 엄마", k));
+        mid.replaceChildren(back(), bubble("나 → 민지", k));
         sfx("slam");
-        done(k === 4 ? "진짜로 말했어요! 엄마가 거짓말이라고 의심하면 쥐 4장이 모여서 져요. 진짜도 좋은 함정이에요."
-          : "거짓말을 했어요! 엄마가 믿으면 쥐를 떠안아 4장이 모이고, 그러면 져요.");
+        done(k === 4 ? "진짜로 말했어요! 민지가 거짓말이라고 의심하면 쥐 4장이 모여서 져요. 진짜도 좋은 함정이에요."
+          : "거짓말을 했어요! 민지가 믿으면 쥐를 떠안아 4장이 모이고, 그러면 져요.");
       });
       b.append(bug(k), el("span", "", `“${said(k)}”`));
       return b;
     }));
-    mid.replaceChildren(back(), el("div", "bubble", el("small", "", "나 → 엄마"), el("div", "line empty", "이건…")));
+    mid.replaceChildren(back(), el("div", "bubble", el("small", "", "나 → 민지"), el("div", "line empty", "이건…")));
   };
   const stop = grab(card, {
     scope: stage, zoneAt: (x, y) => document.elementFromPoint(x, y)?.closest?.(".target") ?? null,
@@ -68,23 +68,23 @@ function tryGuess(stage, done) {
     if (!stage.isConnected) return;
     if (truth) shake(stage, 0.5); else burst(holder);
     done(truth ? "거미였어요. 속았네요! 틀렸으니 거미 카드가 내 앞에 놓여요."
-      : "거미였어요. 거짓말을 잡아냈어요! 거미 카드는 거짓말한 아빠가 도로 가져가요.");
+      : "거미였어요. 거짓말을 잡아냈어요! 거미 카드는 거짓말한 준호가 도로 가져가요.");
   };
   row.append(button("진짜예요", "primary", answer(true)), button("거짓말이에요", "primary lie", answer(false)));
-  stage.append(el("div", "scene", holder, bubble("아빠 → 나", 4)), wide(row));
+  stage.append(el("div", "scene", holder, bubble("준호 → 나", 4)), wide(row));
 }
 
 export const tutorial = [
   {
     title: "이기는 게 아니라, 지지 않는 게임", text: "벌레와 동물 8종류가 8장씩 있어요. <b>같은 종류 4장</b>이 내 앞에 모이면 나 혼자 져요. 나머지는 모두 이겨요.",
-    show: (stage) => stage.append(wide(person("나", { 1: 1, 4: 2 }), person("엄마", { 0: 1, 4: 1, 6: 2 }), person("아빠", { 2: 1, 4: 4 }))),
+    show: (stage) => stage.append(wide(person("나", { 1: 1, 4: 2 }), person("민지", { 0: 1, 4: 1, 6: 2 }), person("준호", { 2: 1, 4: 4 }))),
   },
   {
-    title: "뒤집어서 건네요", text: "엄마 앞에 쥐가 벌써 3장이네요. <b>쥐 카드를 끌어서 엄마에게 밀어 주고</b>, 뭐라고 말할지 골라 보세요.",
+    title: "뒤집어서 건네요", text: "민지 앞에 쥐가 벌써 3장이네요. <b>쥐 카드를 끌어서 민지에게 밀어 주고</b>, 뭐라고 말할지 골라 보세요.",
     task: true, show: tryOffer,
   },
   {
-    title: "진짜일까, 거짓말일까", text: "이번에는 아빠가 나에게 카드를 내밀었어요. 표정을 떠올리며 <b>맞혀 보세요.</b>",
+    title: "진짜일까, 거짓말일까", text: "이번에는 준호가 나에게 카드를 내밀었어요. 표정을 떠올리며 <b>맞혀 보세요.</b>",
     task: true, show: tryGuess,
   },
   {
@@ -95,16 +95,16 @@ export const tutorial = [
         if (once) return;
         once = true;
         done("전갈이네요! 누르는 동안만 보여서 옆 사람에게 들키지 않아요. 카드를 이미 본 사람에게는 넘길 수 없고, 마지막 남은 사람은 꼭 맞혀야 해요.");
-      }), bubble("아빠 → 나", 4)));
+      }), bubble("준호 → 나", 4)));
     },
   },
   {
     title: "빨간 테두리는 위험해요", text: "한 장만 더 모이면 지는 벌레예요. 상대의 빨간 벌레를 노리고, 내 빨간 벌레는 조심하세요. 내 차례에 낼 카드가 한 장도 없어도 져요.",
-    show: (stage) => stage.append(wide(person("나", { 0: 1, 6: 3 }), person("엄마", { 1: 2, 4: 3, 7: 1 }))),
+    show: (stage) => stage.append(wide(person("나", { 0: 1, 6: 3 }), person("민지", { 1: 2, 4: 3, 7: 1 }))),
   },
   {
     title: "둘이 할 때는", text: "모르는 10장을 빼고 시작해요. 넘길 사람이 없으니 꼭 맞혀야 하고, <b>5장</b>이 모이면 져요.",
-    show: (stage) => stage.append(wide(person("나", { 2: 2, 5: 4 }, 5), person("엄마", { 0: 3, 3: 1 }, 5))),
+    show: (stage) => stage.append(wide(person("나", { 2: 2, 5: 4 }, 5), person("민지", { 0: 3, 3: 1 }, 5))),
   },
 ];
 

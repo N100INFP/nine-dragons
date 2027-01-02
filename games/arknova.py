@@ -2122,6 +2122,11 @@ class Game(BaseGame):
             cost, no, size = fee, self.sponsor_ok(s, c) or "", self.sponsor_level(s, c)
         return {"cost": cost, "no": no or ("" if cost <= p["money"] else f"돈이 {cost} 필요해요."), "size": size}
 
+    def ranking(self):
+        if not self.over:
+            return None
+        return [((s in self.winners, r["score"]), f"{r['score']}점") for s, r in enumerate(self.result)]
+
     def view(self, seat):
         players = []
         for s, p in enumerate(self.p):

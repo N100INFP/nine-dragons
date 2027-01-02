@@ -2,7 +2,7 @@
 import { el, button } from "/static/ui.js";
 import { calm } from "/static/fx.js";
 
-// 엄마가, 현욱이. 한글로 끝나지 않는 이름은 "가"로 둔다.
+// 민지가, 현욱이. 한글로 끝나지 않는 이름은 "가"로 둔다.
 export function withSubject(name) {
   const code = name.charCodeAt(name.length - 1) - 0xac00;
   return name + (code >= 0 && code < 11172 && code % 28 ? "이" : "가");

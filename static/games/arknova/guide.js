@@ -132,7 +132,7 @@ export const tutorial = [
     show: (stage) => stage.append(game(acts(["animals", "build", "cards", "sponsors", "assoc"]), el("div", "z-tasks", ...[[2, "이름 알리기", "평판 2"], [3, "협력 동물원", "그 대륙 동물이 돈 3 싸져요"], [4, "대학", "연구 표시나 평판"], [5, "보전 사업", "표시를 모아 보전 얻기"]].map(([n, a, b]) => el("div", "z-task", el("b", "z-pow", n), el("div", "", el("strong", "", a), el("small", "", b))))))),
   },
   {
-    title: "휴식과 확장", text: "카드와 후원 행동이 <b>휴식</b>을 당겨요. 휴식이 오면 손패를 3장으로 줄이고, 돈을 받고, 직원이 돌아와요. 확장은 대기실에서 켜요.",
+    title: "휴식과 확장", text: "카드와 후원 행동이 <b>휴식</b>을 당겨요. 휴식이 오면 손패를 3장으로 줄이고, 돈을 받고, 직원이 돌아와요. 확장은 대기방에서 켜요.",
     show: (stage) => { const bar = el("div", "z-break", el("span", "", "☕ 휴식까지 2"), el("i", ""), el("span", "", "목표 114점")); bar.children[1].style.setProperty("--f", 0.8);
       stage.append(game(bar, el("div", "z-tasks", ...[["🌊", "바다 세계", "수족관과 바다 동물, 표식과 물결"], ["✨", "특기 행동", "저마다 다른 행동 카드 두 장"], ["🗺️", "재주 있는 지도", "두 장 가운데 하나를 골라요"]].map(([p, a, b]) => el("div", "z-task", el("span", "z-pic", p), el("div", "", el("strong", "", a), el("small", "", b))))))); },
   },
@@ -244,7 +244,7 @@ export const tips = [
   told("up", "up", "행동 카드가 강화돼 ★이 붙었어요. 누르면 새로 할 수 있는 일이 보여요.", ".z-act.up", own),
   told("foe-play", "play", "이웃이 새 카드를 냈어요. 맨 위 이름을 누르면 그 사람의 동물원을 볼 수 있어요.", ".z-people", (e, c) => !own(e, c)),
   told("sponsor", "play", "후원 카드는 계속 내 앞에 남아요. 내 동물원 아래쪽에서 효과를 다시 볼 수 있어요.", ".z-mini", (e, c) => own(e, c) && e.card[0] === "s"),
-  told("animal", "play", "새 가족이 왔어요! 카드의 표시는 보전 사업 조건에 쓰여요. 매력이 높을수록 휴식 때 돈을 많이 받아요.", "[data-res=appeal]", (e, c) => own(e, c) && e.card[0] === "a"),
+  told("animal", "play", "새 친구가 왔어요! 카드의 표시는 보전 사업 조건에 쓰여요. 매력이 높을수록 휴식 때 돈을 많이 받아요.", "[data-res=appeal]", (e, c) => own(e, c) && e.card[0] === "a"),
   told("built", "build", "건물을 지었어요. 지도를 다 덮으면 매력 7을 얻어요. 강화 표시가 있는 보라 칸은 건설을 강화해야 지을 수 있어요.", ".z-zoo .z-map", own),
   { id: "kiosk", at: ".z-zoo .shop", when: (c) => playing(c) && me(c).build.some((b) => b.k === "kiosk"), text: "매점은 휴식마다 맞닿은 건물 하나에 돈 1을 벌어요. 빈 우리는 세지 않아요. 매점끼리는 3칸 이상 떨어져야 해요." },
   { id: "hall", at: ".z-zoo .hall", when: (c) => playing(c) && me(c).build.some((b) => KINDS[b.k].hold), text: "특별관에는 맞는 동물이 여러 마리 함께 살아요. 아래 숫자가 남은 자리예요." },

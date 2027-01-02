@@ -415,6 +415,10 @@ class Game(BaseGame):
             out[at] = options
         return out
 
+    def ranking(self):
+        totals = [sum(self.score(s).values()) for s in range(self.players)]
+        return [((s in self.winners, n), f"{n}점") for s, n in enumerate(totals)]
+
     def view(self, seat):
         mine = seat is not None and not self.over
         my_turn = mine and seat == self.turn

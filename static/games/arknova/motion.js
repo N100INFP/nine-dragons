@@ -58,11 +58,11 @@ export function play({ root, v, before, rects, seat, look, nameOf, colors, lande
         });
         const t = [...g.querySelectorAll("text")].at(-1);
         if (t) { t.style.transformBox = "fill-box"; t.style.transformOrigin = "50% 100%"; run(t, [{ transform: "scale(0)" }, { transform: "scale(0)", offset: 0.45 }, { transform: "scale(1.35)", offset: 0.65 }, { transform: "scale(.9)", offset: 0.8 }, { transform: "scale(1)" }], { duration: 1000 }); }
-      } else { sfx("card"); sfx("good"); banner(root, c.pic, c.name, c.t === "animal" ? "새 가족이 왔어요!" : "후원을 받아요!", colors[played.s], 1300); }
+      } else { sfx("card"); sfx("good"); banner(root, c.pic, c.name, c.t === "animal" ? "새 친구가 왔어요!" : "후원을 받아요!", colors[played.s], 1300); }
       hold = 1050;
     } else {
       sfx(c.t === "animal" ? "good" : "card");
-      banner(root, c.pic, `${nameOf(played.s)}: ${c.name}`, `${c.t === "animal" ? "새 가족이 왔어요" : "후원을 받아요"}${got(played.s)}`, colors[played.s], 1700);
+      banner(root, c.pic, `${nameOf(played.s)}: ${c.name}`, `${c.t === "animal" ? "새 친구가 왔어요" : "후원을 받아요"}${got(played.s)}`, colors[played.s], 1700);
       hold = 1750;
     }
   }

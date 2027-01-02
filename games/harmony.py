@@ -297,6 +297,10 @@ class Game(BaseGame):
                 "settle": 1.9}.get(last["type"], 1.6) + (0.8 if last.get("shrine") or last.get("done") else 0)
 
     # ── 화면 ─────────────────────────────────────────
+    def ranking(self):
+        totals = [self.score(s)["total"] for s in range(self.players)]
+        return [((s in self.winners, n), f"{n}점") for s, n in enumerate(totals)]
+
     def view(self, seat):
         """seat가 봐도 되는 정보. 주머니와 더미는 남은 수만 알려 준다."""
         def player(s):

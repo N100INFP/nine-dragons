@@ -80,7 +80,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
   }
 
   function loginForm() {
-    const [idLabel, id] = field("아이디", { maxLength: 10, autocomplete: "username", placeholder: "예: 엄마" });
+    const [idLabel, id] = field("아이디", { maxLength: 10, autocomplete: "username", placeholder: "예: 민지" });
     const [passLabel, pass] = field("비밀번호 (4자 이상)", { type: "password", maxLength: 64, autocomplete: "current-password" });
     const go = (path) => async () => {
       const reply = await call(path, { name: id.value, password: pass.value });

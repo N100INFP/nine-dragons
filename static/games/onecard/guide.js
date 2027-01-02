@@ -78,11 +78,11 @@ function drawing(stage, done) {
 
 // 단추가 갑자기 뜨면 얼마나 빨리 누르는지 재어 본다
 function calling(stage, done) {
-  const spot = el("div", "calls"), area = el("div", "table", el("div", "foes", el("li", "one", el("div", "who", el("b", "", "엄마")), el("div", "cards", el("span", "fan", el("i")), el("em", "", "1장")))), spot);
+  const spot = el("div", "calls"), area = el("div", "table", el("div", "foes", el("li", "one", el("div", "who", el("b", "", "민지")), el("div", "cards", el("span", "fan", el("i")), el("em", "", "1장")))), spot);
   stage.append(area);
   const timer = setTimeout(() => {
     const born = performance.now(), b = button(null, "call", null);
-    b.append(el("b", "", "원카드!"), el("small", "", "엄마 한 장! 먼저 외쳐요"));
+    b.append(el("b", "", "원카드!"), el("small", "", "민지 한 장! 먼저 외쳐요"));
     const shout = () => {
       if (b.disabled) return;
       b.disabled = true;
@@ -126,7 +126,7 @@ export const tutorial = [
     title: "재주 있는 카드", text: "이 카드들로 흐름을 바꿔요. 둘이 할 때는 J와 Q도 한 번 더 내는 카드가 돼요.",
     show: (stage) => stage.append(el("div", "gallery", named("H7", "7", "무늬 바꾸기"), named("SJ", "J", "건너뛰기"), named("DQ", "Q", "거꾸로"), named("CK", "K", "한 번 더"))),
   },
-  { title: "원카드!", text: "누가 한 장 남으면 모두에게 단추가 떠요. 곧 엄마 손에 한 장이 남아요. <b>단추가 뜨면 바로 누르세요!</b>", task: true, show: calling },
+  { title: "원카드!", text: "누가 한 장 남으면 모두에게 단추가 떠요. 곧 민지 손에 한 장이 남아요. <b>단추가 뜨면 바로 누르세요!</b>", task: true, show: calling },
 ];
 
 /* 처음 나오는 상황 설명 */

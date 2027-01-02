@@ -268,6 +268,9 @@ class Game(BaseGame):
             return [s for s, c in enumerate(self.chips) if c and s not in self.ready]
         return [self.turn]
 
+    def ranking(self):
+        return [(n, f"{n}칩") for n in self.chips]
+
     def view(self, seat):
         hand = None
         if seat is not None:

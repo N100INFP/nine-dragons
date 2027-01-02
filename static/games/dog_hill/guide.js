@@ -61,7 +61,7 @@ function tryAdopt(stage, done) {
     await fly(mine, begin, mine, { ms: 380, hide: mine, scope: stage });
     sfx("place");
     burst(mine, { colors: ["#ff7d87", "#ffd98a"] });
-    done("새 식구가 왔어요! 왼쪽 위 숫자는 이 개의 점수, 발자국은 산책 묘기가 있다는 표시예요.");
+    done("새 친구가 왔어요! 왼쪽 위 숫자는 이 개의 점수, 발자국은 산책 묘기가 있다는 표시예요.");
   };
   pup.style.touchAction = "none";
   pup.onpointerdown = (e) => { if (!used) { from = [e.clientX, e.clientY]; pup.setPointerCapture(e.pointerId); sfx("pick"); } };

@@ -221,6 +221,10 @@ class Game(BaseGame):
         pay = 1.0 + 0.09 * min(len(e["cells"]), 12) + (0.5 if len(e["cells"]) >= 7 else 0) if e["to"] is not None else 0
         return 0.4 + 0.8 + 0.006 * e["power"] + 0.5 + 0.3 * e["steps"] + 0.35 * turns + pay + 0.9
 
+    def ranking(self):
+        totals = self.totals()
+        return [((not self.out[s], totals[s], self.coins[s]), "파산" if self.out[s] else f"{totals[s]}점") for s in range(self.players)]
+
     def view(self, seat):
         """감출 것은 둘이 할 때의 양탄자 순서뿐이다. 다음 한 장의 색만 보인다."""
         choices = []

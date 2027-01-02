@@ -290,6 +290,9 @@ class Game(BaseGame):
             shown += 1.4  # "마지막 라운드!"
         return min(shown, 4.3) + 1
 
+    def ranking(self):
+        return [((self.points(s), -len(self.shops[s]["menus"])), f"{self.points(s)}점") for s in range(self.players)]
+
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
 

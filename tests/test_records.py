@@ -4,7 +4,7 @@ import pytest
 
 import app as server
 import records
-from test_rooms import ask, join, last, toy, until  # noqa: F401
+from test_rooms import ask, begin, join, last, toy, until  # noqa: F401
 
 DB = os.environ.get("TEST_DATABASE_URL")
 
@@ -70,7 +70,7 @@ def test_finished_game_is_recorded(db):
     code = last(a)["code"]
     call("join", "c", name="c", password="1234")
     b, c = join("b", code), join("c", code)
-    ask(a, "start"), ask(b, "act", {"type": "end"})  # a와 c가 이긴다
+    begin([a, b, c]), ask(b, "act", {"type": "end"})  # a와 c가 이긴다
     until(lambda: call("me", "b")["me"]["games"] == 1)
     me = call("me")["me"]
     assert (me["games"], me["wins"], me["points"], me["people"]) == (1, 1, 7, {"games": 1, "wins": 1})
@@ -131,7 +131,7 @@ def test_nickname_changes_any_time(db):
     a = join("a")
     code = last(a)["code"]
     b, c = join("b", code), join("c", code)
-    ask(a, "start"), b.get_received()
+    begin([a, b, c]), b.get_received()
     assert call("nick", name=" ")["error"] and call("nick", "z", name="손님")["error"]
     me = call("nick", name=" 여왕 ")["me"]
     assert (me["name"], me["nick"]) == ("엄마", "여왕")
@@ -147,8 +147,7 @@ def test_guest_seat_from_before_goes_to_the_account(db, monkeypatch):
         m.setattr(records, "URL", None)
         a = join("a")
         code = last(a)["code"]
-        join("b", code), join("c", code)
-        ask(a, "start"), a.emit("talk", {"text": "안녕"}), a.disconnect()
+        begin([a, join("b", code), join("c", code)]), a.emit("talk", {"text": "안녕"}), a.disconnect()
     assert events(join("a", code)) == ["login"]
     call("join", name="엄마", password="1234")
     a = join("a", code)

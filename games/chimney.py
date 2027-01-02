@@ -520,6 +520,9 @@ class Game(BaseGame):
                               lambda i: self.cost_deliver(seat, self.seats[seat]["orders"][i]))],
         }
 
+    def ranking(self):
+        return [((s["score"], s["money"]), f"{s['score']}점") for s in self.seats]
+
     def view(self, seat):
         me = None if seat is None else self.seats[seat]
         return {

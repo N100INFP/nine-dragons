@@ -112,7 +112,7 @@ export const tutorial = [
   {
     title: "이기는 길은 셋", text: "이름 옆의 막대가 세 갈래 승리까지 얼마나 왔는지 보여 줘요. <b>빨갛게 뛰면 한 걸음 남은 거예요!</b> 3장까지 승부가 안 나면 땅이 많은 쪽이 이겨요.",
     show: (stage) => stage.append(el("div", "e-row s0", ...[["길", 8, 14], ["종족", 5, 6], ["땅", 3, 7]].map(([label, n, all]) => { const g = el("span", `e-goal${n === 5 ? " near" : ""}`, el("small", "", label), ` ${n}`, el("small", "", `/${all}`)); g.style.setProperty("--got", `${(n / all) * 100}%`); return g; })),
-      el("div", "e-item", icon("ally"), el("span", "", el("b", "", "확장: 동료와 기운"), el("small", "", "대기실에서 켜면, 비밀 동료를 기운으로 불러 특별한 힘을 써요.")))),
+      el("div", "e-item", icon("ally"), el("span", "", el("b", "", "확장: 동료와 기운"), el("small", "", "대기방에서 켜면, 비밀 동료를 기운으로 불러 특별한 힘을 써요.")))),
   },
 ];
 

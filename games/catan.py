@@ -1790,6 +1790,9 @@ class Game(BaseGame):
         return self.pace
 
     # ── 화면 ──────────────────────────────────────────────
+    def ranking(self):
+        return [((s in self.winners, self.score(s, True)), f"{self.score(s, True)}점") for s in range(self.players)]
+
     def view(self, seat):
         """seat가 None이면 관전자. 남의 손패는 장수만 보인다."""
         b = self.board

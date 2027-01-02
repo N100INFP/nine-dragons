@@ -450,6 +450,10 @@ class Game(BaseGame):
         self.events = [*self.events, {"no": self.serial, "type": type, "ms": ms, "hand": self.hand_no, "now": now, **more}][-KEEP:]
         self.fresh += ms
 
+    def ranking(self):
+        order = self.places()
+        return [(-order.index(s), f"{n:,}칩") for s, n in enumerate(self.stacks)]
+
     def view(self, seat):
         mine = self.cards[seat] if seat is not None else []
         playing = self.phase == "bet" and seat is not None and seat == self.turn

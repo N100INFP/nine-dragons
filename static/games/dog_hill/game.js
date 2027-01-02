@@ -21,7 +21,7 @@ export const rules = `<ul>
   <li><b>도그쇼</b>: 계절이 끝날 때 깨어 있는 개로만 겨뤄요. 끝나면 모두 깨어나요.</li>
   <li>점수는 개, 하트, 끝날 때 묘기, 비밀 소원 2장, 남은 간식 3개마다 1점이에요. 같으면 간식이 많은 사람이 이겨요.</li>
   <li>휘파람 세기는 개들이 뛰는 모습만 바꿔요. 점수에는 영향이 없어요.</li>
-  <li>확장은 대기실에서 켜요. <b>세계 친구들</b>의 덩달아 묘기는 깨어 있을 때 남의 행동에 반응하고, 내 차례 사이에 한 번 움직여요. <b>놀이터</b>의 놀이기구는 산책이 지나갈 때마다 움직이고 줄 길이를 쓰지 않아요(3개까지). <b>날씨</b>는 계절마다 바뀌어요.</li>
+  <li>확장은 대기방에서 켜요. <b>세계 친구들</b>의 덩달아 묘기는 깨어 있을 때 남의 행동에 반응하고, 내 차례 사이에 한 번 움직여요. <b>놀이터</b>의 놀이기구는 산책이 지나갈 때마다 움직이고 줄 길이를 쓰지 않아요(3개까지). <b>날씨</b>는 계절마다 바뀌어요.</li>
 </ul>`;
 
 const amount = (html, n, label) => {
@@ -400,9 +400,9 @@ export function mount(root, api) {
       el("p", "", `이번 도그쇼는 ${view.shows[view.season].name}`), view.weather && el("p", "sun", art(weather(view.weather.id)), view.weather.name)));
     sfx("good");
   }
-  // 새 식구를 맞는 기쁨은 데려온 사람에게만 크게 보여 준다.
+  // 새 친구를 맞는 기쁨은 데려온 사람에게만 크게 보여 준다.
   function welcome(c, node) {
-    const box = el("div", `welcome ${c.group}`, el("small", "", "새 식구가 왔어요!"), portrait(c), el("b", "", c.name), el("p", "", c.fact));
+    const box = el("div", `welcome ${c.group}`, el("small", "", "새 친구가 왔어요!"), portrait(c), el("b", "", c.name), el("p", "", c.fact));
     air.append(box);
     sfx("good");
     buzz([15, 50, 15]);

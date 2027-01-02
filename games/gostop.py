@@ -455,6 +455,9 @@ class Game(BaseGame):
             return [s for s in range(self.players) if s not in self.ready]
         return [self.turn]
 
+    def ranking(self):
+        return [(n, f"{n}칩") for n in self.chips]
+
     def view(self, seat):
         scores = [best(t) for t in self.took]
         mine = seat is not None and seat == self.turn

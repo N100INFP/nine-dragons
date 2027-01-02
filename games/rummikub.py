@@ -202,6 +202,9 @@ class Game(BaseGame):
         # game.js의 playTime보다 1.1초 길게
         return 1.95 + 0.14 * min(len(self.last["tiles"]), 10) + (0.45 if self.last["mixed"] else 0)
 
+    def ranking(self):
+        return [(n, f"{n:+}점" if n else "0점") for n in self.scores or []] or None
+
     def view(self, seat):
         last = self.last and dict(self.last)
         if last and "drawn" in last:

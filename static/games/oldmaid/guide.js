@@ -64,7 +64,7 @@ function pulling(stage, done) {
     draggable(b, { can: () => !used, move: (_, dy) => b.classList.toggle("out", dy > 50), drop: ({ dy, from }) => { if (dy <= 50) return false; pull(b, i, from); return true; } });
     return b;
   }));
-  stage.append(el("small", "soft", "엄마의 손"), theirs, mine, el("small", "soft", "내 손"));
+  stage.append(el("small", "soft", "민지의 손"), theirs, mine, el("small", "soft", "내 손"));
 }
 
 // 내 조커를 들어 올려 꾄다
@@ -77,19 +77,19 @@ function tempting(stage, done) {
       b.classList.add("raised");
       sfx("pick");
       setTimeout(() => { if (stage.isConnected) { b.classList.add("aimed"); b.append(el("span", "finger", "👆")); } }, 700);
-      done(c === JOKER ? "조커를 슬쩍 올렸더니 아빠가 그 카드를 짚었어요! 늘 조커만 올리면 들키니 가끔은 다른 카드도 올리세요."
+      done(c === JOKER ? "조커를 슬쩍 올렸더니 준호가 그 카드를 짚었어요! 늘 조커만 올리면 들키니 가끔은 다른 카드도 올리세요."
         : `${label(c)}를 올렸네요. 이렇게 섞어 쓰면 조커를 올렸을 때 아무도 눈치채지 못해요.`);
     });
     b.append(face(c));
     b.setAttribute("aria-label", label(c));
     return b;
   }));
-  stage.append(el("small", "soft", "아빠가 내 카드를 뽑으려고 해요"), row);
+  stage.append(el("small", "soft", "준호가 내 카드를 뽑으려고 해요"), row);
 }
 
 export const tutorial = [
   { title: "같은 숫자는 버려요", text: "손에 같은 숫자가 두 장 있으면 짝이에요. <b>짝이 되는 두 장을 눌러 보세요.</b>", task: true, show: matching },
-  { title: "한 장 뽑기", text: "엄마 손에서 한 장을 뽑을 차례예요. <b>마음에 드는 카드를 아래로 쑥 당겨 보세요.</b>", task: true, show: pulling },
+  { title: "한 장 뽑기", text: "민지 손에서 한 장을 뽑을 차례예요. <b>마음에 드는 카드를 아래로 쑥 당겨 보세요.</b>", task: true, show: pulling },
   { title: "내가 뽑힐 때", text: "내 손에 조커가 있어요. <b>카드 한 장을 눌러 슬쩍 올려 보세요.</b> 상대에게도 올라온 것이 보여요.", task: true, show: tempting },
   {
     title: "새 카드는 맨 끝에", text: "새로 뽑은 카드는 맨 오른쪽에 들어가요. 조커를 받았다면 상대가 자리를 기억하기 전에 <b>섞기</b>를 누르세요.",

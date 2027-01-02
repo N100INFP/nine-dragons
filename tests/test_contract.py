@@ -55,6 +55,11 @@ def test_bots_can_finish_a_game(id, level):
     g = cls(cls.player_range(options)[0], options, rng)
     for _ in range(5000):
         if g.over:
+            marks = g.ranking()
+            if marks is not None:  # 순위표: 이긴 사람이 가장 앞이어야 한다
+                assert len(marks) == cls.player_range(options)[0] and all(isinstance(text, str) for _, text in marks)
+                best = max(key for key, _ in marks)
+                assert not g.winners or set(g.winners) <= {i for i, (key, _) in enumerate(marks) if key == best}
             return
         assert g.bot_delay() >= 0
         for seat in g.bot_waiting():

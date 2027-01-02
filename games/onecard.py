@@ -178,6 +178,13 @@ class Game(BaseGame):
         if seat != who:
             self.draw(who, 1)
 
+    def ranking(self):
+        return [
+            ((s in self.winners, self.out.index(s) if s in self.out else 99, -len(self.hands[s])),
+             "손을 비움" if s in self.winners and not self.hands[s] else "파산" if s in self.out else f"{len(self.hands[s])}장 남음")
+            for s in range(self.players)
+        ]
+
     def view(self, seat):
         return {
             "no": self.no,

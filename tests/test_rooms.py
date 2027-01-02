@@ -100,6 +100,13 @@ def ask(c, *args):
     return c.emit(*args, callback=True)
 
 
+def begin(cs):
+    """모두 준비하고 방장(첫 사람)이 시작한다."""
+    for c in cs[1:]:
+        ask(c, "ready", True)
+    return ask(cs[0], "start")
+
+
 def table(n):
     first = join("a")
     code = last(first)["code"]
@@ -118,7 +125,7 @@ def test_lobby_options_and_start():
     assert last(e)["seat"] == 4
     ask(a, "option", "big", False)
     assert last(e)["seat"] is None and len(last(a)["players"]) == 4
-    ask(b, "start")
+    assert begin(cs[:4]) == []
     views = [last(x) for x in cs]
     assert [v["game"]["mine"] for v in views] == ["secret0", "secret1", "secret2", "secret3", None]
     assert "a" * 16 not in json.dumps(views)  # 토큰은 새지 않는다
@@ -126,7 +133,7 @@ def test_lobby_options_and_start():
 
 def test_failed_actions_change_nothing():
     _, (a, b, c) = table(3)
-    ask(a, "start")
+    begin([a, b, c])
     assert ask(a, "act", {"type": "x"}) == "안 돼요"
     assert ask(a, "act", {"type": "crash"}) and ask(a, "act", "문자") and ask(a, "act")
     ask(b, "sit")
@@ -135,7 +142,7 @@ def test_failed_actions_change_nothing():
 
 def test_shared_win_and_rematch():
     _, cs = table(3)
-    ask(cs[0], "start")
+    begin(cs)
     ask(cs[1], "act", {"type": "end"})
     v = last(cs[0])
     assert v["phase"] == "over" and v["winners"] == [0, 2]
@@ -149,11 +156,12 @@ def test_shared_win_and_rematch():
 
 def test_seat_survives_disconnect_and_leave():
     code, (a, b, c) = table(3)
-    ask(a, "start")
+    begin([a, b, c])
     a.disconnect(), b.emit("leave")
     v = last(c)
     assert v["phase"] == "playing" and [p["online"] for p in v["players"]] == [False, False, True]
-    assert last(join("a", code))["game"]["mine"] == "secret0"
+    a = join("a", code)
+    assert last(a)["game"]["mine"] == "secret0"
     assert ask(c, "vacate", 0)  # 접속 중인 사람은 뺄 수 없다
     w = join("w", code)
     ask(w, "takeover", 1)
@@ -161,7 +169,8 @@ def test_seat_survives_disconnect_and_leave():
     assert v["seat"] == 1 and v["phase"] == "playing" and v["game"]["mine"] == "secret1"
     assert last(join("b", code))["seat"] is None
     c.disconnect()
-    ask(w, "vacate", 2)
+    assert ask(w, "vacate", 2)  # 방장만 할 수 있다
+    ask(a, "vacate", 2)
     v = last(w)
     assert v["phase"] == "lobby" and len(v["players"]) == 2
 
@@ -171,9 +180,10 @@ def test_two_player_game_can_be_swapped():
     code = last(a)["code"]
     b = join("b", code)
     assert last(b)["phase"] == "lobby"  # 설명을 볼 수 있게 저절로 시작하지 않는다
-    ask(b, "start")
+    begin([a, b])
     assert ask(a, "choose", "toy")
-    ask(b, "lobby"), ask(a, "choose", "toy")
+    assert ask(b, "lobby")
+    ask(a, "lobby"), ask(a, "choose", "toy")
     v = last(b)
     assert v["phase"] == "lobby" and v["game_id"] == "toy" and v["range"] == [3, 4]
 
@@ -200,7 +210,7 @@ def until(check, seconds=3):
 def test_solo_game_with_bots():
     a = join("a", game="bottoy")
     room = server.rooms[last(a)["code"]]
-    assert ask(a, "bot_add", 6) and ask(a, "bot_add", True) and not ask(a, "start")
+    assert ask(a, "bot_add", 6) and ask(a, "bot_add", True) and ask(a, "start")
     assert room.game is None
     ask(a, "bot_add", 2), ask(a, "bot_add", 5), ask(a, "bot_level", 1, 4)
     v = last(a)
@@ -235,7 +245,7 @@ def test_bot_continues_for_someone_who_left():
     a = join("a", game="bottoy")
     code = last(a)["code"]
     room, b = server.rooms[code], join("b", code)
-    ask(a, "start")
+    begin([a, b])
     assert ask(a, "bot_takeover", 1, 3)  # 접속 중이면 안 된다
     b.disconnect()
     ask(a, "bot_takeover", 1, 3), ask(a, "act", {"type": "count"})
@@ -264,7 +274,7 @@ def test_browser_bots_ask_one_person():
     a = join("a", game="browsertoy")
     code = last(a)["code"]
     b = join("b", code)
-    ask(a, "bot_add", 5), ask(a, "start")
+    ask(a, "bot_add", 5), begin([a, b])
     task, none = last(a)["think"], last(b)["think"]
     assert none is None and task["seats"] == [{"seat": 2, "level": 5, "view": {"n": 0, "turn": 0, "asked": False}}]
     ask(a, "act", {"type": "count"}), ask(b, "act", {"type": "count"})
@@ -290,7 +300,7 @@ def test_room_survives_a_restart(monkeypatch):
     a = join("a", game="nine_dragons")
     code = last(a)["code"]
     b = join("b", code)
-    ask(a, "start")
+    begin([a, b])
     turn = last(b)["game"]["turn"]
     ask([a, b][turn], "act", {"n": 5})
     server.rooms.clear(), server.sessions.clear()  # 서버가 다시 켜졌다
@@ -301,3 +311,63 @@ def test_room_survives_a_restart(monkeypatch):
     server.rooms.clear()
     server.store.db[f"room:{code}"] = b"broken"
     assert join("a", code).get_received()[0]["name"] == "refused"
+
+
+def test_host_and_ready():
+    code, (a, b, c) = table(3)
+    v = last(b)
+    assert v["host"] == {"me": False, "name": "a", "online": True} and not v["can_start"]
+    for refused in (("start",), ("option", "goal", 9), ("choose", "bottoy"), ("guide", False), ("host", v["players"][1]["pid"]), ("host",)):
+        assert ask(b, *refused)
+    ask(b, "ready", True)
+    assert "c" in ask(a, "start")
+    ask(c, "ready", True)
+    assert last(a)["can_start"]
+    ask(a, "option", "goal", 5)  # 그대로면 준비도 그대로다
+    assert last(a)["can_start"]
+    ask(a, "option", "goal", 9)  # 규칙이 바뀌면 다시 준비한다
+    assert [p["ready"] for p in last(a)["players"]] == [False, False, False]
+    ask(b, "ready", True), ask(c, "ready", True), c.disconnect()
+    assert ask(a, "start")  # 끊긴 사람은 준비한 것으로 치지 않는다
+    ask(a, "vacate", 2)
+    ask(a, "host", last(a)["players"][1]["pid"])
+    assert last(b)["host"]["me"] and ask(a, "start")
+    b.disconnect()
+    assert last(a)["host"] == {"me": False, "name": "b", "online": False}
+    ask(a, "host")  # 방장이 끊기면 이어받을 수 있다
+    assert last(a)["host"]["me"]
+
+
+def test_host_leaving_passes_it_on():
+    _, (a, b, c) = table(3)
+    a.emit("leave")
+    assert last(b)["host"]["me"] and not last(c)["host"]["me"]
+
+
+def test_guide_is_set_for_everyone():
+    _, (a, b, c) = table(3)
+    assert last(b)["guide"] == 1
+    ask(a, "guide", False)
+    assert last(b)["guide"] == 0
+    ask(a, "guide", True), ask(a, "guide", True)
+    assert last(b)["guide"] == 2  # 다시 켜면 모두 처음부터 듣는다
+
+
+def test_standings(monkeypatch):
+    _, cs = table(3)
+    begin(cs)
+    ask(cs[1], "act", {"type": "end"})
+    assert [(r["seat"], r["place"]) for r in last(cs[0])["standings"]] == [(0, 1), (2, 1), (1, None)]
+    monkeypatch.setattr(Toy, "ranking", lambda self: [(5, "5점"), (2, "2점"), (5, "5점")])
+    assert [(r["seat"], r["place"], r["note"]) for r in server.rooms[last(join("w", next(iter(server.rooms))))["code"]].standings()] == [
+        (0, 1, "5점"), (2, 1, "5점"), (1, 3, "2점")]
+
+
+def test_old_rooms_get_a_host():
+    code, (a, b, c) = table(3)
+    room = server.rooms[code]
+    for name in ("chosen_host",):
+        del room.__dict__[name]
+    for m in room.members.values():
+        m.pop("pid", None)
+    assert ask(b, "sit") == [] and last(a)["host"]["me"]

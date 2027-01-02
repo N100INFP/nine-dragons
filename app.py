@@ -1,4 +1,4 @@
-"""우리집 보드게임: 방 번호로 모여 즐기는 가족용 온라인 보드게임.
+"""보드게임 모여라: 방 번호로 모여 즐기는 온라인 보드게임.
 
 이 파일은 방, 자리, 재접속만 다루고 규칙은 games/에 있다.
 진행 중인 방은 서버 메모리에 있으므로 반드시 프로세스 하나(-w 1)로 실행한다.
@@ -36,15 +36,19 @@ devices = {}  # sid -> 기기 토큰. 로그아웃한 기기를 방에서 내보
 
 
 class Room:
-    talk = ()  # 최근 채팅과 감정표현 (talk.py). 예전에 맡겨 둔 방에는 없어서 여기에 기본값을 둔다
+    # 예전에 맡겨 둔 방에는 없어서 아래 넷은 여기에 기본값을 둔다
+    chosen_host = None  # 방장의 토큰. 방에서 나갔으면 host가 다음 사람을 찾는다
+    guide = 1  # 설명 듣기. 0이면 끔. 방장이 다시 켤 때마다 커져서, 모두가 처음부터 다시 듣는다
+    guides = 1  # 지금까지 켠 횟수
+    talk = ()  # 최근 채팅과 감정표현 (talk.py)
 
     def __init__(self, code, game_id):
         self.code = code
         # 아래의 "토큰"은 사람의 열쇠다: 계정이면 "acct:아이디", NPC면 "bot:..."
         self.members = {}  # 토큰 -> {"name", "sids", "wins": {게임: 횟수}, "bot": NPC의 단계 또는 None}
         self.seats = []  # 토큰. 판이 진행되는 동안(끝난 화면 포함) 순서와 길이가 바뀌지 않는다
-        self.ready = set()  # 끝난 판에서 "한 판 더"를 누른 토큰
-        self.game = None  # None이면 대기실
+        self.ready = set()  # 대기방에서 "준비"를, 끝난 판에서 "한 판 더"를 누른 토큰
+        self.game = None  # None이면 대기방
         self.serial = 0  # 몇 번째 판인지
         self.moves = 0  # 판의 상태가 바뀐 횟수
         self.moved = 0  # 마지막으로 바뀐 시각
@@ -64,7 +68,25 @@ class Room:
     def phase(self):
         return "lobby" if self.game is None else "over" if self.game.over else "playing"
 
+    @property
+    def host(self):
+        """방장. 정한 사람이 나갔으면 먼저 앉은 사람이 이어받는다. 잠깐 끊긴 것으로는 바뀌지 않는다."""
+        if self.chosen_host not in self.members:
+            people = [t for t in [*self.seats, *self.members] if not self.is_bot(t)]
+            self.chosen_host = people[0] if people else None
+        return self.chosen_host
+
+    def pid(self, token):
+        """사람을 가리키는 공개 번호. 토큰에는 로그인 아이디가 들어 있어 내보내지 않는다."""
+        return self.members[token].setdefault("pid", secrets.token_hex(4))
+
+    def waiting_for(self):
+        """시작하려면 더 준비해야 하는 사람들. 방장은 시작을 누르는 것이 준비다."""
+        return [t for t in self.seats
+                if not self.is_bot(t) and t != self.host and not (t in self.ready and self.online(t))]
+
     def choose(self, game_id):
+        self.ready.clear()
         self.game_id = game_id
         self.options = {o["id"]: o["default"] for o in self.rules.options}
         self.trim()
@@ -103,6 +125,8 @@ class Room:
             allowed = [True, False] if o["type"] == "bool" else [c["value"] for c in o["choices"]]
             # 1 == True가 통과하지 않도록 형도 비교한다
             if any(type(value) is type(a) and value == a for a in allowed):
+                if self.options[id] != value:
+                    self.ready.clear()  # 바뀐 규칙을 보고 다시 준비하게 한다
                 self.options[id] = value
                 self.trim()
 
@@ -117,6 +141,7 @@ class Room:
         self.members = {new if t == old else t: m for t, m in self.members.items()}
         self.seats = [new if t == old else t for t in self.seats]
         self.ready = {new if t == old else t for t in self.ready}
+        self.chosen_host = new if self.chosen_host == old else self.chosen_host
         self.talk = [{**m, "token": new} if m["token"] == old else m for m in self.talk]
 
     def humans_online(self):
@@ -163,8 +188,24 @@ class Room:
             seats = [{"token": t, "name": self.members[t]["name"], "bot": self.members[t]["bot"]} for t in self.seats]
             records.finished(self.game_id, seats, trial.winners)
 
+    def standings(self):
+        """끝난 판의 순위표. 등수를 매길 수 없는 사람의 place는 None."""
+        winners = self.game.winners
+        try:
+            marks = self.game.ranking()
+        except Exception:  # 순위표 때문에 끝난 판이 안 보이면 안 된다
+            app.logger.exception("순위표를 만들지 못함 (%s)", self.game_id)
+            marks = None
+        if not marks:
+            rows = [{"seat": s, "place": 1 if s in winners else None, "note": ""} for s in range(len(self.seats))]
+        else:
+            keys = [k for k, _ in marks]
+            rows = [{"seat": s, "place": 1 + sum(k > key for k in keys), "note": note} for s, (key, note) in enumerate(marks)]
+        return sorted(rows, key=lambda r: r["place"] or 99)
+
     def view(self, token):
         seat = self.seat_of(token)
+        lobby, host = self.phase == "lobby", self.host
         return {
             "code": self.code,
             "game_id": self.game_id,
@@ -178,6 +219,8 @@ class Room:
                     "name": self.members[t]["name"],
                     "wins": self.members[t]["wins"].get(self.game_id, 0),
                     "online": self.online(t),
+                    "pid": self.pid(t),
+                    "host": t == host,
                     "ready": t in self.ready or self.is_bot(t),
                     "bot": self.members[t]["bot"],
                     "rank": records.badges.get(t),
@@ -189,6 +232,12 @@ class Room:
                 for t, m in self.members.items()
                 if t not in self.seats and m["sids"]
             ],
+            "host": None if host is None else {
+                "me": token == host, "name": self.members[host]["name"], "online": self.online(host),
+            },
+            "can_start": lobby and self.range[0] <= len(self.seats) and not self.waiting_for(),
+            "guide": self.guide,
+            "standings": self.standings() if self.phase == "over" else [],
             "winners": self.game.winners if self.phase == "over" else [],
             "game": self.game and self.game.view(seat),
             "think": self.homework(token),
@@ -225,7 +274,7 @@ def broadcast(room):
 
 
 def show_rank(room):
-    """늦게 알아낸 계급을 대기실에 보인다. 판이 진행 중이면 다음에 바뀔 때 함께 간다."""
+    """늦게 알아낸 계급을 대기방에 보인다. 판이 진행 중이면 다음에 바뀔 때 함께 간다."""
     with lock:
         if room.phase == "lobby":
             broadcast(room)
@@ -279,7 +328,7 @@ def bot_step(room, key):
     with lock:
         for member in room.members.values():
             for sid in member["sids"]:
-                socketio.emit("notice", "NPC가 움직이지 못했어요. 나가기를 눌러 대기실로 갈 수 있어요.", to=sid)
+                socketio.emit("notice", "NPC가 움직이지 못했어요. 나가기를 눌러 대기방으로 갈 수 있어요.", to=sid)
     return None
 
 
@@ -390,9 +439,10 @@ def enter(data):
         sessions[request.sid] = (code, key)
         devices[request.sid] = token
         if new:
+            room.host  # 처음 들어온 사람이 방장이 된다
             room.sit(key)
             store.save(code, room)
-        emit("talks", [talk.shown(m, key) for m in room.talk])
+        emit("talks", [talk.shown(room, m, key) for m in room.talk])
         broadcast(room)
         records.arrived(key, lambda: show_rank(room))
 
@@ -453,6 +503,10 @@ def need(condition, message="지금은 할 수 없어요."):
         raise Illegal(message)
 
 
+def need_host(room, token):
+    need(token == room.host, "방장만 할 수 있어요.")
+
+
 @in_room("act")
 def act(room, token, seat, action):
     need(room.phase == "playing" and seat is not None and isinstance(action, dict))
@@ -461,20 +515,56 @@ def act(room, token, seat, action):
 
 @in_room("choose")
 def choose(room, token, seat, game_id):
+    need_host(room, token)
     need(room.phase == "lobby" and isinstance(game_id, str) and game_id in games.GAMES)
     room.choose(game_id)
 
 
 @in_room("option")
 def option(room, token, seat, id, value):
-    need(room.phase == "lobby" and seat is not None)
+    need_host(room, token)
+    need(room.phase == "lobby")
     room.set_option(id, value)
+
+
+@in_room("guide")
+def guide(room, token, seat, on):
+    """설명 듣기를 모두에게 한꺼번에 켜고 끈다. 각자 그만 듣는 것은 기기에서 한다."""
+    need_host(room, token)
+    need(room.phase == "lobby" and type(on) is bool)
+    if on and not room.guide:
+        room.guides += 1
+    room.guide = room.guides if on else 0
+
+
+@in_room("ready")
+def ready(room, token, seat, on):
+    need(room.phase == "lobby" and seat is not None and type(on) is bool)
+    (room.ready.add if on else room.ready.discard)(token)
 
 
 @in_room("start")
 def start(room, token, seat):
-    need(room.phase == "lobby" and seat is not None)
+    need_host(room, token)
+    need(room.phase == "lobby")
+    late = [room.members[t]["name"] for t in room.waiting_for()]
+    need(not late, f"{', '.join(late)}님이 아직 준비하지 않았어요.")
+    need(room.range[0] <= len(room.seats), "사람이 더 있어야 시작할 수 있어요.")
     room.start()
+
+
+@in_room("host")
+def hand_host(room, token, seat, pid=None):
+    """방장이 pid에게 넘기거나, 방장의 연결이 끊겼을 때 누른 사람이 이어받는다."""
+    if pid is None:
+        need(room.host is None or not room.online(room.host), "방장이 접속해 있어요.")
+        room.chosen_host = token
+        return
+    need_host(room, token)
+    found = next((t for t in room.members if not room.is_bot(t) and room.pid(t) == pid and room.online(t)), None)
+    need(found, "지금은 넘길 수 없는 사람이에요.")
+    room.ready.discard(found)
+    room.chosen_host = found
 
 
 @in_room("again")
@@ -487,8 +577,9 @@ def again(room, token, seat):
 
 @in_room("lobby")
 def lobby(room, token, seat):
-    """판을 접고 모두 대기실로 간다."""
-    need(room.game and seat is not None)
+    """판을 접고 모두 대기방으로 간다. 결과를 보는 사람이 끌려가지 않게 방장만 한다."""
+    need_host(room, token)
+    need(room.game)
     room.to_lobby()
 
 
@@ -501,15 +592,18 @@ def sit(room, token, seat):
 def stand(room, token, seat):
     need(room.phase == "lobby" and seat is not None)
     room.seats.remove(token)
+    room.ready.discard(token)
 
 
 @in_room("vacate")
 def vacate(room, token, seat, target):
     """연결이 끊긴 사람의 자리를 비운다. 하던 판은 끝난다."""
+    need_host(room, token)
     need(type(target) is int and 0 <= target < len(room.seats))
     need(not room.online(room.seats[target]), "다시 접속했어요.")
-    room.to_lobby()
-    room.seats.pop(target)
+    if room.game:
+        room.to_lobby()
+    room.ready.discard(room.seats.pop(target))
 
 
 @in_room("takeover")
@@ -534,18 +628,21 @@ def a_bot(room, target):
 
 @in_room("bot_add")
 def bot_add(room, token, seat, level):
+    need_host(room, token)
     need(room.phase == "lobby" and room.rules.has_bots() and len(room.seats) < room.range[1])
     room.seats.append(room.new_bot(a_level(level)))
 
 
 @in_room("bot_level")
 def bot_level(room, token, seat, target, level):
+    need_host(room, token)
     need(room.phase == "lobby")
     room.members[a_bot(room, target)]["bot"] = a_level(level)
 
 
 @in_room("bot_remove")
 def bot_remove(room, token, seat, target):
+    need_host(room, token)
     need(room.phase == "lobby")
     room.seats.remove(a_bot(room, target))
     room.prune()
@@ -582,6 +679,7 @@ def leave(room, token, seat):
     if room.game is None or seat is None:
         if seat is not None:
             room.seats.remove(token)
+        room.ready.discard(token)
         del room.members[token]
 
 
@@ -602,7 +700,7 @@ def on_talk(data):
             store.save(code, room)
         for t, member in room.members.items():
             for sid in member["sids"]:
-                socketio.emit("talk", talk.shown(message, t), to=sid)
+                socketio.emit("talk", talk.shown(room, message, t), to=sid)
         return None
 
 

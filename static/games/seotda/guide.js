@@ -71,7 +71,7 @@ export const tutorial = [
   { title: "판을 뒤집는 패", text: "<b>땡잡이</b>는 9땡까지 잡고, <b>암행어사</b>는 13광땡과 18광땡을 잡아요. <b>구사</b>가 나오면 센 땡이 없을 때 판돈을 그대로 두고 다시 쳐요.",
     show: (stage) => stage.append(lesson(two("땡잡이", [8, 24]), two("암행어사", [12, 24]), two("구사", [13, 33]), two("멍텅구리 구사", [12, 32]))) },
   { title: "칩이 가장 많으면 승리", text: "정한 판이 끝났을 때 칩이 가장 많은 사람이 이겨요. 칩을 다 쓰면 남은 판은 구경해요. 아껴서 거세요!",
-    show: (stage) => stage.append(el("div", "who3", ...[["나", 184], ["엄마", 80], ["아빠", 36]].map(([name, n]) => el("figure", "", coins(n), el("figcaption", "", `${name} ${n}`))))) },
+    show: (stage) => stage.append(el("div", "who3", ...[["나", 184], ["민지", 80], ["준호", 36]].map(([name, n]) => el("figure", "", coins(n), el("figcaption", "", `${name} ${n}`))))) },
 ];
 
 /* ── 처음 나오는 상황 ── */

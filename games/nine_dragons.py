@@ -128,6 +128,9 @@ class Game(BaseGame):
         if self.over and self.score[0] != self.score[1]:
             self.winners = [0 if self.score[0] > self.score[1] else 1]
 
+    def ranking(self):
+        return [((s in self.winners, n), f"{n}승") for s, n in enumerate(self.score)]
+
     def view(self, seat):
         """seat가 볼 수 있는 정보만 담는다. 관전자는 seat=None.
 

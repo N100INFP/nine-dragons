@@ -162,6 +162,11 @@ class Game(BaseGame):
         else:
             self.begin(self.step(seat, 1))
 
+    def ranking(self):
+        # 먼저 손을 비운 순서. 모두가 이기고 한 사람만 지는 게임이라도 일등은 가장 먼저 나간 사람이다.
+        return [(-self.safe.index(s), f"{self.safe.index(s) + 1}번째로 탈출") if s in self.safe else (-self.players, "조커")
+                for s in range(self.players)]
+
     def view(self, seat):
         last = self.last
         if last and not last["pair"] and seat not in (last["seat"], last["from"]):

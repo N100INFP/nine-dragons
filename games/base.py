@@ -17,7 +17,7 @@ class BaseGame:
     minutes = 0  # 여기서 한 판 하는 데 걸리는 시간(분). 대강 적는다
     min_players = 2
     max_players = 2
-    # 대기실에서 고르는 설정(확장판 등). 값은 self.options[id]로 들어온다.
+    # 대기방에서 고르는 설정(확장판 등). 값은 self.options[id]로 들어온다.
     #   {"id": "sea", "label": "바다 확장", "type": "bool", "default": False}
     #   {"id": "goal", "label": "목표 점수", "type": "choice", "default": 10,
     #    "choices": [{"value": 10, "label": "10점"}, ...]}
@@ -46,6 +46,13 @@ class BaseGame:
     def view(self, seat):
         """seat가 봐도 되는 정보만 담은 JSON용 dict. 관전자는 seat=None."""
         raise NotImplementedError
+
+    def ranking(self):
+        """끝난 판의 순위표에 쓸 자리마다의 (클수록 앞서는 값, 보일 글). 예: [(12, "12점"), (9, "9점")]
+
+        값이 같으면 같은 등수다. winners와 어긋나지 않게 한다. None이면 이긴 사람만 알린다.
+        """
+        return None
 
     # ── NPC ──────────────────────────────────────────
     # 자세한 약속은 docs/ADDING_A_GAME.md의 "NPC" 참고.
