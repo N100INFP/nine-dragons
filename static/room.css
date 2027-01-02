@@ -63,3 +63,4 @@
 .finish .actions > p { flex-basis: 100%; text-align: center; color: var(--soft); }
 body:has(> .finish) #talkOpen.floating { visibility: hidden; }
 .learn .option input { width: 24px; height: 24px; flex: none; }
+.seats li:has(.say) > button { opacity: .12; }
