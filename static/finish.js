@@ -61,8 +61,8 @@ export function setupFinish({ send, buttons, info, gift }) {
       b.setAttribute("aria-label", words);
       return b;
     }));
-    box.replaceChildren(el("p", "over", `${info(s.game_id).title} 끝`), top, players.length > 1 && list, gift(), players.length > 1 && cheers,
-      el("div", "actions", ...buttons(), button("판 다시 보기", "plain", hide)));
+    box.replaceChildren(...[el("p", "over", `${info(s.game_id).title} 끝`), top, players.length > 1 && list, gift(), players.length > 1 && cheers,
+      el("div", "actions", ...buttons(), button("판 다시 보기", "plain", hide))].filter(Boolean));
   }
   function show(s, delay = 0) {
     hide();
