@@ -5,6 +5,7 @@ import { wait, sfx, buzz, pop, confetti, calm, isMuted, setMuted } from "./fx.js
 import { setupTalk } from "./talk.js";
 import { setupGuide } from "./guide.js";
 import { setupFinish } from "./finish.js";
+import { face } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -382,7 +383,6 @@ function drawAbsent() {
 }
 const LEVELS = ["1단계 새싹", "2단계 초보", "3단계 보통", "4단계 고수", "5단계 달인"];
 const botLevel = () => Math.min(5, Math.max(1, +(store.get("level") ?? 3) || 3));
-const HUES = ["#f0b84a", "#7fc4b0", "#e88f73", "#9db7e8", "#d7a6dd", "#b7cf72", "#e8c9a0", "#8fd0e0"];
 function drawLobby(before) {
   const { game_id, players, seat, range, options, host, guide: guideOn } = state;
   // 바뀐 부분만 다시 그린다. 그래야 누가 준비를 눌러도 방장이 고르던 설정이 닫히지 않는다.
@@ -400,12 +400,14 @@ function drawSeats(before) {
   const { game_id, players, seat, range: [low, high], host } = state;
   const g = infoOf(game_id), box = $("lobbyTop"), list = el("ul", "seats");
   for (const [i, p] of players.entries()) {
-    const face = el("i", "face0", p.bot ? "N" : [...p.name][0]);
-    face.style.cssText = `--hue:${HUES[i % HUES.length]};font-style:normal`;
+    const mine = i === seat && !!account.me;
+    const head = mine ? button("", "face0 edit", () => account.changeAvatar()) : el("i", "face0");
+    if (mine) head.setAttribute("aria-label", "내 아바타 꾸미기");
+    head.append(face(p));
     const facts = p.bot ? [el("small", "", "NPC")] : [
       p.host ? el("small", "host", "방장") : el("small", p.ready && p.online ? "set" : "", !p.online ? "연결 끊김" : p.ready ? "준비 완료" : "준비 전"),
       p.rank && el("small", "", ` · ${p.rank}`), p.wins > 0 && el("small", "", ` · ${p.wins}판 이김`)];
-    const row = el("li", `${p.bot ? "bot" : p.ready && p.online ? "ready" : ""}${p.online ? "" : " off"}`, face,
+    const row = el("li", `${p.bot ? "bot" : p.ready && p.online ? "ready" : ""}${p.online ? "" : " off"}`, head,
       el("div", "who", el("b", "", p.name + (i === seat ? " (나)" : "")), el("div", "", ...facts)));
     row.dataset.pid = p.pid;
     if (p.bot && host?.me) {

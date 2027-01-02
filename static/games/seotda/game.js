@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, wave, flip, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { ready, face, nameOf } from "/static/games/_hwatu/cards.js";
 import { draggable } from "/static/games/_cards/drag.js";
 import { withSubject, signed, shout, autoNext } from "/static/games/_hwatu/play.js";
@@ -132,7 +133,7 @@ export function mount(root, api) {
     const cards = el("div", "cards", ...Array.from({ length: game.cards[i] }, (_, k) => face(s ? s.cards[k] : null)));
     const said = dead ? "die" : game.said[i];
     const box = el("div", cls,
-      el("div", "who", el("b", "name", p.name), p.bot ? el("small", "", `${p.bot}단계`) : null, game.dealer === i ? el("small", "sun", "선") : null),
+      el("div", "who", el("b", "name", avatar(p), p.name), p.bot ? el("small", "", `${p.bot}단계`) : null, game.dealer === i ? el("small", "sun", "선") : null),
       cards,
       el("div", "note", s ? el("b", "", s.name) : out ? el("small", "", game.chips[i] ? "" : "칩을 다 썼어요") : said ? el("b", `say ${said}`, SAY[said], game.bet[i] && said !== "die" && said !== "check" ? ` ${game.bet[i]}` : "") : el("small", "", game.turn === i && !playing ? "생각 중…" : " ")),
       el("div", "chips", `칩 ${game.chips[i]}`, game.bet[i] ? el("small", "", ` 건 칩 ${game.bet[i]}`) : null));
@@ -183,7 +184,7 @@ export function mount(root, api) {
     me.className = `me ${game.turn === i && !playing ? "turn" : ""} ${dead ? "dead" : ""} ${shown[i]?.won ? "won" : ""}`;
     me.dataset.seat = i;
     me.replaceChildren(
-      el("div", "side", el("b", "name", room.players[i].name), el("b", "chips", `칩 ${game.chips[i]}`), tray(i), game.bet[i] ? el("small", "", `건 칩 ${game.bet[i]}`) : null, game.dealer === i ? el("small", "sun", "선") : null),
+      el("div", "side", el("b", "name", avatar(room.players[i]), room.players[i].name), el("b", "chips", `칩 ${game.chips[i]}`), tray(i), game.bet[i] ? el("small", "", `건 칩 ${game.bet[i]}`) : null, game.dealer === i ? el("small", "sun", "선") : null),
       el("div", "cards", ...game.hand.map(seen)),
       el("div", "side right", el("b", "hint", ""), dead ? el("small", "", "다이") : out ? el("small", "", "구경하는 중") : game.said[i] ? el("small", "", SAY[game.said[i]]) : null));
     drawName();

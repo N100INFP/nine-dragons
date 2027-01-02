@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { NAMES, said, bug, face, back, flipper, cell, peelable, grab } from "./cards.js";
 
 // 민지가, 현욱이. 한글로 끝나지 않는 이름은 "가"로 둔다.
@@ -51,7 +52,7 @@ export function mount(root, api) {
       const worst = game.table[i].findIndex((n) => n >= game.limit - 1);
       const mark = game.over ? "" : step?.to === i && game.phase === "respond" ? "받았어요" : game.seen.includes(i) ? "봤어요" : "";
       const small = mark || (worst >= 0 && !game.over ? `${NAMES[worst]} 위험!` : `${i === room.seat ? "나 · " : p.bot ? `${p.bot}단계 · ` : "손패 "}${game.left[i]}장`);
-      const row = el("li", "", el("div", "who", el("b", "", p.name), el("small", mark ? "mark" : worst >= 0 ? "alarm" : "", small)),
+      const row = el("li", "", el("div", "who", el("b", "", avatar(p), p.name), el("small", mark ? "mark" : worst >= 0 ? "alarm" : "", small)),
         el("div", "pile", ...game.table[i].map((n, k) => cell(k, n, game.limit))));
       row.dataset.seat = i;
       row.classList.toggle("turn", game.turn === i);

@@ -139,3 +139,6 @@
 .stage.game-bang .posse { display: flex; justify-content: center; }
 .game-bang .card { grid-template-columns: minmax(0, 1fr); }
 .game-bang .card b.long { font-size: .68em; letter-spacing: -1px; padding-top: 5px; }
+/* 아바타는 인물 그림의 귀퉁이에 겹친다. 이름 칸이 좁다 */
+.game-bang .top { position: relative; }
+.game-bang .top > .avatar { --avatar: 24px; position: absolute; left: -8px; top: -8px; box-shadow: 0 0 0 2px #f4e7cd; }

@@ -1,6 +1,7 @@
 // 어울숲 화면. 서버가 놓을 수 있는 칸(spots, homes)을 알려 주므로 화면은 규칙을 계산하지 않는다.
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, flip, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { NAMES, COLORS, HEX, HEX_IN, SQUASH, stackArt, topOf, tokenSvg, animal, note, patternSvg, patternText, cardFace, html } from "./art.js";
 import { grabber, inside } from "./drag.js";
 
@@ -166,7 +167,7 @@ export function mount(root, api) {
   function drawPeople() {
     people.replaceChildren(...v.players.map((p, s) => {
       const b = button("", `person${v.turn === s ? " turn" : ""}${watched() === s ? " seen" : ""}`, () => { pinned = pinned === s ? null : s; sfx("tap"); draw(); });
-      b.append(el("span", "name", nameOf(s) + (s === room.seat ? " (나)" : "")), el("b", "score", scores[s] ?? p.score.total));
+      b.append(el("span", "name", avatar(room.players[s]), nameOf(s) + (s === room.seat ? " (나)" : "")), el("b", "score", scores[s] ?? p.score.total));
       b.style.setProperty("--c", `var(--s${s})`);
       b.setAttribute("aria-label", `${nameOf(s)}, ${p.score.total}점, 땅 보기`);
       return b;

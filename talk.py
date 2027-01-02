@@ -36,5 +36,6 @@ def shown(room, message, token):
     return {
         **{k: v for k, v in message.items() if k != "token"},
         "mine": message["token"] == token,
-        "pid": room.pid(message["token"]) if message["token"] in room.members else None,
+        **({"pid": room.pid(message["token"]), "avatar": room.avatar(message["token"])}
+           if message["token"] in room.members else {"pid": None, "avatar": None}),
     }

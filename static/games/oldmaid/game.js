@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, flip, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { face, back, label } from "/static/games/_cards/cards.js";
 
 export const rules = `<ul>
@@ -74,7 +75,7 @@ export function mount(root, api) {
       const state = game.thief === i ? "도둑!" : out ? `${order + 1}등 탈출` : i === game.turn ? "뽑는 중" : i === game.target ? "뽑힐 차례" : "";
       const cls = [i === game.turn && "turn", i === game.target && "target", out && "gone", game.thief === i && "thief"].filter(Boolean).join(" ");
       return el("li", cls,
-        el("div", "who", el("b", "", p.name), el("small", "", me(i) ? "나" : p.bot ? `${p.bot}단계` : "")),
+        el("div", "who", el("b", "", avatar(p), p.name), el("small", "", me(i) ? "나" : p.bot ? `${p.bot}단계` : "")),
         el("div", "cards", el("span", "fan", ...Array.from({ length: Math.min(8, game.left[i]) }, () => el("i"))), el("em", "", out ? "" : `${game.left[i]}장`), el("small", "", state)));
     }));
   }

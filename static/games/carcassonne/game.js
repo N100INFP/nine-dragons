@@ -1,6 +1,7 @@
 // 고을 잇기 화면. 지도는 SVG 하나이고, 타일은 한 번 그린 뒤 그대로 둔다.
 import { el, button } from "/static/ui.js";
 import { sfx, buzz, pop, shake, burst, wave, calm, fly, flip } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { LINES, KO, tileArt, anchors, turnPoint, man, manIcon, svg } from "./art.js";
 
 export const width = 1240;
@@ -264,7 +265,7 @@ export function mount(root, api) {
     people.replaceChildren(...v.players.map((p, s) => {
       const men = hands?.[s] ?? p.men;
       const row = el("div", `person${v.turn === s && !busy ? " turn" : ""}${s === room.seat ? " me" : ""}`,
-        el("span", "name", nameOf(s) + (s === room.seat ? " (나)" : "")), el("b", "score", shown[s]));
+        el("span", "name", avatar(room.players[s]), nameOf(s) + (s === room.seat ? " (나)" : "")), el("b", "score", shown[s]));
       const crew = el("span", "crew");
       crew.innerHTML = manIcon(s);
       crew.append(`×${men}`);

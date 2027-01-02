@@ -1,6 +1,7 @@
 // 살랑 언덕 화면. 산책, 낮잠, 도그쇼는 무대에서 먼저 보여 준 뒤 판을 다시 그린다.
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { face, toy, weather, TREAT, HEART, COUPON } from "./art.js";
 import { art, card, portrait, press, price, GROUPS, TREATS } from "./card.js";
 import { createDrag } from "./drag.js";
@@ -212,7 +213,7 @@ export function mount(root, api) {
     return el("section", "others", ...Array.from({ length: n }, (_, i) => (from + i) % n).filter((s) => s !== room.seat).map((s) => {
       const h = v.homes[s];
       const b = press(`other${v.turn === s ? " turn" : ""}`, () => openSheet(homeSheet(s)),
-        el("span", "line", el("b", "who", nameOf(s)), el("strong", "", `${h.points}점`)), stock(h),
+        el("span", "line", el("b", "who", avatar(room.players[s]), nameOf(s)), el("strong", "", `${h.points}점`)), stock(h),
         el("span", "mini", ...h.yard.map((d) => art(v.cards[d.id].toy ? toy(d.id) : face(v.cards[d.id].look, !d.awake), d.awake ? "" : "off"))),
         !v.over && el("small", "", `지금 도그쇼 ${h.show}점`));
       b.dataset.seat = s;

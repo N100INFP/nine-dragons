@@ -2,6 +2,7 @@ import { el, button } from "/static/ui.js";
 import { KO, RES, GOODS, SEATS, icon, X, Y, ground, bounds, road, house, guard, goblin, serpent, stall } from "./art.js";
 
 import { calm, buzz, sfx, pop, shake } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { gauge, stageFor, drop, slide, rollTime } from "./motion.js";
 
 export const width = 1240;
@@ -249,7 +250,7 @@ export function mount(root, api) {
       if (p.hero) honors.push(`공신 ${p.hero}`);
       if (p.stele) honors.push(`비석 ${p.stele}`);
       box.append(
-        el("b", "name", nameOf(i) + (room.seat === i ? " (나)" : "")),
+        el("b", "name", avatar(room.players[i]), nameOf(i) + (room.seat === i ? " (나)" : "")),
         el("strong", "score", points),
         el("small", "", facts.join(" · ")),
       );

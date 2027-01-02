@@ -1,6 +1,7 @@
 // 마지막 불씨 화면. 상태가 올 때마다 다시 그리고, 새 기록(log)을 하나씩 움직임으로 보여 준다.
 import { el, button } from "/static/ui.js";
 import { burst, buzz, calm, fly, pop, sfx, shake, wait } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { CELLS, CENTER, GATES, RANGE, TERRAIN, icon, mark } from "./art.js";
 import { LETTERS, REGIONS, SIDES, SKILL, TRIBES, about, bigIcon, face, need } from "./cards.js";
 import { createDrag } from "./drag.js";
@@ -66,7 +67,7 @@ export function mount(root, api) {
       ...LETTERS.map((l, k) => { const e = el("span", own.skills[k] ? "" : "none", icon(l), own.skills[k] || null); e.dataset.skill = `${s}/${l}`; e.title = SKILL[l]; return e; }),
       ...own.choices.map((c) => el("span", "two", ...[...c].map((x) => icon(x)))), el("i", "gap"),
       ...TRIBES.map((_, k) => { const e = el("span", own.tribes[k] ? "" : "none", icon(`tribe${k}`), own.tribes[k] > 1 ? own.tribes[k] : null, p.tokens.some((t) => t.tribe === k) && el("i", "e-has", "★")); e.title = TRIBES[k]; e.dataset.tribe = `${s}/${k}`; return e; }));
-    box.append(el("div", "e-line", el("b", "", icon(`side${p.side}`), ` ${name(s)}${s === room.seat ? " (나)" : ""}`),
+    box.append(el("div", "e-line", el("b", "", icon(`side${p.side}`), avatar(room.players[s]), ` ${name(s)}${s === room.seat ? " (나)" : ""}`),
       stat("coin", here.coins[s], "동전", "coin"), v.allies && stat("power", p.power, "기운", "power"),
       el("span", "e-goals", ...Object.entries(goals(here, s)).map(([key, [n, all, label]]) => {
         const g = el("span", `e-goal${all - n <= close[key] ? " near" : ""}`, el("small", "", label), ` ${n}`, el("small", "", `/${all}`));

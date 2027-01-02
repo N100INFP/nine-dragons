@@ -188,3 +188,4 @@
 .game-harmony.stage .cards.row-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .game-harmony.stage .card { height: 104px; }
 .game-harmony.stage .cards .slot { height: 104px; }
+.game-harmony .person .avatar { --avatar: 20px; margin: -2px 3px 0 -4px; }

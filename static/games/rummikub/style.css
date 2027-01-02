@@ -1,12 +1,13 @@
 .game-rummikub { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; --face: #fdf7e8; --edge: #cdbf9f; --w: 36px; }
 .game-rummikub .seats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.game-rummikub .seats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; min-height: 0; padding: 6px 8px; border: 2px solid transparent; }
+.game-rummikub .seats li { display: grid; grid-template: "face left" auto "name name" auto "small small" auto / minmax(0, 1fr) auto; gap: 1px 6px; min-height: 0; padding: 6px 8px; border: 2px solid transparent; }
 .game-rummikub .seats b, .game-rummikub .seats small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-rummikub .seats b { font-size: 14px; }
-.game-rummikub .seats small { font-size: 11px; grid-row: 2; }
+.game-rummikub .seats b { font-size: 14px; grid-area: name; }
+.game-rummikub .seats small { font-size: 11px; grid-area: small; }
+.game-rummikub .seats .avatar { --avatar: 28px; grid-area: face; }
 .game-rummikub .seats .turn { border-color: #ffe3a3; background: var(--gold); color: #2a1c00; }
 .game-rummikub .seats .turn small { color: #5a3d00; }
-.game-rummikub .seats .left { grid-row: 1 / 3; grid-column: 2; align-self: center; min-width: 26px; padding: 5px 4px; border-radius: 4px; background: var(--face); color: #26262b; text-align: center; font-size: 15px; box-shadow: 0 2px 0 var(--edge); }
+.game-rummikub .seats .left { grid-area: left; align-self: center; min-width: 26px; padding: 5px 4px; border-radius: 4px; background: var(--face); color: #26262b; text-align: center; font-size: 15px; box-shadow: 0 2px 0 var(--edge); }
 .game-rummikub .seats .few { background: var(--red); color: #250700; box-shadow: none; }
 
 .game-rummikub .line { display: grid; gap: 6px; }
@@ -84,6 +85,8 @@
   .game-rummikub .rack { grid-template-columns: repeat(auto-fill, 46px); justify-content: center; }
   .game-rummikub .rack .tile { --w: 46px; }
   .game-rummikub .tools { max-width: 560px; width: 100%; margin: auto; }
+  .game-rummikub .seats li { grid-template: "face name left" auto "face small left" auto / auto minmax(0, 1fr) auto; }
+  .game-rummikub .seats .avatar { --avatar: 38px; align-self: center; }
   .game-rummikub .seats b { font-size: 16px; }
   .game-rummikub .seats small { font-size: 12px; }
 }

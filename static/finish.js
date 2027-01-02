@@ -1,6 +1,7 @@
 // 판이 끝난 뒤의 마무리 창: 일등과 순위. 모든 게임이 함께 쓴다. 점수는 게임의 ranking()에서 온다.
 import { el, button } from "./ui.js";
 import { sfx } from "./fx.js";
+import { face, figure } from "./avatar.js";
 
 const CROWN = '<svg viewBox="0 0 64 44" width="76" height="52" aria-hidden="true"><path d="M6 38 2 10l16 11L32 2l14 19 16-11-4 28z" fill="#f0b84a" stroke="#fff3c9" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="27" r="4" fill="#e2694f"/><circle cx="17" cy="29" r="3" fill="#fff3c9"/><circle cx="47" cy="29" r="3" fill="#fff3c9"/></svg>';
 const CHEERS = [["clap", "👏", "박수"], ["great", "👍", "잘했어요"], ["laugh", "😂", "웃겨요"], ["cry", "😭", "슬퍼요"], ["love", "❤️", "사랑해요"]];
@@ -38,13 +39,18 @@ export function setupFinish({ send, buttons, info }) {
     if (!box) return;
     const { crown, title, label, sub } = outcome(s), { players, standings, seat } = s;
     const top = el("div", "first");
-    if (crown.length) top.innerHTML = CROWN;
+    if (crown.length) {
+      const stand = el("div", `podium n${Math.min(crown.length, 4)}`, ...crown.slice(0, 6).map((i) => figure(players[i].avatar)));
+      top.innerHTML = CROWN;
+      top.append(stand);
+    }
     if (label) top.append(el("small", "", label));
     top.append(el("h2", "", title), el("p", "", sub));
     const list = el("ol", "", ...standings.map((r) => {
       const p = players[r.seat];
       return el("li", `${r.place === 1 && s.winners.length ? "top" : ""}${r.seat === seat ? " me" : ""}`,
         el("b", "", placeText(r, s)),
+        face(p),
         el("span", "", p.name, r.seat === seat && " (나)", p.bot && " NPC"),
         el("em", "", r.note));
     }));

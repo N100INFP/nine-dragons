@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { arrange, settle, color, number, isJoker } from "./sets.js";
 
 export const width = 1100;
@@ -286,7 +287,7 @@ export function mount(root, api) {
   }
   function drawSeats() {
     seats.replaceChildren(...room.players.map((p, i) => el("li", game.turn === i ? "turn" : "",
-      el("b", "", p.name),
+      avatar(p), el("b", "", p.name),
       el("small", "", [i === room.seat ? "나" : p.bot ? `${p.bot}단계` : "", game.opened[i] ? "" : "등록 전"].filter(Boolean).join(" · ") || "등록 완료"),
       el("span", game.counts[i] <= 3 ? "left few" : "left", String(game.counts[i])))));
   }

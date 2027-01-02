@@ -1,6 +1,7 @@
 // 채팅과 감정표현. 방 안 어느 화면에서나(대기방, 모든 게임, 관전) 똑같이 쓴다. 게임은 신경 쓸 것이 없다.
 import { el, button } from "./ui.js";
 import { sfx } from "./fx.js";
+import { face as avatar } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
 // 이름은 talk.py의 EMOTES와 같다: [그림, 읽는 말, 움직임, 소리]
@@ -45,7 +46,7 @@ export function setupTalk(socket, send) {
   function add(m) {
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     const body = m.emote ? el("span", "face", EMOTES[m.emote]?.[0] ?? "🙂") : el("span", "", m.text);
-    log.append(el("li", m.mine ? "mine" : "", !m.mine && el("b", "", m.name), body));
+    log.append(el("li", m.mine ? "mine" : "", !m.mine && el("b", "", m.avatar && avatar(m), m.name), body));
     while (log.children.length > 60) log.firstChild.remove();
     if (atEnd || m.mine) log.scrollTop = log.scrollHeight;
   }
@@ -69,7 +70,7 @@ export function setupTalk(socket, send) {
   }
   function popUp(m) {
     const [face, , move] = EMOTES[m.emote] ?? ["🙂", "", "bounce"];
-    const bubble = el("div", m.emote ? "pop emote" : "pop", el("b", "", m.mine ? "나" : m.name),
+    const bubble = el("div", m.emote ? "pop emote" : "pop", el("b", "", m.avatar && avatar(m), m.mine ? "나" : m.name),
       m.emote ? el("span", `face ${move}`, face) : el("span", "", m.text));
     pops.append(bubble);
     while (pops.children.length > POPS) pops.firstChild.remove();

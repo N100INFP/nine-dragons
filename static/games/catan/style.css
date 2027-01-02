@@ -165,3 +165,4 @@
 .game-catan .line strong { font-size: 20px; color: var(--gold); }
 .game-catan .line .cost .ic { width: 26px; height: 26px; }
 .game-catan .pic { width: 58px; height: 50px; flex: none; }
+.game-catan .name .avatar { --avatar: 20px; margin: -3px 3px 0 -2px; }

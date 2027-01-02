@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, pop, burst, shake, wave, sfx, buzz, wait, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { SEATS, VALE, GOOD, SHOP, good, shop, plot, layout, ground, towns, road, cart, coin, lanterns, pile } from "./art.js";
 
 export const width = 1240;
@@ -126,7 +127,7 @@ export function mount(root, api) {
   /* 사람들 */
   function drawPeople() {
     people.replaceChildren(...v.seats.map((s, i) => {
-      const box = el("div", `person${v.turn === i ? " turn" : ""}`, el("b", "name", nameOf(i)),
+      const box = el("div", `person${v.turn === i ? " turn" : ""}`, el("b", "name", avatar(room.players[i]), nameOf(i)),
         el("strong", "score", s.score), html("span", "money", `${coin}${s.money}`), el("small", "", `주문${s.orders} 벌이${s.income}${s.loans ? ` 빚${s.loans}` : ""}`));
       box.style.setProperty("--c", SEATS[i]);
       box.append(html("span", "pile", pile(s.money)));

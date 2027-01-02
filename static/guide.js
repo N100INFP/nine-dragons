@@ -2,6 +2,7 @@
 // 게임마다 채울 것은 static/games/<id>/guide.js 하나다. 약속은 docs/ADDING_A_GAME.md의 "안내".
 import { el, button } from "./ui.js";
 import { sfx, buzz } from "./fx.js";
+import { face } from "./avatar.js";
 
 const $ = (id) => document.getElementById(id);
 const START = 1250;  // 공통 시작 화면이 걷히는 시간(ms)
@@ -149,7 +150,7 @@ export function setupGuide({ store, toast }) {
     const { room } = game, mine = seat === room.seat, name = `${room.players[seat].name}님 차례`;
     if (mine) { $("room").classList.add("myturn"); sfx("turn"); buzz(25); }
     if (core) return;
-    sign({ title: mine ? "내 차례!" : name, sub: mine && game.last, cls: mine ? "mine" : "", turn: seat });
+    sign({ title: mine ? "내 차례!" : name, sub: mine && game.last, cls: mine ? "mine" : "", turn: seat, who: room.players[seat] });
     game.last = "";
   }
   // 가운데에 지나가는 큰 글. 겹치면 차례로 나오고, 그사이 지나간 차례는 건너뛴다.
@@ -163,7 +164,7 @@ export function setupGuide({ store, toast }) {
     const s = signs.shift();
     if (!s) return;
     if (s.turn !== undefined && s.turn !== game.turn) { nextSign(); return; }
-    const box = el("div", `turnSign ${s.cls}`, el("b", "", s.title), s.sub && el("small", "", s.sub));
+    const box = el("div", `turnSign ${s.cls}`, s.who && face(s.who), el("b", "", s.title), s.sub && el("small", "", s.sub));
     box.setAttribute("role", "status");
     document.body.append(box);
     if (s.cls === "big") { sfx("drum", 0.3); buzz(40); }

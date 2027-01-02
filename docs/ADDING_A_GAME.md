@@ -136,6 +136,17 @@ export const turn = (view, room) => view.turn;                    // 선택: 차
 
 모두 휴대폰 폭 375px에서 확인합니다. 설명을 처음부터 다시 보려면 대기방에서 체크를 껐다 켭니다.
 
+## 아바타
+
+사람마다 고른 12지신 얼굴이 `room.players[i].avatar`로 옵니다. 게임 화면의 이름 앞에 `face(room.players[i])`를 넣으세요.
+
+```js
+import { face as avatar } from "/static/avatar.js";
+el("b", "name", avatar(p), p.name)
+```
+
+크기는 CSS의 `--avatar`로 바꿉니다. 대기방, 차례 표시, 채팅, 마무리 창에는 저절로 나옵니다. 동물과 색의 이름은 `avatars.py`와 `static/avatar.js`가 같아야 합니다. NPC 이름을 더하면 `avatars.BOTS`에도 얼굴을 정합니다.
+
 ## 채팅과 감정표현
 
 `talk.py`, `static/talk.js`, `static/talk.css`가 모든 게임에 똑같이 붙입니다. 게임에서 할 일은 없습니다. 판의 상태와 따로 오가므로 `update`가 불리지 않습니다.

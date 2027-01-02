@@ -1,5 +1,7 @@
 // 아이디와 전적 화면. 첫 화면의 작은 칸과, 누르면 열리는 창. 서버 쪽은 records.py.
 import { el, button } from "./ui.js";
+import { face, figure } from "./avatar.js";
+import { avatarPicker } from "./avatar-picker.js";
 
 const RESULT = { win: "승", lose: "패", draw: "무", solo: "혼자" };
 const RULE = "판을 끝까지 하면 2점이에요. 이기면 이긴 상대 한 명마다 사람은 5점, NPC는 단계만큼(1~5점) 더 받아요. 점수는 줄지 않아요.";
@@ -8,13 +10,13 @@ const score = (t) => (t.games ? `승률 ${rate(t)} · ${t.games}판 ${t.wins}승
 
 /**
  * 첫 화면의 칸(로그인 전에는 로그인, 뒤에는 내 카드)을 맡는다.
- * 돌려주는 값: me(로그인한 나 또는 null), off(로그인 없이 도는 서버), refresh(), changeNick().
+ * 돌려주는 값: me(로그인한 나 또는 null), off(로그인 없이 도는 서버), refresh(), changeNick(), changeAvatar().
  */
 export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
   const dialog = el("dialog", "records");
   document.body.append(dialog);
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };  // 창 밖을 누르면 닫힌다
-  const account = { me: null, off: false, refresh, changeNick };
+  const account = { me: null, off: false, refresh, changeNick, changeAvatar };
   let asked = 0;
 
   async function call(path, body = {}) {
@@ -40,8 +42,9 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
     box.hidden = account.off;
     if (me) {
       const card = button("", "recordcard", () => showPlayer(me, true));
-      card.append(el("b", "rank", me.rank), el("span", "", el("b", "", me.nick), el("small", "", score(me))), el("em", "", "전적 보기"));
-      box.replaceChildren(card, button("닉네임 바꾸기", "link", changeNick));
+      card.append(face(me), el("span", "", el("b", "", me.nick, el("b", "rank", me.rank)), el("small", "", score(me))), el("em", "", "전적 보기"));
+      const dress = button(me.picked ? "아바타 꾸미기" : "내 아바타 고르기", me.picked ? "plain small" : "primary small glow", changeAvatar);
+      box.replaceChildren(card, el("div", "mytools", dress, button("닉네임 바꾸기", "plain small", changeNick)));
     } else if (!off && !typing) box.replaceChildren(...loginForm());  // 적던 글은 지우지 않는다
     changed();
   }
@@ -113,6 +116,19 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
       ]));
   }
 
+  function changeAvatar() {
+    open(...avatarPicker(account.me, {
+      async save(avatar) {
+        const reply = await call("avatar", { avatar });
+        if (!reply.me) return reply.error ?? "지금은 할 수 없어요.";
+        draw(reply);
+        dialog.close();
+        toast("새 모습으로 바꿨어요.");
+      },
+      close: () => dialog.close(),
+    }));
+  }
+
   function table(head, rows) {
     return el("table", "", el("thead", "", el("tr", "", ...head.map((h) => el("th", "", h)))),
       el("tbody", "", ...rows.map((r) => el("tr", "", ...r.map((c) => el("td", "", c))))));
@@ -122,7 +138,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
     const title = (id) => infoOf(id)?.title ?? id;
     const parts = [
       el("h2", "", p.nick, p.nick !== p.name && el("small", "", ` 아이디 ${p.name}`)),
-      el("div", "standing", el("b", "rank", p.rank), el("span", "", `${p.points}점`, el("small", "", p.next ? `${p.next.name}까지 ${p.next.need}점` : "가장 높은 계급이에요"))),
+      el("div", "standing", figure(p.avatar), el("b", "rank", p.rank), el("span", "", `${p.points}점`, el("small", "", p.next ? `${p.next.name}까지 ${p.next.need}점` : "가장 높은 계급이에요"))),
       table(["", "판", "승", "승률"], [["전체", p], ["사람과 한 판", p.people], ["NPC와만 한 판", p.bots]].map(([name, t]) => [name, t.games, t.wins, rate(t)])),
     ];
     const extra = [p.draws && `비긴 판 ${p.draws}`, p.solo && `혼자 한 판 ${p.solo} (승률에서 뺌)`].filter(Boolean);
@@ -137,7 +153,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
     parts.push(el("p", "note", RULE));
     const actions = el("div", "buttons", button("랭킹", "plain", showBoard));
     if (mine) {
-      actions.append(button("닉네임 바꾸기", "plain", changeNick), button("비밀번호 바꾸기", "plain", showPassword), button("로그아웃", "plain", async () => {
+      actions.append(button("아바타 꾸미기", "plain", changeAvatar), button("닉네임 바꾸기", "plain", changeNick), button("비밀번호 바꾸기", "plain", showPassword), button("로그아웃", "plain", async () => {
         const reply = await call("logout");
         if (reply.error) return;
         draw(reply);
@@ -157,7 +173,7 @@ export function setupRecords({ box, token, infoOf, toast, reason, changed }) {
         if (answer.player) showPlayer(answer.player, false);
         else failed(answer);
       });
-      row.append(el("i", "", i + 1), el("b", "rank", p.rank), el("span", "", p.nick, el("small", "", score(p))), el("em", "", `${p.points}점`));
+      row.append(el("i", "", i + 1), face(p), el("b", "rank", p.rank), el("span", "", p.nick, el("small", "", score(p))), el("em", "", `${p.points}점`));
       return el("li", "", row);
     })), el("p", "note", "이름을 누르면 자세한 전적이 나와요."), close());
   }

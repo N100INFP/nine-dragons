@@ -1,6 +1,7 @@
 // 용궁 보물전 화면. 상태가 올 때마다 전체를 다시 그린다.
 import { button } from "/static/ui.js";
 import { buzz, calm, pop, sfx } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { gem, treasure } from "./art.js";
 import { createDrag } from "./drag.js";
 import { createMotion } from "./motion.js";
@@ -139,7 +140,7 @@ function player(v, s, ctx) {
     return e;
   }));
   const box = h("section", `t-player${me ? " me" : ""}${v.turn === s ? " turn" : ""}`,
-    h("header", "", h("b", "t-who", ctx.names[s] + (me ? " (나)" : "")),
+    h("header", "", h("b", "t-who", avatar(ctx.faces?.[s]), ctx.names[s] + (me ? " (나)" : "")),
       h("small", "", tags.join(" · ")), h("strong", "", String(p.points), h("small", "", `/${v.goal}점`))), row);
   box.dataset.seat = s;
   return box;
@@ -353,7 +354,7 @@ export function mount(root, api) {
   return {
     update(view, room) {
       const ctx = {
-        seat: room.seat, names: room.players.map((p) => p.name),
+        seat: room.seat, names: room.players.map((p) => p.name), faces: room.players,
         online: room.players.map((p) => p.online), send: api.act,
       };
       // 카드를 끌고 있는데 누가 접속만 바꿨다면 손에서 놓은 뒤에 다시 그린다.

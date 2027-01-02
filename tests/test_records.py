@@ -1,8 +1,10 @@
 import os
+from pathlib import Path
 
 import pytest
 
 import app as server
+import avatars
 import records
 from test_rooms import ask, begin, join, last, toy, until  # noqa: F401
 
@@ -189,3 +191,31 @@ def test_writing_is_retried(db, monkeypatch):
     monkeypatch.setattr(records, "RETRIES", [0, 0, 0])
     records.write("p", "toy", records.results([seat("a"), seat("z", 3)], [0]))
     assert call("me")["me"]["points"] == 5
+
+
+def test_avatar(db):
+    call("join", name="엄마", password="1234")
+    me = call("me")["me"]
+    assert avatars.valid(me["avatar"]) and not me["picked"]
+    for bad in ("", "tiger", "cat.f.pink1.pink1", "tiger.f.pink4.pink1", "tiger.f.pink1.pink1.x", 3):
+        assert call("avatar", avatar=bad)["error"]
+    assert call("avatar", "b", avatar="tiger.f.pink1.green2")["error"]  # 로그인하지 않은 기기
+    a = join("a")
+    assert last(a)["players"][0]["avatar"] == me["avatar"]
+    me = call("avatar", avatar="tiger.f.pink1.green2")["me"]
+    assert me["avatar"] == "tiger.f.pink1.green2" and me["picked"]
+    assert last(a)["players"][0]["avatar"] == me["avatar"]  # 들어가 있는 방에도 바로 보인다
+    assert call("nick", name="새이름")["me"]["avatar"] == me["avatar"] == call("board")["board"][0]["avatar"]
+    assert last(a)["players"][0]["avatar"] == me["avatar"]
+
+
+def test_default_avatar():
+    faces = {avatars.default(f"bot{i}") for i in range(200)}
+    assert all(map(avatars.valid, faces)) and len({f.split(".")[0] for f in faces}) == 12
+    assert set(avatars.BOTS) == set(server.BOT_NAMES) and all(map(avatars.valid, avatars.BOTS.values()))
+
+
+def test_avatar_names_match_the_drawing():
+    drawing = (Path(server.__file__).parent / "static/avatar.js").read_text()
+    for name in [*avatars.ANIMALS, "pink", "black", "green", "yellow", "white"]:
+        assert f"{name}: " in drawing

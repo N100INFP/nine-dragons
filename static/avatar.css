@@ -1,0 +1,49 @@
+/* 아바타. 얼굴의 크기는 --avatar로 정하고, 정하지 않으면 글자 크기를 따른다 */
+.avatar { flex: none; display: inline-block; vertical-align: middle; width: var(--avatar, 1.7em); height: var(--avatar, 1.7em); border-radius: 50%; background: #f4e7cd; object-fit: cover; pointer-events: none; }
+b > .avatar, .name > .avatar { margin-right: .3em; }
+.figure { display: block; pointer-events: none; }
+
+.recordcard { --avatar: 58px; }
+.recordcard .rank { margin-left: 8px; }
+.mytools { display: flex; gap: 8px; }
+.mytools button { flex: 1; }
+.records .board .avatar { --avatar: 40px; }
+.records .standing .figure { width: 84px; margin: -6px 0; }
+
+.seats li .face0 { --avatar: 46px; width: 46px; height: 46px; min-height: 0; padding: 0; background: none; }
+.seats li .face0.edit::before { content: "✎"; position: absolute; left: -5px; top: -5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; line-height: 1; background: var(--gold); color: #2a1c00; }
+
+#talkLog b .avatar, #talkPops b .avatar { --avatar: 26px; margin-right: 6px; }
+.turnSign:has(.avatar) { grid-template-columns: auto auto; justify-content: center; align-items: center; justify-items: start; column-gap: 16px; }
+.turnSign .avatar { --avatar: 56px; grid-row: span 2; box-shadow: 0 0 0 3px #f4eedf; }
+.turnSign .avatar + b:last-child { grid-row: span 2; }
+.turnSign.mine .avatar { --avatar: 72px; box-shadow: 0 0 0 4px var(--gold); }
+
+.finish li .avatar { --avatar: 36px; }
+.podium { display: flex; justify-content: center; margin: -14px 0 2px; }
+.podium .figure { width: 128px; animation: cheer .55s ease-in-out 6 alternate; }
+.podium .figure:nth-child(even) { animation-delay: .2s; }
+.podium.n2 .figure { width: 112px; }
+.podium.n3 .figure { width: 92px; }
+.podium.n4 .figure { width: 72px; margin: 0 -6px; }
+@keyframes cheer { to { transform: translateY(-9px) scale(1.02, .99); } }
+
+/* 꾸미기 창: 무대는 늘 보이고 아래를 내려 고른다 */
+.dresser { position: sticky; top: -24px; z-index: 1; display: grid; justify-items: center; margin-top: 12px; padding: 6px 0 10px; border-radius: 16px; background: radial-gradient(circle at 50% 42%, #fffdf5, #dcebd2 72%); }
+.dresser .figure { height: 172px; }
+.dresser b { padding: 2px 14px; border-radius: 99px; background: #0e2b27; color: #f4eedf; font-size: 14px; }
+.records .picked { margin: 8px 0 10px; text-align: center; font-size: 14px; color: #4a4638; }
+.animals { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.animal { --avatar: 42px; display: grid; justify-items: center; gap: 1px; padding: 5px 0 4px; background: #e9dfc8; }
+.records .animal small { font-size: 12px; color: #3a3528; }
+.pills { display: flex; gap: 6px; margin-top: 8px; }
+.pill { flex: 1; background: #e9dfc8; }
+.animal[aria-pressed=true], .pill[aria-pressed=true] { background: #1c5a4c; color: #fff; font-weight: 700; }
+.records .animal[aria-pressed=true] small { color: #fff; }
+.shades { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }
+.shades > div { display: grid; gap: 5px; text-align: center; }
+.shades small { font-size: 12px; }
+.shade { min-height: 40px; background: var(--c); border: 2px solid #0000002e; }
+.shade[aria-pressed=true] { box-shadow: 0 0 0 2px var(--text), 0 0 0 5px #1c5a4c; }
+.records .dressed { position: sticky; bottom: -24px; margin: 8px -24px -24px; padding: 10px 24px 16px; background: var(--text); }
+.records .dressed .primary { width: auto; flex: 2 1 auto; }

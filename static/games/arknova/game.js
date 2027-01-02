@@ -1,6 +1,7 @@
 // 온누리 동물원 화면. 상태가 올 때마다 전체를 다시 그리고, 바뀐 것은 motion.js가 움직여 보여 준다.
 import { el, button } from "/static/ui.js";
 import { sfx, buzz, pop, shake } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import * as I from "./info.js";
 import * as M from "./map.js";
 import { play } from "./motion.js";
@@ -108,7 +109,7 @@ export function mount(root, api) {
       const b = button("", `z-who${s === look ? " look" : ""}${v.wait.includes(s) && !v.over ? " now" : ""}`, () => { sfx("tap"); look = s; tab = "zoo"; draw(); });
       b.style.setProperty("--me", COLORS[s]);
       b.dataset.who = s;
-      b.append(el("b", "", nameOf(s)), el("span", "", el("strong", "", q.score), el("small", "", "점")),
+      b.append(el("b", "", avatar(room.players[s]), nameOf(s)), el("span", "", el("strong", "", q.score), el("small", "", "점")),
         el("small", "", `🎫${q.appeal} 🌿${q.cons}`));
       box.append(b);
     });

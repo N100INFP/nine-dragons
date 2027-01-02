@@ -1,6 +1,7 @@
 // 바둑과 오목이 함께 쓰는 바둑판: 돌 놓기(힘 조절), 날아가는 돌, 무르기, 기권.
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const COLORS = ["black", "white"];
@@ -272,7 +273,7 @@ export function mountStones(root, api, cfg) {
   function drawInfo() {
     seats.forEach((s, i) => {
       s.bar.classList.toggle("turn", !view.over && view.turn === i);
-      s.name.textContent = room.players[i].name;
+      s.name.replaceChildren(avatar(room.players[i]), room.players[i].name);
       s.info.replaceChildren(cfg.info?.(view, i) ?? "");
     });
   }

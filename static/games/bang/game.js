@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, wave, sfx, buzz, wait, calm, flip } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { CARDS, GUNS, KEEP, PEOPLE, ROLES, SUITS, TRIO, freshEvents, groupOf, lengthOf, rankOf } from "./cards.js";
 import { badge, icon, portrait } from "./art.js";
 import { aimAt, createDrag } from "./drag.js";
@@ -83,7 +84,7 @@ export function mount(root, api) {
       const p = game.players[i], r = room.players[i];
       const b = button("", `seat ${classes(i)} ${able.includes(i) ? "aimable" : ""} ${sel.to === i ? "aimed" : ""}`, () => tapSeat(i));
       b.dataset.seat = i;
-      b.append(el("span", "top", portrait(p.person), el("span", "names", el("b", "", r.name), el("small", "", PEOPLE[p.person][0]), bullets(i))),
+      b.append(el("span", "top", portrait(p.person), avatar(r), el("span", "names", el("b", "", r.name), el("small", "", PEOPLE[p.person][0]), bullets(i))),
         el("span", "facts", el("span", "", `손패 ${p.hand}`), el("span", "", p.alive ? (p.gap ? `거리 ${p.gap}` : `사거리 ${p.reach}`) : ROLES[p.role].name)), gearOf(p));
       if (p.role) b.append(badge(p.role));
       return el("li", "", b);

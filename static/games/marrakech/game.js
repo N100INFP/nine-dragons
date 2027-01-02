@@ -1,6 +1,7 @@
 // 낙타와 양탄자 게임판.
 import { el, button } from "/static/ui.js";
 import { burst, buzz, calm, fly, pop, sfx, shake } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { RUGS, RUG_IMAGE } from "./art.js";
 import { createBoard, rolled, rugNode, same } from "./board.js";
 import { BIG, LAY, SETTLE, TURN, dieTime, gauge, grows, throwDie, timeOf, unroll } from "./motion.js";
@@ -61,7 +62,7 @@ export function mount(root, api) {
       const area = el("span", "area", el("i", "patch"), el("b", "", seen[s]));
       area.setAttribute("aria-label", `보이는 양탄자 ${seen[s]}칸`);
       const left = el("span", "left", shown.out[s] ? "탈락" : `깔 것 ${shown.left[s]}장`);
-      box.append(flags, el("span", "name", s === room.seat ? `${p.name} (나)` : p.name), el("span", "wealth", money, area), left);
+      box.append(flags, el("span", "name", avatar(p), s === room.seat ? `${p.name} (나)` : p.name), el("span", "wealth", money, area), left);
       return box;
     }));
     if (turn !== null) market.saddle(colorsOf(turn)[0]);  // 안장 색으로 누가 모는 중인지 보인다

@@ -14,6 +14,7 @@ import time
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
+import avatars
 import games
 import records
 import store
@@ -79,6 +80,11 @@ class Room:
     def pid(self, token):
         """사람을 가리키는 공개 번호. 토큰에는 로그인 아이디가 들어 있어 내보내지 않는다."""
         return self.members[token].setdefault("pid", secrets.token_hex(4))
+
+    def avatar(self, token):
+        """사람은 고른 얼굴, NPC는 이름마다 정해진 얼굴. 예전에 맡겨 둔 방의 사람에게는 없을 수 있다."""
+        m = self.members[token]
+        return m.get("avatar") or avatars.default(m["name"] if self.is_bot(token) else token)
 
     def waiting_for(self):
         """시작하려면 더 준비해야 하는 사람들. 방장은 시작을 누르는 것이 준비다."""
@@ -220,6 +226,7 @@ class Room:
                     "wins": self.members[t]["wins"].get(self.game_id, 0),
                     "online": self.online(t),
                     "pid": self.pid(t),
+                    "avatar": self.avatar(t),
                     "host": t == host,
                     "ready": t in self.ready or self.is_bot(t),
                     "bot": self.members[t]["bot"],
@@ -394,7 +401,7 @@ def enter(data):
     code, game_id = text(data, "code", 4), text(data, "game", 40)
     if not records.good_token(token):
         return
-    key = token
+    key, avatar = token, None
     if records.URL:
         try:
             owner = records.who(token)
@@ -405,7 +412,7 @@ def enter(data):
         if owner is None:
             emit("login")
             return
-        key, name = owner
+        key, name, avatar = owner
     with lock:
         # 로그인을 확인하는 동안 끊겼거나 로그아웃했을 수 있다
         if not socketio.server.manager.is_connected(request.sid, "/") or (records.URL and token not in records.owners):
@@ -435,6 +442,7 @@ def enter(data):
         if new:
             member = room.members[key] = {"name": "", "sids": set(), "wins": {}, "bot": None}
         member["name"] = name or member["name"] or "이름 없음"
+        member["avatar"] = avatar
         member["sids"].add(request.sid)
         sessions[request.sid] = (code, key)
         devices[request.sid] = token
@@ -458,17 +466,17 @@ def logged_out(token):
                 broadcast(room)
 
 
-def renamed(key, nick):
-    """들어가 있는 방에도 새 닉네임을 바로 보인다."""
+def changed(key, nick, avatar):
+    """들어가 있는 방에도 새 닉네임과 아바타를 바로 보인다."""
     with lock:
         for code, room in rooms.items():
-            if key in room.members and room.members[key]["name"] != nick:
-                room.members[key]["name"] = nick
+            if key in room.members:
+                room.members[key].update(name=nick, avatar=avatar)
                 store.save(code, room)
                 broadcast(room)
 
 
-records.left, records.renamed = logged_out, renamed
+records.left, records.changed = logged_out, changed
 
 
 def in_room(event):

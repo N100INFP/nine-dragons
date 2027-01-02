@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, flip, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { face, back, label } from "/static/games/_cards/cards.js";
 
 export const width = 1000;
@@ -235,7 +236,7 @@ export function mount(root, api) {
         e.className += winning(c);
         return e;
       }));
-      const box = el("div", cls, el("div", "who", ...tags(i), el("b", "", p.name)), cards,
+      const box = el("div", cls, el("div", "who", ...tags(i), el("b", "", avatar(p), p.name)), cards,
         el("div", "foot", el("div", "money", el("b", "", out ? "구경 중" : num(now.stacks[i])), saidOf(i)), betOf(i)));
       box.dataset.seat = i;
       box.style.setProperty("--seat", COLORS[i]);

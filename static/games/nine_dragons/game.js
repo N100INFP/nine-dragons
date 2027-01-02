@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, flip, burst, wave, sfx, buzz, wait, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 
 export const rules = `<ul>
   <li>두 사람이 1부터 9까지 타일을 한 장씩 갖고 시작해요. <b>홀수는 흰색, 짝수는 검은색</b>이에요.</li>
@@ -84,7 +85,7 @@ export function mount(root, api) {
     if (wins[i]) info.push(`${wins[i]}판 이김`);
     box.classList.toggle("turn", game.turn === i);
     box.replaceChildren(
-      el("div", "who", el("div", "name", p.name + (room.seat === i ? " (나)" : "")), el("small", "", info.join(" · "))),
+      el("div", "who", el("div", "name", avatar(p), p.name + (room.seat === i ? " (나)" : "")), el("small", "", info.join(" · "))),
       el("div", "score", game.score[i]),
     );
   }

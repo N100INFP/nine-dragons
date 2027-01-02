@@ -2,6 +2,7 @@
 // 게임마다 다른 것(말 그림, 판 그림, 글)은 mountDuel에 주는 spec에 있다.
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, sfx, buzz, wait, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 
 const sideOf = (ch) => (ch === "." ? null : ch === ch.toUpperCase() ? 0 : 1);
 const play = (node, frames, options) => (calm() ? Promise.resolve() : node.animate(frames, options).finished.catch(() => {}));
@@ -109,7 +110,7 @@ export function mountDuel(root, api, spec) {
     const notes = [spec.sides[side], p.bot ? `NPC ${p.bot}단계` : null, spec.info?.(game, side), p.wins ? `${p.wins}판 이김` : null];
     box.replaceChildren(
       el("i", `sidedot side${side}`),
-      el("div", "who", el("b", "", p.name + (room.seat === seat ? " (나)" : "")), el("small", "", notes.filter(Boolean).join(" · "))),
+      el("div", "who", el("b", "", avatar(p), p.name + (room.seat === seat ? " (나)" : "")), el("small", "", notes.filter(Boolean).join(" · "))),
       el("div", "tray", ...lost),
     );
   }

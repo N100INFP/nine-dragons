@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { ready, face, kindOf, monthOf, junkOf, nameOf } from "/static/games/_hwatu/cards.js";
 import { draggable, forceOf } from "/static/games/_cards/drag.js";
 import { withSubject, signed, shout, autoNext } from "/static/games/_hwatu/play.js";
@@ -95,7 +96,7 @@ export function mount(root, api) {
     if (game.ppeoks[i]) tags.push(el("i", "", `뻑 ${game.ppeoks[i]}`));
     const chips = el("span", "chips", `칩 ${signed(game.chips[i])}`);
     const box = el("div", `seat ${game.turn === i ? "turn" : ""} ${rest ? "rest" : ""}`,
-      el("div", "who", el("b", "name", i === room.seat ? `${p.name} (나)` : p.name), p.bot ? el("small", "", `${p.bot}단계`) : null, ...tags,
+      el("div", "who", el("b", "name", avatar(p), i === room.seat ? `${p.name} (나)` : p.name), p.bot ? el("small", "", `${p.bot}단계`) : null, ...tags,
         el("span", "gap"), rest ? el("small", "", "쉬는 중") : i === room.seat ? null : el("small", "", `패 ${game.left[i]}`), rest ? null : el("b", "score", `${game.scores[i]}점`), chips),
       rest ? null : strip(i));
     if (i === room.seat && game.parts[i].length) box.append(el("small", "parts", game.parts[i].map(([n, x]) => `${n} ${x}점`).join(" · ")));

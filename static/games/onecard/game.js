@@ -1,5 +1,6 @@
 import { el, button } from "/static/ui.js";
 import { fly, shake, pop, burst, wave, sfx, buzz, calm } from "/static/fx.js";
+import { face as avatar } from "/static/avatar.js";
 import { face, back, suit, label } from "/static/games/_cards/cards.js";
 import { draggable, forceOf } from "/static/games/_cards/drag.js";
 
@@ -84,7 +85,7 @@ export function mount(root, api) {
       const fan = el("span", "fan", ...Array.from({ length: Math.min(n, 8) }, () => el("i")));
       const cls = [game.turn === i && "turn", game.turn === i && game.stack && "hit", gone && "gone", n === 1 && !gone && "one", i === room.seat && "me"].filter(Boolean).join(" ");
       return el("li", cls,
-        el("div", "who", el("b", "", p.name), el("small", "", gone ? "파산" : i === room.seat ? "나" : p.bot ? `${p.bot}단계` : "")),
+        el("div", "who", el("b", "", avatar(p), p.name), el("small", "", gone ? "파산" : i === room.seat ? "나" : p.bot ? `${p.bot}단계` : "")),
         el("div", "cards", fan, el("em", "", gone ? "" : `${n}장`)));
     }));
   }
