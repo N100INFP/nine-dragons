@@ -86,6 +86,8 @@
 @keyframes oc-hit { from { box-shadow: 0 0 4px #e2694f; } to { box-shadow: 0 0 18px 3px #e2694f; } }
 .game-onecard .status.hit { color: #ffb09c; }
 .game-onecard .status.mine.hit { font-size: 19px; color: #ffcf8a; }
+.game-onecard .foes { --avatar: 20px; }
+.game-onecard .tight li:not(.me) .who small { display: none; }
 
 /* 튜토리얼 */
 .stage.game-onecard .hand { width: 100%; }

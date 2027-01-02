@@ -79,6 +79,7 @@ export function mount(root, api) {
 
   /* 그리기 */
   function drawFoes() {
+    foes.classList.toggle("tight", room.players.length !== 4 && room.players.length > 2);
     foes.style.setProperty("--cols", room.players.length <= 3 ? room.players.length : room.players.length === 4 ? 2 : 3);
     foes.replaceChildren(...room.players.map((p, i) => {
       const gone = game.out.includes(i), n = game.left[i];

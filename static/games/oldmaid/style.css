@@ -74,6 +74,33 @@
 .game-oldmaid .panel .thief .pcard { filter: drop-shadow(0 0 7px var(--red)); }
 .game-oldmaid .secret { text-align: center; font-size: 14px; color: #ffb09c; }
 
+/* 짝 버리기 */
+.game-oldmaid .foes .done { border-color: #6fae7f; }
+.game-oldmaid .heap { position: relative; justify-self: center; width: min(250px, 90%); height: 168px; display: grid; place-content: center; border: 2px dashed #b79cf066; border-radius: 18px; }
+.game-oldmaid .heap small { color: #cdbcf0; }
+.game-oldmaid .heap .two { position: absolute; left: 50%; top: 50%; display: flex; width: calc(var(--hc) * 1.45); margin: calc(var(--hc) * -.7) 0 0 calc(var(--hc) * -.72); translate: var(--dx) var(--dy); rotate: var(--turn); }
+.game-oldmaid .heap .pcard + .pcard { margin-left: calc(var(--hc) * -.55); transform: rotate(11deg); }
+.game-oldmaid .heap .two:not(:last-of-type) { filter: brightness(.72); }
+.game-oldmaid .fanbox.aim .heap { border: 4px solid var(--gold); box-shadow: 0 0 28px #f0b84a99; }
+.game-oldmaid .live .pick { touch-action: none; }
+.game-oldmaid .many .row + .row { margin-top: calc(var(--hc) * -.62); }
+.game-oldmaid .pick.twin .pcard { filter: drop-shadow(0 0 9px var(--gold)) brightness(1.05); }
+.game-oldmaid .pick.twin { transform: translateY(-12px); }
+.game-oldmaid .pick.chosen { transform: translateY(-16px); }
+.game-oldmaid .panel .pick.held { transform: none; }
+.game-oldmaid .pick.sent { visibility: hidden; }
+.game-oldmaid .pick.hint { animation: om-hint .5s ease-in-out 2; }
+@keyframes om-hint { 30% { transform: translateY(-9px) rotate(-4deg); } 70% { transform: translateY(-9px) rotate(4deg); } }
+.game-oldmaid .foes { --avatar: 20px; }
+.game-oldmaid .tight li:not(.me) .who small { display: none; }
+/* 처음에는 손패가 많으니 한 화면에 다 들어오게 줄인다 */
+.game-oldmaid.sorting { gap: 8px; }
+.game-oldmaid.sorting .arena { gap: 4px; padding: 6px 8px; }
+.game-oldmaid.sorting .foot, .game-oldmaid.sorting .mine-head { display: none; }
+.game-oldmaid.sorting .status { min-height: 30px; }
+.game-oldmaid.sorting .fanbox { min-height: 140px; padding: 0; }
+.game-oldmaid.sorting .heap { height: 132px; }
+
 /* 튜토리얼 */
 .stage.game-oldmaid { border-radius: 16px; background: radial-gradient(circle at 50% 40%, #4a3674, #2a1e47 75%); gap: 9px; padding: 12px 8px; }
 .stage.game-oldmaid > small { padding: 4px 0 18px; }
@@ -81,3 +108,4 @@
 .stage.game-oldmaid button.pick { touch-action: none; }
 .stage.game-oldmaid .show { margin: 0 auto; }
 .stage.game-oldmaid .show .pcard { width: var(--hc); }
+.stage.game-oldmaid .fanbox { width: 100%; }
