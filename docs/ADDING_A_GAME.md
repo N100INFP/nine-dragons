@@ -145,7 +145,15 @@ import { face as avatar } from "/static/avatar.js";
 el("b", "name", avatar(p), p.name)
 ```
 
-크기는 CSS의 `--avatar`로 바꿉니다. 대기방, 차례 표시, 채팅, 마무리 창에는 저절로 나옵니다. 동물과 색의 이름은 `avatars.py`와 `static/avatar.js`가 같아야 합니다. NPC 이름을 더하면 `avatars.BOTS`에도 얼굴을 정합니다.
+크기는 CSS의 `--avatar`로 바꿉니다. 대기방, 차례 표시, 채팅, 마무리 창에는 저절로 나옵니다. `avatar`는 입은 옷까지 담긴 글이니 잘라 쓰지 말고 그대로 넘깁니다.
+
+표정은 `face(p, "", "turn")`처럼 셋째 값으로 바꿉니다(`calm`, `turn`, `win`, `lose`). **모두에게 공개된 일에만** 바꾸세요. 손패가 좋거나 나쁘다고 얼굴이 바뀌면 비밀이 드러납니다.
+
+동물, 털색, 성격의 이름은 `avatars.py`와 `static/avatar.js`가, 옷의 이름은 `wardrobe.py`와 `static/clothes.js`가 같아야 합니다. NPC 이름을 더하면 `avatars.BOTS`에도 얼굴을 정합니다.
+
+### 선물상자
+
+끝난 판마다 서버가 `minutes`(예상 시간)에 맞춰 선물상자를 줍니다. 20분 이하 1개, 50분 이하 2개, 그보다 길면 3개이고 지면 하나 적습니다. 그래서 `minutes`를 꼭 적으세요. 규칙은 `wardrobe.py`에 모여 있습니다.
 
 ## 채팅과 감정표현
 

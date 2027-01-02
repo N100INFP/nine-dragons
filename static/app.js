@@ -6,6 +6,7 @@ import { setupTalk } from "./talk.js";
 import { setupGuide } from "./guide.js";
 import { setupFinish } from "./finish.js";
 import { face } from "./avatar.js";
+import { giftBox } from "./closet.js";
 
 const $ = (id) => document.getElementById(id);
 const catalog = JSON.parse($("catalog").textContent);
@@ -205,13 +206,43 @@ let toastTimer = 0;
 function toast(message) {
   $("toast").textContent = message;
   $("toast").hidden = false;
+  try { $("toast").hidePopover(); $("toast").showPopover(); } catch {}  // 열린 창 위에도 보이게 맨 위층에 올린다
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
 }
 
 const guide = setupGuide({ store, toast });
-const finish = setupFinish({ send, buttons: endButtons, info: infoOf });
+const finish = setupFinish({ send, buttons: endButtons, info: infoOf, gift: giftRow });
 const talk = setupTalk(socket, (data) => send("talk", data));
+
+/* 선물상자, 선물, 거래 */
+let prize = null;  // 방금 끝난 판으로 받은 상자 {serial, boxes, welcome}
+socket.on("boxes", ({ boxes, welcome }) => {
+  account.refresh();
+  if (!state || state.phase !== "over") { toast(`선물상자 ${boxes + welcome}개를 받았어요.`); return; }
+  prize = { serial: state.serial, boxes, welcome, fresh: true };
+  finish.draw(state);
+});
+function giftRow() {
+  if (!prize || prize.serial !== state.serial) return null;
+  const row = el("div", `prize${prize.fresh ? " drop" : ""}`, giftBox(),
+    el("div", "", el("b", "", `선물상자 ${prize.boxes + prize.welcome}개를 받았어요`), prize.welcome > 0 && el("small", "", `사람과 처음 끝낸 판이라 ${prize.welcome}개를 더 드려요.`),
+      el("div", "", button("지금 열기", "primary small", () => { prize = null; finish.draw(state); account.closet.openBoxes(); }), button("나중에 열기", "plain small", () => { prize = null; finish.draw(state); }))));
+  prize.fresh = false;  // 다시 그릴 때는 또 떨어뜨리지 않는다
+  return row;
+}
+socket.on("gift", async ({ name, got }) => {
+  account.refresh();
+  toast(`${name}님이 선물을 보냈어요: ${await account.closet.words(got)}`);
+  sfx("good");
+});
+socket.on("offers", async (news) => {
+  await account.closet.refresh();
+  const words = { new: "거래를 제안했어요", done: "거래를 받아들였어요!", off: "거래를 그만두었어요", failed: "거래를 받았지만 물건이 모자라 이루어지지 않았어요" }[news?.state];
+  if (words) { toast(`${news.name}님이 ${words}.`.replace("!.", "!")); sfx(news.state === "off" ? "tap" : "good"); }
+});
+account.neighbors = () => (state?.phase === "lobby" ? [...state.players].filter((p, i) => !p.bot && p.online && i !== state.seat) : []);
+account.onCloset = () => { if (state?.phase === "lobby") drawLobby(state); };
 
 /* 상태를 순서대로 그리기 */
 function pump() {
@@ -392,7 +423,7 @@ function drawLobby(before) {
     lobbyDrawn[name] = key;
     draw();
   };
-  part("top", [game_id, players, seat, range, host, !!account.me], () => { drawSeats(before); talk.restore(); });
+  part("top", [game_id, players, seat, range, host, !!account.me, account.boxes, account.offers.length], () => { drawSeats(before); talk.restore(); });
   part("more", [game_id, options, host?.me, guideOn], drawOptions);
   part("bar", [game_id, players, seat, range, host, state.can_start], () => drawBar(before));
 }
@@ -417,9 +448,10 @@ function drawSeats(before) {
       pick.onchange = () => { store.set("level", pick.value); send("bot_level", i, +pick.value); };
       row.append(pick, button("빼기", "plain small", () => send("bot_remove", i)));
     } else if (p.bot) row.append(el("small", "", LEVELS[p.bot - 1]));
-    else if (i === seat) { if (account.me) row.append(button("닉네임 바꾸기", "plain small", () => account.changeNick())); }
-    else if (host?.me) {
-      row.append(p.online
+    else if (i === seat) { if (account.me) row.append(button(account.boxes ? `🎁 ${account.boxes}` : "옷장", "plain small", () => account.closet.start(account.boxes ? "box" : "wear")), button("닉네임", "plain small", () => account.changeNick())); }
+    else if (host?.me || account.me) {
+      if (p.online && account.me) row.append(button("선물·거래", "plain small", () => account.closet.dealWith(p)));
+      if (host?.me) row.append(p.online
         ? button("방장 넘기기", "plain small", () => { if (confirm(`${p.name}님에게 방장을 넘길까요?`)) send("host", p.pid); })
         : button("빼기", "plain small", () => send("vacate", i)));
     }
@@ -430,6 +462,8 @@ function drawSeats(before) {
     const need = low - players.length;
     list.append(el("li", "vacant", el("span", "", need > 0 ? `${need}명을 기다리는 중` : `빈자리 ${high - players.length}개`)));
   }
+  const asked = account.offers.filter((o) => !o.mine);
+  if (asked.length) list.append(el("li", "asked", el("span", "", `${asked.map((o) => o.name).join(", ")}님이 거래를 제안했어요`), button("보기", "primary small", () => account.closet.start("deal"))));
   const actions = el("div", "actions");
   if (host?.me && g.bots && players.length < high) actions.append(button("NPC 추가", "plain", () => send("bot_add", botLevel())));
   actions.append(button("초대하기", "plain", invite));

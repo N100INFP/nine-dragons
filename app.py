@@ -28,6 +28,7 @@ BOT_PACE = 1.0  # 테스트에서는 0으로 두어 NPC가 바로 움직이게 �
 IDLE_SECONDS = 2 * 60 * 60
 
 app = Flask(__name__)
+app.json.sort_keys = False  # 옷장의 등급과 자리를 적은 순서대로 보낸다
 app.register_blueprint(records.api)
 socketio = SocketIO(app, async_mode="threading", ping_interval=20, ping_timeout=20)
 
@@ -501,11 +502,18 @@ def beside(key, pid):
 
 
 def legend(key, text):
-    with lock:
-        for code, room in rooms.items():
-            if key in room.members and room.online(key):
-                speak(room, talk.add(room, key, {"text": text}))
-                store.save(code, room)
+    """여는 연출이 끝날 즈음에 방 채팅으로 알린다."""
+
+    def say():
+        with lock:
+            for code, room in rooms.items():
+                if key in room.members and room.online(key):
+                    speak(room, talk.add(room, key, {"text": text}))
+                    store.save(code, room)
+
+    timer = threading.Timer(3.5, say)
+    timer.daemon = True
+    timer.start()
 
 
 records.left, records.changed, records.rewarded = logged_out, changed, rewarded

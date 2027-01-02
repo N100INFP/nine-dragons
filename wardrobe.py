@@ -59,12 +59,11 @@ _LIST = {
 ITEMS = {id: {"name": name, "slot": slot, "rarity": rarity}
          for rarity, slots in _LIST.items() for slot, items in slots.items() for id, name in items.items()}
 
-# 새 표와 칸. 이 기능이 열릴 때 이미 있던 계정은 환영 상자를 바로 받고, 그 뒤의 계정은 사람과 첫 판을 끝내면 받는다.
+# 새 표와 칸. 이 기능이 열릴 때 이미 있던 계정은 환영 상자를 바로 받는다. 누구나 그 뒤로 사람과 처음 한 판을 끝내면 한 번 더 받는다.
 SCHEMA = f"""
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS boxes int NOT NULL DEFAULT {WELCOME};
 ALTER TABLE accounts ALTER COLUMN boxes SET DEFAULT 0;
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed boolean NOT NULL DEFAULT true;
-ALTER TABLE accounts ALTER COLUMN welcomed SET DEFAULT false;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed boolean NOT NULL DEFAULT false;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS yarn int NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS dry_rare int NOT NULL DEFAULT 0;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS dry_legend int NOT NULL DEFAULT 0;
@@ -214,7 +213,7 @@ def move(db, giver, taker, b, who):
     have = owned(db, giver)
     for item, n in b["items"].items():
         if have.get(item, 0) < n:
-            raise Refused(f"{who}에게 {ITEMS[item]['name']}이(가) 모자라요.")
+            raise Refused(f"{who}의 옷이 모자라요: {ITEMS[item]['name']}")
         if have[item] == n:
             db.execute("DELETE FROM clothes WHERE account = %s AND item = %s", (giver, item))
             outfit = {s: w for s, w in outfit_of(db, giver).items() if w[0] != item}  # 입고 있던 옷이면 벗는다
@@ -237,5 +236,5 @@ def deal(db, a, b, give, want=None):
         have = owned(db, taker)
         for item, n in got["items"].items():
             if have.get(item, 0) + n > COPIES:
-                raise Refused(f"{ITEMS[item]['name']}은(는) 두 벌까지만 가질 수 있어요.")
+                raise Refused(f"같은 옷은 두 벌까지만 가질 수 있어요: {ITEMS[item]['name']}")
             add(db, taker, item, n)

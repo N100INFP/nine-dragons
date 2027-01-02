@@ -2,6 +2,7 @@ import json
 import os
 import random
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +21,14 @@ def test_the_list_matches_the_plan():
     assert len(w.ITEMS) == 60
     assert {r: tuple(count[r, s] for s in w.SLOTS) for r in w.RARITIES} == plan
     assert sum(r[1] for r in w.RARITIES.values()) == 100
+
+
+def test_every_item_has_a_drawing():
+    drawing = (Path(server.__file__).parent / "static/clothes.js").read_text()
+    for id in w.ITEMS:
+        assert f"  {id}: [" in drawing, id
+    for dye in {d[:-1] for d in w.DYES}:
+        assert f"  {dye}: [" in drawing
 
 
 def test_boxes_for():

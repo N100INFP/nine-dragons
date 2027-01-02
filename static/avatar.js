@@ -216,7 +216,7 @@ const MOVES = `.e{transform-origin:100px 112px;animation:b 4.2s infinite}@keyfra
 .sway{animation:w 1.1s ease-in-out infinite alternate}@keyframes w{0%{transform:rotate(-2.5deg)}100%{transform:rotate(2.5deg)}}
 .shake{animation:s .16s linear infinite alternate}@keyframes s{0%{transform:translateX(-1.2px)}100%{transform:translateX(1.2px)}}
 .sink{animation:k 1.8s ease-in-out infinite alternate}@keyframes k{100%{transform:scale(1.02,.95)}}
-.spin{animation:p 1.6s ease-in-out infinite}@keyframes p{0%,100%{transform:none}25%{transform:scaleX(-.2) translateY(-8px)}50%{transform:scaleX(-1)}75%{transform:scaleX(.2) translateY(-8px)}}
+.spin{animation:p 2.8s ease-in-out infinite}@keyframes p{0%,55%,100%{transform:none}65%{transform:scaleX(-.2) translateY(-10px)}75%{transform:scaleX(-1)}85%{transform:scaleX(.2) translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}`;
 
 /** 코드를 나눈다. 모르는 이름은 기본으로 바꾸어, 어떤 코드로도 그림이 나온다. */
@@ -270,11 +270,11 @@ function picture(code, full, state) {
   const torso = `${legs}<g ${belly}>${P("M70 166c-12 18-16 40-8 54 22 10 54 10 76 0 8-14 4-36-8-54z", c.f)}${on.bottom}${on.top}</g>`;
   const bottom = `${on.back}${a.tail}${mane}${torso}${arms(false)}`, top = `<g transform="${tilt}">${headBack}${still}`;
   const line = `${bottom}${on.front ?? ""}${top}${crown}</g>${arms(true)}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -38 240 288"><style>${MOVES}${on.css}</style>${E(100, 238, 52, 6, "#00000022")}<g class="m ${move}"><g transform="${base}" stroke-linecap="round" stroke-linejoin="round">${on.aura ?? ""}${halo(line)}${bottom}${on.front ?? ""}${top}${gaze}${crown}</g>${arms(true)}${x.over}</g></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -38 240 288">${state === "still" ? "" : `<style>${MOVES}${on.css}</style>`}${E(100, 238, 52, 6, "#00000022")}<g class="m ${move}"><g transform="${base}" stroke-linecap="round" stroke-linejoin="round">${on.aura ?? ""}${halo(line)}${bottom}${on.front ?? ""}${top}${gaze}${crown}</g>${arms(true)}${x.over}</g></g></svg>`;
 }
 
 const made = new Map();
-/** state: calm(평소), turn(내 차례), win, lose */
+/** state: calm(평소), turn(내 차례), win, lose, still(평소 얼굴로 움직이지 않음) */
 export function avatarUrl(code, full = false, state = "calm") {
   const key = `${code}|${full}|${state}`;
   if (!made.has(key)) {

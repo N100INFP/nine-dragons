@@ -164,7 +164,7 @@ export function setupGuide({ store, toast }) {
     const s = signs.shift();
     if (!s) return;
     if (s.turn !== undefined && s.turn !== game.turn) { nextSign(); return; }
-    const box = el("div", `turnSign ${s.cls}`, s.who && face(s.who), el("b", "", s.title), s.sub && el("small", "", s.sub));
+    const box = el("div", `turnSign ${s.cls}`, s.who && face(s.who, "", "turn"), el("b", "", s.title), s.sub && el("small", "", s.sub));
     box.setAttribute("role", "status");
     document.body.append(box);
     if (s.cls === "big") { sfx("drum", 0.3); buzz(40); }

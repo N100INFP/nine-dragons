@@ -28,7 +28,8 @@ export function outcome({ seat, players, standings, winners }) {
   };
 }
 
-export function setupFinish({ send, buttons, info }) {
+/** gift()는 이 판으로 받은 선물상자를 알리는 칸 또는 null. */
+export function setupFinish({ send, buttons, info, gift }) {
   let box = null, timer = 0;
   function hide() {
     clearTimeout(timer);
@@ -40,7 +41,7 @@ export function setupFinish({ send, buttons, info }) {
     const { crown, title, label, sub } = outcome(s), { players, standings, seat } = s;
     const top = el("div", "first");
     if (crown.length) {
-      const stand = el("div", `podium n${Math.min(crown.length, 4)}`, ...crown.slice(0, 6).map((i) => figure(players[i].avatar)));
+      const stand = el("div", `podium n${Math.min(crown.length, 4)}`, ...crown.slice(0, 6).map((i) => figure(players[i].avatar, "", "win")));
       top.innerHTML = CROWN;
       top.append(stand);
     }
@@ -50,7 +51,8 @@ export function setupFinish({ send, buttons, info }) {
       const p = players[r.seat];
       return el("li", `${r.place === 1 && s.winners.length ? "top" : ""}${r.seat === seat ? " me" : ""}`,
         el("b", "", placeText(r, s)),
-        face(p),
+        // 표정은 모두에게 공개된 승패로만 바뀐다
+        face(p, "", !s.winners.length ? "calm" : s.winners.includes(r.seat) ? "win" : "lose"),
         el("span", "", p.name, r.seat === seat && " (나)", p.bot && " NPC"),
         el("em", "", r.note));
     }));
@@ -59,7 +61,7 @@ export function setupFinish({ send, buttons, info }) {
       b.setAttribute("aria-label", words);
       return b;
     }));
-    box.replaceChildren(el("p", "over", `${info(s.game_id).title} 끝`), top, players.length > 1 && list, players.length > 1 && cheers,
+    box.replaceChildren(el("p", "over", `${info(s.game_id).title} 끝`), top, players.length > 1 && list, gift(), players.length > 1 && cheers,
       el("div", "actions", ...buttons(), button("판 다시 보기", "plain", hide)));
   }
   function show(s, delay = 0) {
